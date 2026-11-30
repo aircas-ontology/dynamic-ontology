@@ -185,6 +185,13 @@ export type {
   GetOntologyActionInfoVisibilityWindow,
 } from "./apis/getOntologyActionInfoType";
 export type {
+  GetOntologyActionLogListData,
+  GetOntologyActionLogListItem,
+  GetOntologyActionLogListParams,
+  OntologyActionLogHandleType,
+  OntologyActionLogTaskStatus,
+} from "./apis/getOntologyActionLogListType";
+export type {
   GetOntologyActionSelectableData,
   GetOntologyActionSelectableItem,
   GetOntologyActionSelectableParams,
@@ -193,6 +200,11 @@ export type {
   OntologyActionSelectableOutputMode,
   OntologyActionSelectableSubjectType,
 } from "./apis/getOntologyActionSelectableType";
+export type {
+  GetOntologyActionTreesReferencingData,
+  GetOntologyActionTreesReferencingItem,
+  GetOntologyActionTreesReferencingParams,
+} from "./apis/getOntologyActionTreesReferencingType";
 export type {
   GetOntologyDatasourceColumnsData,
   GetOntologyDatasourceColumnsParams,
@@ -364,7 +376,9 @@ export type {
 export type {
   TestOntologyActionData,
   TestOntologyActionEntityBinding,
+  TestOntologyActionInputMode,
   TestOntologyActionLinkEntityPrimaryKeys,
+  TestOntologyActionListReadRule,
   TestOntologyActionParams,
   TestOntologyActionResult,
 } from "./apis/testOntologyActionType";
@@ -390,6 +404,9 @@ export type {
   ApplicationOntologyEntityPicker,
   ApplicationStorageGroupEntitySlot,
   ApplicationStorageGroupPicker,
+  ApplicationCartesianAxisCandidate,
+  ApplicationListReadRuleDraft,
+  ApplicationTestGroupDraft,
   BehaviorParameterSnapshot,
   BehaviorTestEntityDataRow,
   BehaviorTestEntityRow,
@@ -397,6 +414,7 @@ export type {
   RelationMountSide,
   ScheduleBehaviorKind,
   ScheduleBehaviorOption,
+  BehaviorApplicationParamTreeNode,
   SpaceBehaviorActionInfoViewParamRow,
 } from "./behavior/behaviorParameterType";
 export type { MapConfig } from "./map/configType";

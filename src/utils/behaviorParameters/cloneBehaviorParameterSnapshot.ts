@@ -1,5 +1,14 @@
 import { toRaw } from "vue";
-import type { BehaviorParameterSnapshot, BehaviorTestEntityRow, TestOntologyActionEntityBinding } from "@/types";
+import type {
+  ApplicationCartesianAxisCandidate,
+  ApplicationInputBindingRecord,
+  ApplicationListReadRuleDraft,
+  ApplicationTestGroupDraft,
+  BehaviorParameterSnapshot,
+  BehaviorTestEntityRow,
+  TestOntologyActionEntityBinding,
+  TestOntologyActionLinkEntityPrimaryKeys,
+} from "@/types";
 
 /** @description 递归复制接口 JSON 值，移除嵌套响应式代理。 @param value 接口值。 @returns 独立值。 */
 function cloneParameterValue(value: unknown): unknown {
@@ -28,6 +37,73 @@ function cloneEntityBinding(binding: TestOntologyActionEntityBinding): TestOntol
   };
 }
 
+/**
+ * @description 复制入参绑定：兼容扁平一维与 GROUP 二维数组。
+ * @param bindings 一维或二维绑定。
+ * @returns 独立绑定。
+ */
+function cloneInputParamBindings(
+  bindings: TestOntologyActionEntityBinding[] | TestOntologyActionEntityBinding[][],
+): TestOntologyActionEntityBinding[] | TestOntologyActionEntityBinding[][] {
+  if (bindings.length > 0 && Array.isArray(bindings[0])) {
+    return (bindings as TestOntologyActionEntityBinding[][]).map((group) => group.map(cloneEntityBinding));
+  }
+  return (bindings as TestOntologyActionEntityBinding[]).map(cloneEntityBinding);
+}
+
+/**
+ * @description 复制入参绑定记录列表。
+ * @param records 绑定记录。
+ * @returns 独立记录。
+ */
+function cloneInputBindingRecords(records: ApplicationInputBindingRecord[]): ApplicationInputBindingRecord[] {
+  return records.map((record) => ({
+    ...record,
+    entityPrimaryKey: structuredClone(toRaw(record.entityPrimaryKey)),
+    dataPrimaryKey: structuredClone(toRaw(record.dataPrimaryKey)),
+  }));
+}
+
+/**
+ * @description 复制 GROUP 测试组草稿。
+ * @param group 组草稿。
+ * @returns 独立草稿。
+ */
+function cloneApplicationTestGroupDraft(group: ApplicationTestGroupDraft): ApplicationTestGroupDraft {
+  return {
+    groupKey: group.groupKey,
+    selectedFromRowKey: group.selectedFromRowKey,
+    selectedToRowKey: group.selectedToRowKey,
+    externalValues: { ...(group.externalValues ?? {}) },
+    inputBindingRecords: Object.fromEntries(Object.entries(group.inputBindingRecords).map(([key, records]) => [key, cloneInputBindingRecords(records)])),
+  };
+}
+
+/**
+ * @description 复制 CARTESIAN 轴候选。
+ * @param candidate 候选。
+ * @returns 独立候选。
+ */
+function cloneCartesianAxisCandidate(candidate: ApplicationCartesianAxisCandidate): ApplicationCartesianAxisCandidate {
+  return {
+    candidateKey: candidate.candidateKey,
+    inputBindingRecords: Object.fromEntries(Object.entries(candidate.inputBindingRecords).map(([key, records]) => [key, cloneInputBindingRecords(records)])),
+  };
+}
+
+/**
+ * @description 复制子表读取规则草稿。
+ * @param draft 草稿。
+ * @returns 独立草稿。
+ */
+function cloneListReadRuleDraft(draft: ApplicationListReadRuleDraft): ApplicationListReadRuleDraft {
+  return {
+    rowCount: draft.rowCount,
+    orderByProperty: draft.orderByProperty,
+    sort: draft.sort === "DESC" ? "DESC" : "ASC",
+  };
+}
+
 /** @description 复制实体展示行及原始数据，避免草稿和选项共享引用。 @param row 实体行。 @returns 独立实体行。 */
 function cloneEntityRow(row: BehaviorTestEntityRow): BehaviorTestEntityRow {
   return {
@@ -43,33 +119,53 @@ export function cloneBehaviorParameterSnapshot(snapshot: BehaviorParameterSnapsh
     ...snapshot,
     request: {
       ...snapshot.request,
-      ...(snapshot.request.params ? { params: cloneParameterRecord(snapshot.request.params) } : {}),
+      ...(snapshot.request.params
+        ? {
+            params: Array.isArray(snapshot.request.params)
+              ? snapshot.request.params.map((item) => cloneParameterRecord(item))
+              : cloneParameterRecord(snapshot.request.params),
+          }
+        : {}),
       ...(snapshot.request.inputParams
-        ? { inputParams: Object.fromEntries(Object.entries(snapshot.request.inputParams).map(([key, bindings]) => [key, bindings.map(cloneEntityBinding)])) }
+        ? {
+            inputParams: Object.fromEntries(Object.entries(snapshot.request.inputParams).map(([key, bindings]) => [key, cloneInputParamBindings(bindings)])),
+          }
         : {}),
       ...(snapshot.request.outputParams
         ? { outputParams: Object.fromEntries(Object.entries(snapshot.request.outputParams).map(([key, binding]) => [key, cloneEntityBinding(binding)])) }
         : {}),
       ...(snapshot.request.entityPrimaryKeys
         ? {
-            entityPrimaryKeys: {
-              from: snapshot.request.entityPrimaryKeys.from.map(clonePrimaryKey),
-              to: snapshot.request.entityPrimaryKeys.to.map(clonePrimaryKey),
-            },
+            entityPrimaryKeys: (() => {
+              const keys = snapshot.request.entityPrimaryKeys;
+              if (keys && typeof keys === "object" && Array.isArray((keys as TestOntologyActionLinkEntityPrimaryKeys).from)) {
+                const linkKeys = keys as TestOntologyActionLinkEntityPrimaryKeys;
+                return {
+                  from: linkKeys.from.map(clonePrimaryKey),
+                  to: linkKeys.to.map(clonePrimaryKey),
+                };
+              }
+              return cloneParameterRecord(keys as object) as typeof keys;
+            })(),
           }
         : {}),
     },
     values: { ...snapshot.values },
-    inputBindings: Object.fromEntries(
-      Object.entries(snapshot.inputBindings).map(([key, records]) => [
-        key,
-        records.map((record) => ({
-          ...record,
-          entityPrimaryKey: structuredClone(toRaw(record.entityPrimaryKey)),
-          dataPrimaryKey: structuredClone(toRaw(record.dataPrimaryKey)),
-        })),
-      ]),
-    ),
+    inputBindings: Object.fromEntries(Object.entries(snapshot.inputBindings).map(([key, records]) => [key, cloneInputBindingRecords(records)])),
+    ...(snapshot.inputMode ? { inputMode: snapshot.inputMode } : {}),
+    ...(snapshot.testGroups ? { testGroups: snapshot.testGroups.map(cloneApplicationTestGroupDraft) } : {}),
+    ...(snapshot.cartesianAxes
+      ? {
+          cartesianAxes: Object.fromEntries(
+            Object.entries(snapshot.cartesianAxes).map(([key, candidates]) => [key, candidates.map(cloneCartesianAxisCandidate)]),
+          ),
+        }
+      : {}),
+    ...(snapshot.listReadRules
+      ? {
+          listReadRules: Object.fromEntries(Object.entries(snapshot.listReadRules).map(([key, draft]) => [key, cloneListReadRuleDraft(draft)])),
+        }
+      : {}),
     ontologyPickers: snapshot.ontologyPickers.map((picker) => ({
       ...picker,
       loading: false,

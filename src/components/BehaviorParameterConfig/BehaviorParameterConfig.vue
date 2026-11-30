@@ -4,227 +4,300 @@
     <el-button v-if="hasParameterError" @click="retryParameterConfig">重新加载参数</el-button>
     <template v-if="isApplicationTest">
       <section class="behavior-test-dialog__section">
-        <h4 class="behavior-test-dialog__section-title">行为入参</h4>
-        <p v-if="detailLoading" class="behavior-test-dialog__state" role="status">正在加载行为参数…</p>
-        <p v-else-if="detailError" class="behavior-test-dialog__state" role="alert">{{ detailError }}</p>
-        <el-table v-else-if="applicationInputRows.length" class="behavior-test-dialog__table" :data="applicationInputRows" row-key="rowKey" size="small">
-          <el-table-column prop="paramName" label="参数名" width="96" show-overflow-tooltip />
-          <el-table-column prop="propertyDisplayName" label="展示名称" width="110" show-overflow-tooltip />
-          <el-table-column label="来源" width="80" show-overflow-tooltip>
-            <template #default="{ row }">{{ formatApplicationInputSourceTypeLabel(asApplicationInputRow(row).sourceType) }}</template>
-          </el-table-column>
-          <el-table-column prop="paramType" label="类型" min-width="180" show-overflow-tooltip />
-          <el-table-column label="参数值" min-width="220">
-            <template #default="{ row }">
-              <el-input
-                v-if="normalizeApplicationSourceType(asApplicationInputRow(row).sourceType) === 'EXTERNAL'"
-                :model-value="paramValues[asApplicationInputRow(row).paramName] ?? ''"
-                :placeholder="`请输入 ${asApplicationInputRow(row).propertyDisplayName || asApplicationInputRow(row).paramName}`"
-                clearable
-                @update:model-value="updateParamValue(asApplicationInputRow(row).paramName, $event)"
-              />
-              <span v-else-if="normalizeApplicationSourceType(asApplicationInputRow(row).sourceType) === 'FIXED'">{{
-                asApplicationInputRow(row).sourceConfig || "—"
-              }}</span>
-              <template v-else-if="normalizeApplicationSourceType(asApplicationInputRow(row).sourceType) === 'PROPERTY'">
-                <div class="behavior-test-dialog__param-value-stack">
-                  <div v-if="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'input')" class="behavior-test-dialog__param-draft-group">
-                    <el-select
-                      class="behavior-test-dialog__entity-select"
-                      :model-value="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'input')?.selectedRowKeys[0] || ''"
-                      filterable
-                      clearable
-                      :loading="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'input')?.loading"
-                      :placeholder="`请选择 ${asApplicationInputRow(row).propertyDisplayName || asApplicationInputRow(row).paramName || '实例'}`"
-                      @update:model-value="
-                        (value) => updateApplicationOntologyEntitySelection(asApplicationInputRow(row).paramName, value ? [String(value)] : [], 'input')
-                      "
-                    >
-                      <el-option
-                        v-for="option in listApplicationOntologySelectOptions(findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'input'))"
-                        :key="option.rowKey"
-                        :label="formatApplicationEntityOptionLabel(option)"
-                        :value="option.rowKey"
-                      />
-                      <template #footer>
-                        <div
-                          v-if="(findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'input')?.total ?? 0) > 0"
-                          class="behavior-test-dialog__select-footer"
-                          @mousedown.prevent
-                        >
-                          <el-pagination
-                            small
-                            layout="total, prev, pager, next"
-                            :total="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'input')?.total ?? 0"
-                            :current-page="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'input')?.page ?? 1"
-                            :page-size="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'input')?.pageSize ?? 10"
-                            @current-change="(page) => changeApplicationOntologyEntityPage(asApplicationInputRow(row).paramName, page, 'input')"
-                          />
-                        </div>
-                        <p
-                          v-else-if="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'input')?.error"
-                          class="behavior-test-dialog__select-footer-error"
-                          role="alert"
-                        >
-                          {{ findApplicationOntologyPicker(asApplicationInputRow(row).paramName, "input")?.error }}
-                        </p>
-                      </template>
-                    </el-select>
-                    <template v-if="findApplicationStorageGroupPickerForRow(asApplicationInputRow(row))">
-                      <div
-                        v-for="slot in findApplicationStorageGroupPickerForRow(asApplicationInputRow(row))?.entitySlots || []"
-                        :key="slot.entityRowKey"
-                        class="behavior-test-dialog__entity-data-slot"
-                      >
-                        <span class="behavior-test-dialog__entity-data-slot-label">{{ slot.entityDisplayName }}</span>
-                        <el-select
-                          class="behavior-test-dialog__entity-select"
-                          :model-value="slot.selectedRowKey || ''"
-                          filterable
-                          clearable
-                          :loading="slot.loading"
-                          :placeholder="`请选择 ${findApplicationStorageGroupPickerForRow(asApplicationInputRow(row))?.storageGroup || '分组'} 数据行`"
-                          @update:model-value="
-                            (value) =>
-                              updateApplicationStorageGroupRowSelection(
-                                findApplicationStorageGroupPickerForRow(asApplicationInputRow(row))?.pickerKey || '',
-                                slot.entityRowKey,
-                                String(value ?? ''),
-                              )
-                          "
-                        >
-                          <el-option
-                            v-for="option in listApplicationStorageGroupSlotOptions(slot)"
-                            :key="option.rowKey"
-                            :label="formatApplicationStorageGroupOptionLabel(option, asApplicationInputRow(row))"
-                            :value="option.rowKey"
-                          />
-                          <template #footer>
-                            <div v-if="slot.total > 0" class="behavior-test-dialog__select-footer" @mousedown.prevent>
-                              <el-pagination
-                                small
-                                layout="total, prev, pager, next"
-                                :total="slot.total"
-                                :current-page="slot.page"
-                                :page-size="slot.pageSize"
-                                @current-change="
-                                  (page) =>
-                                    changeApplicationStorageGroupRowPage(
-                                      findApplicationStorageGroupPickerForRow(asApplicationInputRow(row))?.pickerKey || '',
-                                      slot.entityRowKey,
-                                      page,
-                                    )
-                                "
-                              />
-                            </div>
-                            <p v-else-if="slot.error" class="behavior-test-dialog__select-footer-error" role="alert">{{ slot.error }}</p>
-                          </template>
-                        </el-select>
-                      </div>
-                      <el-select
-                        v-if="!(findApplicationStorageGroupPickerForRow(asApplicationInputRow(row))?.entitySlots || []).length"
-                        class="behavior-test-dialog__entity-select"
-                        model-value=""
-                        disabled
-                        placeholder="请先选择上一级表单"
-                      />
-                    </template>
-                    <div class="behavior-test-dialog__param-draft-actions">
-                      <el-button type="primary" plain @click="addApplicationInputBindingRecords(asApplicationInputRow(row).paramName)">添加</el-button>
-                    </div>
-                  </div>
-                  <span v-else class="behavior-test-dialog__state">缺少对象标识，无法选择实例</span>
-                  <div class="behavior-test-dialog__binding-records">
-                    <p class="behavior-test-dialog__binding-records-hint" role="status">
-                      {{ formatApplicationInputBindingRecordsHint(asApplicationInputRow(row).paramName) }}
-                    </p>
-                    <ul
-                      v-if="listApplicationInputBindingRecords(asApplicationInputRow(row).paramName).length"
-                      class="behavior-test-dialog__binding-records-list"
-                    >
-                      <li
-                        v-for="record in listApplicationInputBindingRecords(asApplicationInputRow(row).paramName)"
-                        :key="record.recordKey"
-                        class="behavior-test-dialog__binding-record"
-                      >
-                        <span class="behavior-test-dialog__binding-record-label">{{ formatApplicationInputBindingRecordLabel(record) }}</span>
-                        <el-button link type="danger" @click="removeApplicationInputBindingRecord(asApplicationInputRow(row).paramName, record.recordKey)"
-                          >删除</el-button
-                        >
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </template>
-              <span v-else>—</span>
-            </template>
-          </el-table-column>
-        </el-table>
-        <p v-else class="behavior-test-dialog__state" role="status">暂无输入参数</p>
+        <h4 class="behavior-test-dialog__section-title">入参模式</h4>
+        <el-radio-group
+          class="behavior-test-dialog__input-mode"
+          :model-value="applicationInputMode"
+          @update:model-value="(value) => updateApplicationInputMode(String(value) as 'GROUP' | 'OBJECT' | 'CARTESIAN')"
+        >
+          <el-radio-button label="GROUP" value="GROUP">分组</el-radio-button>
+          <el-radio-button label="OBJECT" value="OBJECT">对象</el-radio-button>
+          <el-radio-button label="CARTESIAN" value="CARTESIAN">笛卡尔</el-radio-button>
+        </el-radio-group>
       </section>
 
-      <section v-if="!detailLoading && !detailError && applicationWritePropertyOutputRows.length" class="behavior-test-dialog__section">
-        <h4 class="behavior-test-dialog__section-title">写回属性出参</h4>
-        <el-table class="behavior-test-dialog__table" :data="applicationWritePropertyOutputRows" row-key="rowKey" size="small">
-          <el-table-column prop="paramName" label="参数名" min-width="120" show-overflow-tooltip />
-          <el-table-column prop="propertyDisplayName" label="展示名称" min-width="120" show-overflow-tooltip />
-          <el-table-column label="输出方式" width="120" show-overflow-tooltip>
-            <template #default="{ row }">{{ formatApplicationOutputModeLabel(asApplicationInputRow(row).outputMode) }}</template>
-          </el-table-column>
-          <el-table-column label="参数值" min-width="260">
-            <template #default="{ row }">
+      <section class="behavior-test-dialog__section">
+        <div class="behavior-test-dialog__group-toolbar">
+          <h4 class="behavior-test-dialog__section-title">行为入参</h4>
+          <el-button v-if="applicationInputMode === 'GROUP'" type="primary" plain @click="addApplicationTestGroup">添加一组</el-button>
+        </div>
+        <p v-if="detailLoading" class="behavior-test-dialog__state" role="status">正在加载行为参数…</p>
+        <p v-else-if="detailError" class="behavior-test-dialog__state" role="alert">{{ detailError }}</p>
+        <template v-else-if="applicationInputMode === 'GROUP'">
+          <div v-for="(group, groupIndex) in applicationTestGroups" :key="group.groupKey" class="behavior-test-dialog__group-card">
+            <div class="behavior-test-dialog__group-card-header">
+              <h5 class="behavior-test-dialog__group-card-title">第 {{ groupIndex + 1 }} 组</h5>
+              <el-button link type="danger" :disabled="applicationTestGroups.length <= 1" @click="removeApplicationTestGroup(group.groupKey)">删除</el-button>
+            </div>
+            <BehaviorApplicationParamTree
+              v-if="applicationInputParamTree.length"
+              :nodes="applicationInputParamTree"
+              :ariaLabel="`第 ${groupIndex + 1} 组行为入参列表`"
+              :flatten-list-groups="true"
+            >
+              <template #leaf="{ node, ownerParamId }">
+                <BehaviorApplicationInputLeaf
+                  :controller="props.controller"
+                  :leaf-row="findApplicationParamLeafRow(applicationInputRows, ownerParamId, node.paramName)"
+                  :binding-scope="group.groupKey"
+                />
+              </template>
+            </BehaviorApplicationParamTree>
+            <p v-else class="behavior-test-dialog__state" role="status">暂无输入参数</p>
+
+            <template v-if="applicationHasLinkMapping">
+              <p v-if="relationContextLoading" class="behavior-test-dialog__state" role="status">正在加载关系信息…</p>
+              <p v-else-if="relationContextError" class="behavior-test-dialog__state" role="alert">{{ relationContextError }}</p>
+              <div v-else class="behavior-test-dialog__group-relation">
+                <p class="behavior-test-dialog__state" role="status">{{ ontologyNameFrom || "—" }} → {{ ontologyNameTo || "—" }}</p>
+                <div class="behavior-test-dialog__param-value-stack">
+                  <el-select
+                    class="behavior-test-dialog__entity-select"
+                    :model-value="group.selectedFromRowKey"
+                    filterable
+                    clearable
+                    :loading="fromEntityLoading"
+                    :placeholder="`请选择 ${ontologyNameFrom || 'From'} 实例`"
+                    @update:model-value="(value) => updateApplicationTestGroupFromSelection(group.groupKey, String(value ?? ''))"
+                  >
+                    <el-option
+                      v-for="option in fromEntityRows"
+                      :key="option.rowKey"
+                      :label="formatApplicationEntityOptionLabel(option)"
+                      :value="option.rowKey"
+                    />
+                    <template #footer>
+                      <div v-if="fromEntityTotal > 0" class="behavior-test-dialog__select-footer" @mousedown.prevent>
+                        <el-pagination
+                          small
+                          layout="total, prev, pager, next"
+                          :total="fromEntityTotal"
+                          :current-page="fromEntityPage"
+                          :page-size="fromEntityPageSize"
+                          @current-change="changeFromEntityPage"
+                        />
+                      </div>
+                      <p v-else-if="fromEntityError" class="behavior-test-dialog__select-footer-error" role="alert">{{ fromEntityError }}</p>
+                    </template>
+                  </el-select>
+                  <el-select
+                    class="behavior-test-dialog__entity-select"
+                    :model-value="group.selectedToRowKey"
+                    filterable
+                    clearable
+                    :loading="toEntityLoading"
+                    :placeholder="`请选择 ${ontologyNameTo || 'To'} 实例`"
+                    @update:model-value="(value) => updateApplicationTestGroupToSelection(group.groupKey, String(value ?? ''))"
+                  >
+                    <el-option v-for="option in toEntityRows" :key="option.rowKey" :label="formatApplicationEntityOptionLabel(option)" :value="option.rowKey" />
+                    <template #footer>
+                      <div v-if="toEntityTotal > 0" class="behavior-test-dialog__select-footer" @mousedown.prevent>
+                        <el-pagination
+                          small
+                          layout="total, prev, pager, next"
+                          :total="toEntityTotal"
+                          :current-page="toEntityPage"
+                          :page-size="toEntityPageSize"
+                          @current-change="changeToEntityPage"
+                        />
+                      </div>
+                      <p v-else-if="toEntityError" class="behavior-test-dialog__select-footer-error" role="alert">{{ toEntityError }}</p>
+                    </template>
+                  </el-select>
+                </div>
+              </div>
+            </template>
+          </div>
+        </template>
+        <template v-else-if="applicationInputMode === 'OBJECT'">
+          <BehaviorApplicationParamTree
+            v-if="applicationInputParamTree.length"
+            :nodes="applicationInputParamTree"
+            ariaLabel="OBJECT 行为入参列表"
+            :flatten-list-groups="true"
+          >
+            <template #leaf="{ node, ownerParamId }">
+              <BehaviorApplicationInputLeaf
+                :controller="props.controller"
+                :leaf-row="findApplicationParamLeafRow(applicationInputRows, ownerParamId, node.paramName)"
+                :binding-scope="''"
+                object-mode
+              />
+            </template>
+          </BehaviorApplicationParamTree>
+          <p v-else class="behavior-test-dialog__state" role="status">暂无输入参数</p>
+          <p v-if="applicationHasLinkMapping" class="behavior-test-dialog__state" role="status">对象模式将自动遍历关系两端全部实例，无需手动选择。</p>
+        </template>
+        <template v-else-if="applicationInputMode === 'CARTESIAN'">
+          <BehaviorApplicationParamTree
+            v-if="applicationInputParamTree.length"
+            :nodes="applicationInputParamTree"
+            ariaLabel="CARTESIAN 行为入参列表"
+            cartesian-enabled
+            :cartesian-candidates="applicationCartesianAxes"
+            @add-cartesian-candidate="addCartesianAxisCandidate"
+            @remove-cartesian-candidate="removeCartesianAxisCandidate"
+          >
+            <template #leaf="{ node, ownerParamId, axisParamName, candidateKey }">
+              <BehaviorApplicationInputLeaf
+                :controller="props.controller"
+                :leaf-row="findApplicationParamLeafRow(applicationInputRows, ownerParamId, node.paramName)"
+                :binding-scope="buildCartesianLeafBindingScope(axisParamName, candidateKey)"
+              />
+            </template>
+          </BehaviorApplicationParamTree>
+          <p v-else class="behavior-test-dialog__state" role="status">暂无输入参数</p>
+
+          <template v-if="applicationHasLinkMapping">
+            <p v-if="relationContextLoading" class="behavior-test-dialog__state" role="status">正在加载关系信息…</p>
+            <p v-else-if="relationContextError" class="behavior-test-dialog__state" role="alert">{{ relationContextError }}</p>
+            <div v-else class="behavior-test-dialog__group-relation">
+              <p class="behavior-test-dialog__state" role="status">{{ ontologyNameFrom || "—" }} → {{ ontologyNameTo || "—" }}（可多选）</p>
               <div class="behavior-test-dialog__param-value-stack">
                 <el-select
-                  v-if="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'output')"
                   class="behavior-test-dialog__entity-select"
-                  :model-value="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'output')?.selectedRowKeys[0] || ''"
+                  :model-value="selectedFromEntityRowKeys"
+                  multiple
                   filterable
                   clearable
-                  :loading="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'output')?.loading"
-                  :placeholder="`请选择 ${asApplicationInputRow(row).propertyDisplayName || asApplicationInputRow(row).paramName || '实例'}`"
+                  :loading="fromEntityLoading"
+                  :placeholder="`请选择 ${ontologyNameFrom || 'From'} 实例`"
+                  @update:model-value="(value) => updateApplicationCartesianFromSelection(normalizeSelectRowKeys(value))"
+                >
+                  <el-option v-for="option in fromEntityRows" :key="option.rowKey" :label="formatApplicationEntityOptionLabel(option)" :value="option.rowKey" />
+                  <template #footer>
+                    <div v-if="fromEntityTotal > 0" class="behavior-test-dialog__select-footer" @mousedown.prevent>
+                      <el-pagination
+                        small
+                        layout="total, prev, pager, next"
+                        :total="fromEntityTotal"
+                        :current-page="fromEntityPage"
+                        :page-size="fromEntityPageSize"
+                        @current-change="changeFromEntityPage"
+                      />
+                    </div>
+                    <p v-else-if="fromEntityError" class="behavior-test-dialog__select-footer-error" role="alert">{{ fromEntityError }}</p>
+                  </template>
+                </el-select>
+                <el-select
+                  class="behavior-test-dialog__entity-select"
+                  :model-value="selectedToEntityRowKeys"
+                  multiple
+                  filterable
+                  clearable
+                  :loading="toEntityLoading"
+                  :placeholder="`请选择 ${ontologyNameTo || 'To'} 实例`"
+                  @update:model-value="(value) => updateApplicationCartesianToSelection(normalizeSelectRowKeys(value))"
+                >
+                  <el-option v-for="option in toEntityRows" :key="option.rowKey" :label="formatApplicationEntityOptionLabel(option)" :value="option.rowKey" />
+                  <template #footer>
+                    <div v-if="toEntityTotal > 0" class="behavior-test-dialog__select-footer" @mousedown.prevent>
+                      <el-pagination
+                        small
+                        layout="total, prev, pager, next"
+                        :total="toEntityTotal"
+                        :current-page="toEntityPage"
+                        :page-size="toEntityPageSize"
+                        @current-change="changeToEntityPage"
+                      />
+                    </div>
+                    <p v-else-if="toEntityError" class="behavior-test-dialog__select-footer-error" role="alert">{{ toEntityError }}</p>
+                  </template>
+                </el-select>
+              </div>
+            </div>
+          </template>
+        </template>
+      </section>
+
+      <section
+        v-if="!detailLoading && !detailError && applicationInputMode !== 'GROUP' && applicationExternalInputRows.length"
+        class="behavior-test-dialog__section"
+      >
+        <h4 class="behavior-test-dialog__section-title">外部输入</h4>
+        <div v-for="leafRow in applicationExternalInputRows" :key="leafRow.rowKey" class="behavior-test-dialog__leaf-body">
+          <el-form-item class="behavior-test-dialog__external-form-item" :label="leafRow.paramName">
+            <el-input
+              :model-value="paramValues[leafRow.requestParamKey || leafRow.paramName] ?? ''"
+              :placeholder="`请输入 ${leafRow.paramName}`"
+              clearable
+              @update:model-value="updateParamValue(leafRow.requestParamKey || leafRow.paramName, $event)"
+            />
+          </el-form-item>
+        </div>
+      </section>
+
+      <section
+        v-if="!detailLoading && !detailError && applicationInputMode !== 'OBJECT' && applicationOutputParamTree.length"
+        class="behavior-test-dialog__section"
+      >
+        <h4 class="behavior-test-dialog__section-title">输出参数</h4>
+        <BehaviorApplicationParamTree :nodes="applicationOutputParamTree" ariaLabel="行为出参列表" :flatten-list-groups="true">
+          <template #leaf="{ node, ownerParamId }">
+            <div
+              v-for="leafRow in wrapApplicationParamLeafRow(findApplicationParamLeafRow(applicationWritePropertyOutputRows, ownerParamId, node.paramName))"
+              :key="leafRow.rowKey"
+              class="behavior-test-dialog__leaf-body"
+            >
+              <p class="behavior-test-dialog__leaf-meta">
+                <span>{{ formatApplicationOutputModeLabel(leafRow.outputMode) }}</span>
+                <span v-if="leafRow.propertyDisplayName">{{ leafRow.propertyDisplayName }}</span>
+              </p>
+              <div class="behavior-test-dialog__param-value-stack">
+                <el-select
+                  v-if="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')"
+                  class="behavior-test-dialog__entity-select"
+                  :model-value="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.selectedRowKeys[0] || ''"
+                  filterable
+                  clearable
+                  :loading="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.loading"
+                  :placeholder="`请选择 ${leafRow.propertyDisplayName || leafRow.paramName || '实例'}`"
                   @update:model-value="
-                    (value) => updateApplicationOntologyEntitySelection(asApplicationInputRow(row).paramName, value ? [String(value)] : [], 'output')
+                    (value) => updateApplicationOntologyEntitySelection(resolveApplicationRequestParamKey(leafRow), value ? [String(value)] : [], 'output')
                   "
                 >
                   <el-option
-                    v-for="option in listApplicationOntologySelectOptions(findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'output'))"
+                    v-for="option in listApplicationOntologySelectOptions(findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output'))"
                     :key="option.rowKey"
                     :label="formatApplicationEntityOptionLabel(option)"
                     :value="option.rowKey"
                   />
                   <template #footer>
                     <div
-                      v-if="(findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'output')?.total ?? 0) > 0"
+                      v-if="(findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.total ?? 0) > 0"
                       class="behavior-test-dialog__select-footer"
                       @mousedown.prevent
                     >
                       <el-pagination
                         small
                         layout="total, prev, pager, next"
-                        :total="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'output')?.total ?? 0"
-                        :current-page="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'output')?.page ?? 1"
-                        :page-size="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'output')?.pageSize ?? 10"
-                        @current-change="(page) => changeApplicationOntologyEntityPage(asApplicationInputRow(row).paramName, page, 'output')"
+                        :total="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.total ?? 0"
+                        :current-page="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.page ?? 1"
+                        :page-size="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.pageSize ?? 10"
+                        @current-change="(page) => changeApplicationOntologyEntityPage(resolveApplicationRequestParamKey(leafRow), page, 'output')"
                       />
                     </div>
                     <p
-                      v-else-if="findApplicationOntologyPicker(asApplicationInputRow(row).paramName, 'output')?.error"
+                      v-else-if="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.error"
                       class="behavior-test-dialog__select-footer-error"
                       role="alert"
                     >
-                      {{ findApplicationOntologyPicker(asApplicationInputRow(row).paramName, "output")?.error }}
+                      {{ findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), "output")?.error }}
                     </p>
                   </template>
                 </el-select>
                 <span v-else class="behavior-test-dialog__state">缺少对象标识，无法选择实例</span>
               </div>
-            </template>
-          </el-table-column>
-        </el-table>
+            </div>
+            <span v-if="!findApplicationParamLeafRow(applicationWritePropertyOutputRows, ownerParamId, node.paramName)" class="behavior-test-dialog__state">{{
+              formatApplicationOutputModeLabel("RESULT_ONLY")
+            }}</span>
+          </template>
+        </BehaviorApplicationParamTree>
       </section>
     </template>
 
-    <template v-if="showRelationLinkForm">
+    <template v-if="showRelationLinkForm && !isApplicationTest">
       <section class="behavior-test-dialog__section">
         <h4 class="behavior-test-dialog__section-title">关系两端对象</h4>
         <p v-if="relationContextLoading" class="behavior-test-dialog__state" role="status">正在加载关系信息…</p>
@@ -318,7 +391,21 @@
 <script setup lang="ts">
 import { computed, reactive, toRefs } from "vue";
 import type { useBehaviorParameters } from "@/composables/behavior/useBehaviorParameters";
+import type { SpaceBehaviorActionInfoViewParamRow } from "@/types";
+import BehaviorApplicationInputLeaf from "./BehaviorApplicationInputLeaf.vue";
+import BehaviorApplicationParamTree from "./BehaviorApplicationParamTree.vue";
+
 const props = defineProps<{ controller: ReturnType<typeof useBehaviorParameters>; readonly?: boolean }>();
+
+/**
+ * @description 将可空叶子行包装为单元素数组，便于模板 v-for 绑定。
+ * @param row 叶子 mapping 行。
+ * @returns 0 或 1 个元素的数组。
+ */
+function wrapApplicationParamLeafRow(row: SpaceBehaviorActionInfoViewParamRow | null): SpaceBehaviorActionInfoViewParamRow[] {
+  return row ? [row] : [];
+}
+
 const hasParameterError = computed(() => {
   const state = props.controller;
   return Boolean(
@@ -330,31 +417,61 @@ const hasParameterError = computed(() => {
     state.applicationStorageGroupPickers.value.some((item) => item.entitySlots.some((slot) => slot.error)),
   );
 });
+
+/**
+ * @description 组装 CARTESIAN 叶子绑定作用域。
+ * @param axisParamName 轴参数名。
+ * @param candidateKey 候选键。
+ * @returns 绑定作用域。
+ */
+function buildCartesianLeafBindingScope(axisParamName?: string, candidateKey?: string): { axisParamName?: string; candidateKey?: string } {
+  return {
+    ...(axisParamName ? { axisParamName } : {}),
+    ...(candidateKey ? { candidateKey } : {}),
+  };
+}
+
+/**
+ * @description 将 el-select multiple 的取值规范为行键数组。
+ * @param value 选择值。
+ * @returns 行键列表。
+ */
+function normalizeSelectRowKeys(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => String(item ?? "").trim()).filter(Boolean);
+}
+
 const {
   isApplicationTest,
   detailLoading,
   detailError,
   applicationInputRows,
+  applicationInputParamTree,
+  applicationOutputParamTree,
+  findApplicationParamLeafRow,
   formatApplicationInputSourceTypeLabel,
-  asApplicationInputRow,
   normalizeApplicationSourceType,
   paramValues,
   updateParamValue,
   findApplicationOntologyPicker,
+  resolveApplicationRequestParamKey,
   updateApplicationOntologyEntitySelection,
   listApplicationOntologySelectOptions,
   formatApplicationEntityOptionLabel,
   changeApplicationOntologyEntityPage,
-  findApplicationStorageGroupPickerForRow,
-  updateApplicationStorageGroupRowSelection,
-  listApplicationStorageGroupSlotOptions,
-  formatApplicationStorageGroupOptionLabel,
-  changeApplicationStorageGroupRowPage,
-  addApplicationInputBindingRecords,
-  formatApplicationInputBindingRecordsHint,
-  listApplicationInputBindingRecords,
-  formatApplicationInputBindingRecordLabel,
-  removeApplicationInputBindingRecord,
+  applicationInputMode,
+  applicationTestGroups,
+  addApplicationTestGroup,
+  removeApplicationTestGroup,
+  updateApplicationInputMode,
+  updateApplicationTestGroupFromSelection,
+  updateApplicationTestGroupToSelection,
+  updateApplicationCartesianFromSelection,
+  updateApplicationCartesianToSelection,
+  applicationCartesianAxes,
+  addCartesianAxisCandidate,
+  removeCartesianAxisCandidate,
+  applicationHasLinkMapping,
   applicationWritePropertyOutputRows,
   formatApplicationOutputModeLabel,
   showRelationLinkForm,
@@ -387,6 +504,12 @@ const {
   changeToEntityPageSize,
   configurationError,
 } = toRefs(reactive(props.controller));
+
+/** 组外共用的 EXTERNAL 入参行。 */
+const applicationExternalInputRows = computed(() =>
+  applicationInputRows.value.filter((row) => normalizeApplicationSourceType.value(row.sourceType) === "EXTERNAL"),
+);
+
 /** @description 根据当前行为类别重新加载失败的参数配置。 */
 function retryParameterConfig(): void {
   if (props.readonly) return;
@@ -429,11 +552,76 @@ function retryParameterConfig(): void {
   font-weight: 600;
   line-height: 1.4;
 }
+.behavior-test-dialog__input-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.behavior-test-dialog__input-mode-disabled {
+  display: inline-flex;
+}
+.behavior-test-dialog__group-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  .behavior-test-dialog__section-title {
+    margin: 0;
+  }
+}
+.behavior-test-dialog__group-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--aircas-color-border-light);
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+.behavior-test-dialog__group-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.behavior-test-dialog__group-card-title {
+  margin: 0;
+  color: var(--aircas-color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.behavior-test-dialog__group-relation {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .behavior-test-dialog__state {
   margin: 0;
   color: var(--aircas-color-text-secondary);
   font-size: 13px;
   line-height: 1.6;
+}
+.behavior-test-dialog__leaf-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.behavior-test-dialog__external-form-item {
+  margin-bottom: 0;
+  width: 100%;
+}
+.behavior-test-dialog__leaf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  color: var(--aircas-color-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
 }
 .behavior-test-dialog__table {
   width: 100%;
@@ -461,7 +649,10 @@ function retryParameterConfig(): void {
 }
 .behavior-test-dialog__param-draft-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-start;
+  gap: 8px;
 }
 .behavior-test-dialog__entity-data-slot {
   display: flex;
@@ -473,47 +664,6 @@ function retryParameterConfig(): void {
   color: var(--aircas-color-text-secondary);
   font-size: 12px;
   line-height: 1.4;
-}
-.behavior-test-dialog__binding-records {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-}
-.behavior-test-dialog__binding-records-hint {
-  margin: 0;
-  color: var(--aircas-color-text-secondary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.behavior-test-dialog__binding-records-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  width: 100%;
-}
-.behavior-test-dialog__binding-record {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 8px;
-  border: 1px solid var(--aircas-color-border-light);
-  border-radius: 4px;
-  background-color: var(--aircas-color-input-background);
-}
-.behavior-test-dialog__binding-record-label {
-  flex: 1;
-  min-width: 0;
-  color: var(--aircas-color-text-primary);
-  font-size: 12px;
-  line-height: 1.5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .behavior-test-dialog__entity-select {
   width: 100%;

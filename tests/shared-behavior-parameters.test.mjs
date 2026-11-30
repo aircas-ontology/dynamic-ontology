@@ -39,6 +39,7 @@ function createContext(overrides = {}) {
     getOntologyEntitiesInterface: async () => ({ code: 200, data: { records: [], total: 0 } }),
     getOntologyLinkByUniqueIdentifierInterface: async () => ({ code: 500, message: "关系加载失败" }),
     postGetOntologyEntityRowDetailPageInterface: async () => ({ code: 200, data: { records: [], total: 0 } }),
+    getOntologyPropertyByOntologyIdInterface: async () => ({ code: 200, data: [] }),
     ...overrides,
   };
   const scope = effectScope();
@@ -207,9 +208,10 @@ test("input records remain multiple, output stays single and external values are
   state.updateParamValue("amount", "7");
   const result = state.createParameterSnapshot();
   assert.equal(result.ok, true);
-  assert.deepEqual(result.snapshot.request.params, { amount: 7 });
+  assert.deepEqual(result.snapshot.request.params, [{ amount: 7 }]);
+  assert.equal(result.snapshot.request.inputMode, "GROUP");
   assert.deepEqual(
-    result.snapshot.request.inputParams.ships.map((item) => item.entityPrimaryKey),
+    result.snapshot.request.inputParams.ships.flat().map((item) => item.entityPrimaryKey),
     [1, 2],
   );
   assert.equal(result.snapshot.request.outputParams.result.entityPrimaryKey, 1);
@@ -231,6 +233,7 @@ test("behavior test execute can skip param validation while snapshots stay stric
   assert.equal(skipped.ok, true);
   assert.equal(skipped.request.actionApi, "app");
   assert.equal(skipped.request.ontologySpaceId, "23");
+  assert.equal(skipped.request.inputMode, "GROUP");
   assert.equal(skipped.request.inputParams, undefined);
   assert.equal(skipped.request.outputParams, undefined);
   assert.equal(skipped.request.params, undefined);
@@ -240,9 +243,10 @@ test("behavior test execute can skip param validation while snapshots stay stric
   state.addApplicationInputBindingRecords("ships");
   const partial = state.buildParameterRequest({ skipParamValidation: true });
   assert.equal(partial.ok, true);
-  assert.deepEqual(partial.request.params, { amount: 5 });
+  assert.deepEqual(partial.request.params, [{ amount: 5 }]);
+  assert.equal(partial.request.inputMode, "GROUP");
   assert.deepEqual(
-    partial.request.inputParams.ships.map((item) => item.entityPrimaryKey),
+    partial.request.inputParams.ships.flat().map((item) => item.entityPrimaryKey),
     [1],
   );
   assert.equal(partial.request.outputParams, undefined);
@@ -273,9 +277,10 @@ test("saved execution request restores property bindings, outputs, external valu
   assert.deepEqual(state.selectedToEntityRowKeys.value, ["2"]);
   const built = state.createParameterSnapshot();
   assert.equal(built.ok, true);
-  assert.deepEqual(built.snapshot.request.inputParams, request.inputParams);
+  assert.equal(built.snapshot.request.inputMode, "GROUP");
+  assert.deepEqual(built.snapshot.request.inputParams, { ships: [[{ entityPrimaryKey: 1 }, { entityPrimaryKey: 9 }]] });
   assert.deepEqual(built.snapshot.request.outputParams, request.outputParams);
-  assert.deepEqual(built.snapshot.request.entityPrimaryKeys, request.entityPrimaryKeys);
+  assert.deepEqual(built.snapshot.request.entityPrimaryKeys, { from: [1], to: [2] });
   scope.stop();
 });
 
@@ -290,7 +295,7 @@ test("saved request restores non-main rich keys and cross-page output selections
   assert.equal(restoreScheduleBehaviorParameters(state, JSON.stringify(request), "23", "app"), "");
   const built = state.createParameterSnapshot();
   assert.equal(built.ok, true);
-  assert.deepEqual(built.snapshot.request.inputParams.ships, [input]);
+  assert.deepEqual(built.snapshot.request.inputParams.ships, [[input]]);
   assert.deepEqual(built.snapshot.request.outputParams.result, output);
   assert.equal(state.applicationStorageGroupPickers.value[0].entitySlots[0].selectedDataRow.dataPrimaryKey.row, 2);
   scope.stop();
@@ -324,15 +329,22 @@ test("relation endpoints preserve multiple selections and restore across configu
   state.addApplicationInputBindingRecords("ships");
   state.updateApplicationOntologyEntitySelection("result", "2", "output");
   assert.equal(state.createParameterSnapshot().ok, false);
-  state.fromEntityRows.value.forEach(state.toggleFromEntityRow);
-  state.toEntityRows.value.forEach(state.toggleToEntityRow);
+  state.addApplicationTestGroup();
+  const [firstGroup, secondGroup] = state.applicationTestGroups.value;
+  state.updateApplicationTestGroupFromSelection(firstGroup.groupKey, "1");
+  state.updateApplicationTestGroupToSelection(firstGroup.groupKey, "1");
+  state.updateApplicationOntologyEntitySelection("ships", "2", "input");
+  state.addApplicationInputBindingRecords("ships", secondGroup.groupKey);
+  state.updateApplicationTestGroupFromSelection(secondGroup.groupKey, "2");
+  state.updateApplicationTestGroupToSelection(secondGroup.groupKey, "2");
   const result = state.createParameterSnapshot();
   assert.equal(result.ok, true);
   assert.deepEqual(result.snapshot.request.entityPrimaryKeys, { from: [1, 2], to: [1, 2] });
   state.clearRelationTestState();
   state.restoreParameterSnapshot(result.snapshot);
-  assert.deepEqual(state.selectedFromEntityRowKeys.value, ["1", "2"]);
-  assert.deepEqual(state.selectedToEntityRowKeys.value, ["1", "2"]);
+  assert.equal(state.applicationTestGroups.value.length, 2);
+  assert.equal(state.applicationTestGroups.value[0].selectedFromRowKey, "1");
+  assert.equal(state.applicationTestGroups.value[1].selectedToRowKey, "2");
   scope.stop();
 });
 
@@ -388,6 +400,7 @@ test("non-main input stores entity and data-row bindings and survives snapshot r
     getOntologyActionInfoInterface: async () => ({ code: 200, data: detail }),
     getOntologyEntitiesInterface: async () => ({ code: 200, data: { records: [{ entityPrimaryKey: 1, displayName: "one" }], total: 1 } }),
     postGetOntologyEntityRowDetailPageInterface: async () => ({ code: 200, data: { records: [{ dataPrimaryKey: { id: 10 }, props: [] }], total: 1 } }),
+    getOntologyPropertyByOntologyIdInterface: async () => ({ code: 200, data: [] }),
   });
   await state.loadApplicationTestForm();
   state.updateParamValue("amount", "3");
@@ -402,7 +415,7 @@ test("non-main input stores entity and data-row bindings and survives snapshot r
   state.addApplicationInputBindingRecords("ships");
   const result = state.createParameterSnapshot();
   assert.equal(result.ok, true);
-  assert.deepEqual(result.snapshot.request.inputParams.ships[0], { entityPrimaryKey: 1, dataPrimaryKeys: { events: { id: 10 } } });
+  assert.deepEqual(result.snapshot.request.inputParams.ships[0][0], { entityPrimaryKey: 1, dataPrimaryKeys: { events: { id: 10 } } });
   state.clearApplicationInputParamDraft("ships");
   state.restoreParameterSnapshot(result.snapshot);
   assert.deepEqual(state.listApplicationInputBindingRecords("ships")[0].dataPrimaryKey, { id: 10 });
@@ -415,6 +428,7 @@ test("schedule create and edit allow non-main bindings without selecting data ro
   const apiOverrides = {
     getOntologyEntitiesInterface: async () => ({ code: 200, data: { records: [{ entityPrimaryKey: 1, displayName: "one" }], total: 1 } }),
     postGetOntologyEntityRowDetailPageInterface: async () => ({ code: 200, data: { records: [{ dataPrimaryKey: 10, props: [] }], total: 1 } }),
+    getOntologyPropertyByOntologyIdInterface: async () => ({ code: 200, data: [] }),
   };
   const context = createScheduleFormHarness(null, "create", mappingIns, apiOverrides);
   try {
@@ -433,7 +447,7 @@ test("schedule create and edit allow non-main bindings without selecting data ro
     context.form.submitCreateScheduleForm();
     assert.equal(context.events[0][0], "confirm");
     const saved = context.events[0][1];
-    assert.deepEqual(saved.behaviorParameters.request.inputParams.ships, [{ entityPrimaryKey: 1 }]);
+    assert.deepEqual(saved.behaviorParameters.request.inputParams.ships, [[{ entityPrimaryKey: 1 }]]);
 
     const edit = createScheduleFormHarness(saved, "edit", mappingIns, apiOverrides);
     try {
@@ -442,7 +456,7 @@ test("schedule create and edit allow non-main bindings without selecting data ro
       assert.equal(edit.form.parameterConfig.listApplicationInputBindingRecords("ships")[0].dataPrimaryKey, undefined);
       edit.form.submitCreateScheduleForm();
       assert.equal(edit.events[0][0], "confirm");
-      assert.deepEqual(edit.events[0][1].behaviorParameters.request.inputParams.ships, [{ entityPrimaryKey: 1 }]);
+      assert.deepEqual(edit.events[0][1].behaviorParameters.request.inputParams.ships, [[{ entityPrimaryKey: 1 }]]);
     } finally {
       edit.scope.stop();
     }
@@ -475,6 +489,7 @@ function createScheduleFormHarness(
     getOntologyEntitiesInterface: async () => ({ code: 200, data: { records: [] } }),
     getOntologyLinkByUniqueIdentifierInterface: async () => ({ code: 500 }),
     postGetOntologyEntityRowDetailPageInterface: async () => ({ code: 500 }),
+    getOntologyPropertyByOntologyIdInterface: async () => ({ code: 200, data: [] }),
     postTestOntologyActionInterface: () => {
       throw new Error("调度参数配置不得执行测试接口");
     },
@@ -581,7 +596,12 @@ test("schedule config selects stable same-name behavior, validates and emits an 
   form.submitCreateScheduleForm();
   assert.equal(events[0][0], "confirm");
   assert.equal(events[0][1].behaviorId, "1");
-  assert.equal(events[0][1].behaviorParameters.request.params.amount, 4);
+  assert.equal(
+    Array.isArray(events[0][1].behaviorParameters.request.params)
+      ? events[0][1].behaviorParameters.request.params[0].amount
+      : events[0][1].behaviorParameters.request.params.amount,
+    4,
+  );
   form.parameterConfig.updateParamValue("amount", "5");
   assert.equal(events[0][1].behaviorParameters.values.amount, "4");
   form.selectScheduleBehavior("2");
@@ -626,7 +646,8 @@ test("schedule edit and view restore snapshots and never mutate the saved record
       context.form.draft.cronExpression = "0 0 9 * * ? *";
       context.form.submitCreateScheduleForm();
       assert.equal(context.events[0][2].task.taskCronExpression, "0 0 9 * * ? *");
-      assert.equal(JSON.parse(context.events[0][2].task.entityJson).params.amount, 9);
+      const restoredParams = JSON.parse(context.events[0][2].task.entityJson).params;
+      assert.equal(Array.isArray(restoredParams) ? restoredParams[0].amount : restoredParams.amount, 9);
     }
     assert.equal(saved.behaviorParameters.values.amount, "8");
     context.scope.stop();
@@ -655,7 +676,12 @@ test("new schedule rejects empty and whitespace external text before logging or 
   assert.equal(events.length, 1);
   assert.equal(logs.length, 1);
   assert.equal(logs[0][0], "行为调度创建参数");
-  assert.deepEqual(JSON.parse(logs[0][1].task.entityJson), { ontologySpaceId: "23", actionApi: "app", params: { message: "hello" } });
+  assert.deepEqual(JSON.parse(logs[0][1].task.entityJson), {
+    ontologySpaceId: "23",
+    actionApi: "app",
+    inputMode: "GROUP",
+    params: [{ message: "hello" }],
+  });
   assert.deepEqual(events[0][2], logs[0][1]);
   scope.stop();
 });
@@ -686,10 +712,10 @@ test("new schedule logs valid zero and false, blocks invalid values and respects
   assert.equal(logs.length, 0);
   props.mode = "create";
   form.submitCreateScheduleForm();
-  assert.deepEqual(JSON.parse(logs[0][1].task.entityJson).params, { amount: 0, enabled: false });
+  assert.deepEqual(JSON.parse(logs[0][1].task.entityJson).params, [{ amount: 0, enabled: false }]);
   assert.equal(events.length, 1);
   form.parameterConfig.updateParamValue("amount", "9");
-  assert.equal(JSON.parse(logs[0][1].task.entityJson).params.amount, 0);
+  assert.equal(JSON.parse(logs[0][1].task.entityJson).params[0].amount, 0);
   scope.stop();
 });
 
@@ -703,7 +729,7 @@ test("new schedule with no external parameters logs its valid request", async ()
   await settleForm();
   form.submitCreateScheduleForm();
   assert.equal(events.length, 1);
-  assert.deepEqual(JSON.parse(logs[0][1].task.entityJson), { ontologySpaceId: "23", actionApi: "app" });
+  assert.deepEqual(JSON.parse(logs[0][1].task.entityJson), { ontologySpaceId: "23", actionApi: "app", inputMode: "GROUP" });
   scope.stop();
 });
 
@@ -833,7 +859,12 @@ test("schedule malformed saved parameters block confirmation and recover on retr
   assert.equal(context.form.validationError.value, "");
   assert.equal(context.form.parameterConfig.paramValues.amount, "4");
   context.form.submitCreateScheduleForm();
-  assert.equal(context.events[0][1].behaviorParameters.request.params.amount, 4);
+  assert.equal(
+    Array.isArray(context.events[0][1].behaviorParameters.request.params)
+      ? context.events[0][1].behaviorParameters.request.params[0].amount
+      : context.events[0][1].behaviorParameters.request.params.amount,
+    4,
+  );
   context.scope.stop();
 });
 
@@ -858,9 +889,11 @@ test("current instance seeds matching application parameters and mount side with
     assert.equal(state.selectedFromEntityRows.value[0].rowKey, "current");
     assert.equal(state.selectedToEntityRows.value.length, 0);
     state.toggleToEntityRow(state.toEntityRows.value[0]);
+    const firstGroupKey = state.applicationTestGroups.value[0].groupKey;
+    state.updateApplicationTestGroupToSelection(firstGroupKey, state.toEntityRows.value[0].rowKey);
     const result = state.buildParameterRequest();
     assert.equal(result.ok, true);
-    assert.equal(result.request.inputParams.ships[0].entityPrimaryKey, "001");
+    assert.equal(result.request.inputParams.ships[0][0].entityPrimaryKey, "001");
     assert.equal(result.request.outputParams.result.entityPrimaryKey, "001");
     state.applyInitialEntitySelection(row);
     assert.equal(state.listApplicationInputBindingRecords("ships").length, 1);

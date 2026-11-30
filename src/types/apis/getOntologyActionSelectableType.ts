@@ -6,6 +6,10 @@ export interface GetOntologyActionSelectableParams {
   ontologyIdentifiers?: string | string[];
   /** 函数 api；可重复传参或逗号分隔。 */
   functionApis?: string | string[];
+  /** 属性编号（属性唯一标识）；可重复传参或逗号分隔。 */
+  propertyIdentifiers?: string | string[];
+  /** 关系编号（关系唯一标识）；可重复传参或逗号分隔。 */
+  linkIdentifiers?: string | string[];
 }
 
 /** 行为类别。 */

@@ -38,7 +38,8 @@ test("browse behavior page stops importing dewey mock and wires shared test dial
     "utf8",
   );
   assert.match(profileDetailSource, /BehaviorTreeTestDialog/);
-  assert.equal((profileDetailSource.match(/show-behavior-detail-panel/g) || []).length, 2);
+  assert.match(profileDetailSource, /BehaviorDetailDrawer/);
+  assert.doesNotMatch(profileDetailSource, /show-behavior-detail-panel/);
 });
 
 test("browse behavior category tree hides node count statistics", () => {

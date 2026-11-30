@@ -35,6 +35,8 @@ export interface GetOntologyActionInfoMappingIn {
   paramPath?: string | null;
   propertyUniqueIdentifier?: string | null;
   ontologyUniqueIdentifier?: string | null;
+  /** 对象名称；PROPERTY 绑定列与 propertyDisplayName 拼接展示。 */
+  ontologyName?: string | null;
   functionParamExpression?: string | null;
   /** 出参输出方式；部分详情响应会返回。 */
   outputMode?: CreateOntologyActionOutputMode | string | null;
@@ -51,6 +53,18 @@ export interface GetOntologyActionInfoVisibilityWindow {
 /** 行为详情 linkMapping。 */
 export interface GetOntologyActionInfoLinkMapping {
   ontologyLinkUniqIdentifier?: string | null;
+  /** 关系展示名称。 */
+  ontologyLinkName?: string | null;
+  /** 关系 api 名称。 */
+  ontologyLinkApiName?: string | null;
+  /** 关系起点对象唯一标识。 */
+  ontologyUniqueIdentifierFrom?: string | null;
+  /** 关系起点对象名称。 */
+  ontologyNameFrom?: string | null;
+  /** 关系终点对象唯一标识。 */
+  ontologyUniqueIdentifierTo?: string | null;
+  /** 关系终点对象名称。 */
+  ontologyNameTo?: string | null;
   ontologyLinkFunctionParamExpression?: string | null;
   targetStatus?: "ENABLE" | "DELETE" | "DISABLE" | string | null;
   visibilityWindows?: GetOntologyActionInfoVisibilityWindow[] | null;
@@ -58,13 +72,16 @@ export interface GetOntologyActionInfoLinkMapping {
 
 /** 行为详情 functionParams 单项。 */
 export interface GetOntologyActionInfoFunctionParam {
-  paramId: number;
+  /** 顶层参数常见；嵌套 fields 项可能缺省。 */
+  paramId?: number;
   paramName: string;
   paramType: string;
   category: string;
   paramOrder: number;
   description?: string | null;
   referenceType?: string | null;
+  /** 对象或列表的下级属性；无下级时省略。 */
+  fields?: GetOntologyActionInfoFunctionParam[];
 }
 
 /** 行为树执行入参取值来源（详情 executeInputs.nodes[].inputParams）。 */

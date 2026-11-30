@@ -469,6 +469,7 @@ const props = withDefaults(
       | "getOntologyEntitiesInterface"
       | "getOntologyLinkByUniqueIdentifierInterface"
       | "postGetOntologyEntityRowDetailPageInterface"
+      | "getOntologyPropertyByOntologyIdInterface"
       | "postTestOntologyActionInterface"
       | "postOntologyEntityAllLinkInterface"
     >;
@@ -487,6 +488,7 @@ const {
   getOntologyEntitiesInterface,
   getOntologyLinkByUniqueIdentifierInterface,
   postGetOntologyEntityRowDetailPageInterface,
+  getOntologyPropertyByOntologyIdInterface,
   postTestOntologyActionInterface,
 } = props.apis;
 
@@ -497,6 +499,7 @@ const parameterConfig = useBehaviorParameters(
     getOntologyEntitiesInterface,
     getOntologyLinkByUniqueIdentifierInterface,
     postGetOntologyEntityRowDetailPageInterface,
+    getOntologyPropertyByOntologyIdInterface,
   },
   { allowEmptyDataRow: true },
 );
@@ -2361,7 +2364,10 @@ watch(
 }
 .behavior-test-dialog__param-draft-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-start;
+  gap: 8px;
 }
 .behavior-test-dialog__entity-data-slot {
   display: flex;
@@ -2373,47 +2379,6 @@ watch(
   color: var(--aircas-color-text-secondary);
   font-size: 12px;
   line-height: 1.4;
-}
-.behavior-test-dialog__binding-records {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-}
-.behavior-test-dialog__binding-records-hint {
-  margin: 0;
-  color: var(--aircas-color-text-secondary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.behavior-test-dialog__binding-records-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  width: 100%;
-}
-.behavior-test-dialog__binding-record {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 8px;
-  border: 1px solid var(--aircas-color-border-light);
-  border-radius: 4px;
-  background-color: var(--aircas-color-input-background);
-}
-.behavior-test-dialog__binding-record-label {
-  flex: 1;
-  min-width: 0;
-  color: var(--aircas-color-text-primary);
-  font-size: 12px;
-  line-height: 1.5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .behavior-test-dialog__multi-entity-picker {
   display: flex;

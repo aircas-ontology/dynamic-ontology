@@ -246,6 +246,15 @@
         @update:selected-action-ids="emit('update:selectedActionIds', $event)"
         @retry="emit('action-retry')"
       />
+      <SubspaceCreateActionTreePanel
+        v-else-if="currentStepIndex === 6"
+        :rows="actionTreeRows"
+        :selected-action-tree-ids="selectedActionTreeIds"
+        :load-status="actionTreeLoadStatus"
+        :load-error="actionTreeLoadError"
+        @update:selected-action-tree-ids="emit('update:selectedActionTreeIds', $event)"
+        @retry="emit('action-tree-retry')"
+      />
       <el-empty
         v-else-if="shouldShowStepEmpty()"
         class="aircas-empty"
@@ -266,11 +275,12 @@ import type { SubspaceCreatePropertyFilterKind } from "../utils/resolveSubspaceC
 import SubspaceCreateInstancePanel from "./SubspaceCreateInstancePanel.vue";
 import SubspaceCreateFunctionPanel from "./SubspaceCreateFunctionPanel.vue";
 import SubspaceCreateActionPanel from "./SubspaceCreateActionPanel.vue";
+import SubspaceCreateActionTreePanel from "./SubspaceCreateActionTreePanel.vue";
 import type { SubspaceCreateInstanceGroup } from "../utils/mapSubspaceCreateSelectedInstance";
 import type { SubspaceCreateSelectedRelation } from "../utils/mapSubspaceCreateSelectedRelation";
 import type { SubspaceCreateSelectedObject } from "../utils/mapSubspaceCreateSelectedObject";
 import type { SubspaceCreatePropertyFilterState } from "../utils/mapSubspaceCreateRequest";
-import type { GetOntologyActionSelectableItem, GetOntologyFunctionListItem } from "@/types";
+import type { GetOntologyActionSelectableItem, GetOntologyActionTreesReferencingItem, GetOntologyFunctionListItem } from "@/types";
 
 const props = defineProps<{
   spaceName: string;
@@ -303,6 +313,10 @@ const props = defineProps<{
   selectedActionIds: number[];
   actionLoadStatus: "idle" | "loading" | "success" | "empty" | "error";
   actionLoadError: string;
+  actionTreeRows: GetOntologyActionTreesReferencingItem[];
+  selectedActionTreeIds: number[];
+  actionTreeLoadStatus: "idle" | "loading" | "success" | "empty" | "error";
+  actionTreeLoadError: string;
   creating: boolean;
 }>();
 
@@ -313,6 +327,7 @@ const emit = defineEmits<{
   "update:selectedRelationIds": [value: string[]];
   "update:selectedFunctionApis": [value: string[]];
   "update:selectedActionIds": [value: number[]];
+  "update:selectedActionTreeIds": [value: number[]];
   "instance-page-change": [objectId: string, page: number];
   "instance-page-size-change": [objectId: string, pageSize: number];
   "instance-retry": [objectId: string];
@@ -326,6 +341,7 @@ const emit = defineEmits<{
   "function-page-size-change": [pageSize: number];
   "function-retry": [];
   "action-retry": [];
+  "action-tree-retry": [];
   "update:propertyFilters": [value: Record<string, SubspaceCreatePropertyFilterState>];
   back: [];
   previous: [];
@@ -333,7 +349,7 @@ const emit = defineEmits<{
   create: [];
 }>();
 
-const flowSteps = ["选择对象", "选择实例", "配置属性", "配置关系", "选择函数", "选择行为"];
+const flowSteps = ["选择对象", "选择实例", "配置属性", "配置关系", "选择函数", "选择行为", "选择行为树"];
 const relationTableRef = ref<TableInstance>();
 let isApplyingRelationSelection = false;
 const stepPanelCopy = computed(() => resolveStepPanelCopy());
@@ -444,10 +460,17 @@ function resolveStepPanelCopy() {
       summary: `${props.selectedFunctionApis.length} 个函数`,
     };
   }
+  if (props.currentStepIndex === 5) {
+    return {
+      title: "第六步：选择行为",
+      description: "选择纳入主题的已发布行为，可多选，也可以跳过本步。",
+      summary: `${props.selectedActionIds.length} 个行为`,
+    };
+  }
   return {
-    title: "第六步：选择行为",
-    description: "选择纳入主题的已发布行为，可多选，也可以跳过本步。",
-    summary: `${props.selectedActionIds.length} 个行为`,
+    title: "第七步：选择行为树",
+    description: "选择纳入主题的已发布行为树，可多选，也可以跳过本步。草稿行为树不可选。",
+    summary: `${props.selectedActionTreeIds.length} 个行为树`,
   };
 }
 

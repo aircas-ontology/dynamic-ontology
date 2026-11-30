@@ -4,6 +4,8 @@ import test from "node:test";
 
 import { ontologyGlobalSearchMock } from "./fixtures/ontologyGlobalSearchMock.ts";
 import {
+  resolveOntologyGlobalSearchEntityPrimaryKey,
+  resolveOntologyGlobalSearchInstanceRoute,
   resolveOntologyGlobalSearchObjectRoute,
   resolveOntologyGlobalSearchPropertyRoute,
   resolveOntologyGlobalSearchRoute,
@@ -77,8 +79,55 @@ test("global search mock mirrors the documented success sample", () => {
       (item) => item.type === "属性" && item.spaceId === 46 && item.spaceName && item.ontologyName && item.ontologyUniqueIdentifier,
     ),
   );
-  assert.ok(ontologyGlobalSearchMock.data.some((item) => item.type === "实例" && item.spaceName && item.ontologyName));
+  assert.ok(
+    ontologyGlobalSearchMock.data.some((item) => item.type === "实例" && item.spaceName && item.ontologyName && item.uniqueIdentifier && item.instanceId),
+  );
   assert.ok(ontologyGlobalSearchMock.data.some((item) => item.type === "关系分组" && item.spaceId === 11 && item.spaceName));
+});
+
+test("resolveOntologyGlobalSearchEntityPrimaryKey takes last compound segment", () => {
+  assert.equal(resolveOntologyGlobalSearchEntityPrimaryKey("subspace_11.airplane.uid.1"), "1");
+  assert.equal(resolveOntologyGlobalSearchEntityPrimaryKey("204"), "204");
+  assert.equal(resolveOntologyGlobalSearchEntityPrimaryKey("  "), "");
+});
+
+test("resolveOntologyGlobalSearchInstanceRoute maps instance to entity browsing detail deep link", () => {
+  assert.deepEqual(
+    resolveOntologyGlobalSearchInstanceRoute({
+      name: "1",
+      type: "实例",
+      spaceType: 1,
+      uniqueIdentifier: "4aa715b5813e47d7847884d0020aa995",
+      spaceId: 113,
+      objectId: 274,
+      instanceId: "subspace_1791798075776_11.airplane.4aa715b5813e47d7847884d0020aa995.1",
+      ontologyName: "飞机",
+      spaceName: "测试-rwl子空间-11",
+    }),
+    {
+      name: "EntityBrowsingObjectProfile",
+      params: { spaceId: "113", objectId: "4aa715b5813e47d7847884d0020aa995" },
+      query: {
+        instanceId: "1",
+        spaceName: "测试-rwl子空间-11",
+        objectName: "飞机",
+        entityName: "1",
+        from: "theme-space-management",
+        spaceType: "1",
+      },
+    },
+  );
+  assert.equal(resolveOntologyGlobalSearchInstanceRoute({ name: "缺字段", type: "实例", spaceId: 1 }), null);
+  assert.equal(
+    resolveOntologyGlobalSearchInstanceRoute({
+      name: "对象",
+      type: "对象",
+      spaceId: 1,
+      uniqueIdentifier: "uid",
+      instanceId: "uid.1",
+    }),
+    null,
+  );
 });
 
 test("resolveOntologyGlobalSearchRoute maps space and relation-group types", () => {
@@ -159,13 +208,26 @@ test("resolveOntologyGlobalSearchPropertyRoute uses item ontologyUniqueIdentifie
   assert.equal(resolveOntologyGlobalSearchPropertyRoute({ name: "缺字段", type: "属性", spaceId: 11 }), null);
 });
 
-test("global search click handler navigates object and property without meta api", () => {
+test("global search click handler navigates object property and instance without meta api", () => {
   const source = readSource("../src/composables/ontology/useOntologyGlobalSearch.ts");
   assert.doesNotMatch(source, /getOntologyMetaByObjectIdInterface/);
   assert.match(source, /resolveOntologyGlobalSearchObjectRoute/);
   assert.match(source, /resolveOntologyGlobalSearchPropertyRoute/);
+  assert.match(source, /resolveOntologyGlobalSearchInstanceRoute/);
   assert.match(source, /item\.type === "对象"/);
   assert.match(source, /item\.type === "属性"/);
+  assert.match(source, /item\.type === "实例"/);
+});
+
+test("entity browsing object profile opens instance detail from query deep link", () => {
+  const page = readSource("../src/views/EntityBrowsingObjectProfile/index.vue");
+  const list = readSource("../src/views/EntityBrowsingObjectProfile/components/ObjectProfileEntityList.vue");
+  assert.match(page, /initialInstanceId/);
+  assert.match(page, /route\.query\.instanceId/);
+  assert.match(page, /:initial-instance-id="initialInstanceId"/);
+  assert.match(list, /initialInstanceId/);
+  assert.match(list, /buildDeepLinkEntityRow/);
+  assert.match(list, /openEntityDetail\(buildDeepLinkEntityRow/);
 });
 
 test("global search composable sends optional searchType and resets it on clear", () => {

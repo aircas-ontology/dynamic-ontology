@@ -65,12 +65,16 @@ mocks与types文件名自行语义化命名
       "propertyId": 243
     },
     {
-      "name": "轰-6K中程轰炸机",
+      "name": "1",
       "type": "实例",
-      "desc": "轰-6K中程轰炸机 PL-204 204",
-      "spaceId": 1,
-      "objectId": 1,
-      "instanceId": "space_a.airplane.d58eecff239c4c7f908d9c640a95d68e.204"
+      "spaceType": 1,
+      "uniqueIdentifier": "4aa715b5813e47d7847884d0020aa995",
+      "desc": "1 1 1 1",
+      "spaceId": 113,
+      "objectId": 274,
+      "instanceId": "subspace_1791798075776_11.airplane.4aa715b5813e47d7847884d0020aa995.1",
+      "ontologyName": "飞机",
+      "spaceName": "测试-rwl子空间-11"
     },
     {
       "name": "a",

@@ -35,6 +35,8 @@ export const ontologyGlobalSearchMock: ApiResponse<OntologyGlobalSearchData> = {
     {
       name: "轰-6K中程轰炸机",
       type: "实例",
+      spaceType: 0,
+      uniqueIdentifier: "d58eecff239c4c7f908d9c640a95d68e",
       desc: "轰-6K中程轰炸机 PL-204 204",
       spaceId: 1,
       spaceName: "示例本体空间",

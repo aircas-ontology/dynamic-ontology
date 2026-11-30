@@ -36,8 +36,8 @@ test("BehaviorTreeExecPanel maps list param row labels by current param", () => 
 
 test("behavior test storage group option label uses current param match", () => {
   const composable = readFileSync(new URL("../src/composables/behavior/useBehaviorParameters.ts", import.meta.url), "utf8");
-  const panel = readFileSync(new URL("../src/components/BehaviorParameterConfig/BehaviorParameterConfig.vue", import.meta.url), "utf8");
+  const leaf = readFileSync(new URL("../src/components/BehaviorParameterConfig/BehaviorApplicationInputLeaf.vue", import.meta.url), "utf8");
   assert.match(composable, /formatOntologyEntityRowDetailPageRecordLabel/);
   assert.match(composable, /propertyApiName:\s*param\.paramName/);
-  assert.match(panel, /formatApplicationStorageGroupOptionLabel\(option,\s*asApplicationInputRow\(row\)\)/);
+  assert.match(leaf, /formatApplicationStorageGroupOptionLabel\(option,\s*leafRow\)/);
 });

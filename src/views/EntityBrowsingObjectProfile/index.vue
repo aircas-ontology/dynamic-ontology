@@ -27,6 +27,8 @@
           :object-id="objectId"
           :space-id="spaceId"
           :object-name="profile.displayName"
+          :initial-instance-id="initialInstanceId"
+          :initial-entity-name="initialEntityName"
           :tabs-target="detailTabsTarget"
           @detail-visibility-change="handleEntityDetailVisibility"
           @detail-name-change="handleEntityDetailName"
@@ -59,6 +61,18 @@ const spaceId = computed(() =>
 
 const objectNameFallback = computed(() => {
   const fromQuery = route.query.objectName;
+  return typeof fromQuery === "string" ? fromQuery.trim() : "";
+});
+
+/** 全局检索等深链：直接打开指定实例详情。 */
+const initialInstanceId = computed(() => {
+  const fromQuery = route.query.instanceId;
+  return typeof fromQuery === "string" ? fromQuery.trim() : "";
+});
+
+/** 深链实例展示名；缺省时列表用对象名 + 主键。 */
+const initialEntityName = computed(() => {
+  const fromQuery = route.query.entityName;
   return typeof fromQuery === "string" ? fromQuery.trim() : "";
 });
 

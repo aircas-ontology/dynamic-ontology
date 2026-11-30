@@ -16,8 +16,12 @@ import type {
   EditOntologyActionParams,
   GetOntologyActionInfoData,
   GetOntologyActionInfoParams,
+  GetOntologyActionLogListData,
+  GetOntologyActionLogListParams,
   GetOntologyActionSelectableData,
   GetOntologyActionSelectableParams,
+  GetOntologyActionTreesReferencingData,
+  GetOntologyActionTreesReferencingParams,
   ListBehaviorSchedulingData,
   ListBehaviorSchedulingParams,
   ListOntologyActionData,
@@ -215,7 +219,31 @@ export function getListOntologyActionInterface(params: ListOntologyActionParams)
 }
 
 /**
- * @description 主题新建：按对象编号和函数编号查询已发布行为（同编号去重）。
+ * @description 按行为分页查询执行日志。
+ *
+ * 请求方式：GET `/ontology/action/log/list`
+ *
+ * @param params 查询参数。
+ * @param params.ontologySpaceId 对象空间 id，必填。
+ * @param params.actionApi 行为 api，必填。
+ * @param params.type 执行来源，可选。
+ * @param params.taskStatus 执行状态，可选。
+ * @param params.beginTime 触发时间起点，可选。
+ * @param params.endTime 触发时间终点，可选。
+ * @param params.pageNum 页码，可选，默认 1。
+ * @param params.pageSize 每页条数，可选，默认 10。
+ * @returns 标准 API 响应，data 为分页执行日志。
+ */
+export function getOntologyActionLogListInterface(params: GetOntologyActionLogListParams): Promise<ApiResponse<GetOntologyActionLogListData>> {
+  return request<GetOntologyActionLogListData>({
+    url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/action/log/list",
+    method: "get",
+    params,
+  });
+}
+
+/**
+ * @description 主题新建：按属性、关系、对象和函数查询已发布行为（同编号去重）。
  *
  * 请求方式：GET `/ontology/action/selectable`
  *
@@ -223,11 +251,15 @@ export function getListOntologyActionInterface(params: ListOntologyActionParams)
  * @param params.ontologySpaceId 对象空间 id，必填。
  * @param params.ontologyIdentifiers 对象编号，可选。
  * @param params.functionApis 函数 api，可选。
+ * @param params.propertyIdentifiers 属性编号，可选。
+ * @param params.linkIdentifiers 关系编号，可选。
  * @returns 标准 API 响应，data 为已发布行为列表。
  */
 export function getOntologyActionSelectableInterface(params: GetOntologyActionSelectableParams): Promise<ApiResponse<GetOntologyActionSelectableData>> {
   const ontologyIdentifiers = normalizeSelectableQueryList(params.ontologyIdentifiers);
   const functionApis = normalizeSelectableQueryList(params.functionApis);
+  const propertyIdentifiers = normalizeSelectableQueryList(params.propertyIdentifiers);
+  const linkIdentifiers = normalizeSelectableQueryList(params.linkIdentifiers);
   return request<GetOntologyActionSelectableData>({
     url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/action/selectable",
     method: "get",
@@ -235,6 +267,41 @@ export function getOntologyActionSelectableInterface(params: GetOntologyActionSe
       ontologySpaceId: params.ontologySpaceId,
       ...(ontologyIdentifiers ? { ontologyIdentifiers } : {}),
       ...(functionApis ? { functionApis } : {}),
+      ...(propertyIdentifiers ? { propertyIdentifiers } : {}),
+      ...(linkIdentifiers ? { linkIdentifiers } : {}),
+    },
+  });
+}
+
+/**
+ * @description 反查询引用了给定行为的行为树（主题创建用：按已选行为带出依赖它的树）。
+ *
+ * 请求方式：GET `/ontology/action/trees/referencing`
+ *
+ * @param params 查询参数。
+ * @param params.ontologySpaceId 对象空间 id，必填。
+ * @param params.actionIds 行为 id，可选。
+ * @param params.actionApis 行为 api，可选。
+ * @returns 标准 API 响应，data 为命中的行为树列表。
+ */
+export function getOntologyActionTreesReferencingInterface(
+  params: GetOntologyActionTreesReferencingParams,
+): Promise<ApiResponse<GetOntologyActionTreesReferencingData>> {
+  const actionApis = normalizeSelectableQueryList(params.actionApis);
+  const actionIds = normalizeSelectableQueryList(
+    Array.isArray(params.actionIds)
+      ? params.actionIds.map((item) => String(item))
+      : params.actionIds === undefined || params.actionIds === null
+        ? undefined
+        : String(params.actionIds),
+  );
+  return request<GetOntologyActionTreesReferencingData>({
+    url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/action/trees/referencing",
+    method: "get",
+    params: {
+      ontologySpaceId: params.ontologySpaceId,
+      ...(actionIds ? { actionIds } : {}),
+      ...(actionApis ? { actionApis } : {}),
     },
   });
 }

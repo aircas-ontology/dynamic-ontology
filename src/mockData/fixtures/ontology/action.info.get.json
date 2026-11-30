@@ -38,8 +38,131 @@
         "propertyUniqueIdentifier": "06eb8a07b9f248c6b32963deb4cfbb54",
         "ontologyUniqueIdentifier": "ea512d439cd34c6ebbcde6b692261ab5",
         "functionParamExpression": null
+      },
+      {
+        "functionParamId": 3070,
+        "category": "INPUT",
+        "paramType": "List<TrackPoint>",
+        "parameterName": "deviceId",
+        "sourceType": "PROPERTY",
+        "paramPath": "deviceId",
+        "ontologyUniqueIdentifier": "ea512d439cd34c6ebbcde6b692261ab5",
+        "propertyUniqueIdentifier": "e0c0040d8f6c4e99abc604d4046decff",
+        "propertyType": "String",
+        "displayName": "设备标识",
+        "propertyDisplayName": "设备标识",
+        "storageGroup": "main"
+      },
+      {
+        "functionParamId": 3070,
+        "category": "INPUT",
+        "paramType": "List<TrackPoint>",
+        "parameterName": "speed",
+        "sourceType": "FIXED",
+        "sourceConfig": "333",
+        "paramPath": "speed"
+      },
+      {
+        "functionParamId": 3071,
+        "category": "OUTPUT",
+        "paramType": "LIST",
+        "parameterName": "deviceId",
+        "outputMode": "WRITE_PROPERTY",
+        "ontologyUniqueIdentifier": "ea512d439cd34c6ebbcde6b692261ab5",
+        "propertyUniqueIdentifier": "e0c0040d8f6c4e99abc604d4046decff",
+        "propertyType": "String",
+        "displayName": "设备标识",
+        "propertyDisplayName": "设备标识",
+        "storageGroup": "main"
       }
     ],
-    "functionParams": []
+    "functionParams": [
+      {
+        "paramId": 3070,
+        "paramName": "tracks",
+        "paramType": "List<TrackPoint>",
+        "category": "INPUT",
+        "paramOrder": 1,
+        "referenceType": "java.util.List",
+        "description": "元素类型：TrackPoint",
+        "fields": [
+          {
+            "paramName": "deviceId",
+            "paramType": "STRING",
+            "category": "INPUT",
+            "paramOrder": 1,
+            "referenceType": "java.lang.String",
+            "description": ""
+          },
+          {
+            "paramName": "time",
+            "paramType": "STRING",
+            "category": "INPUT",
+            "paramOrder": 2,
+            "referenceType": "java.lang.String",
+            "description": ""
+          },
+          {
+            "paramName": "longitude",
+            "paramType": "DOUBLE",
+            "category": "INPUT",
+            "paramOrder": 3,
+            "referenceType": "java.lang.Double",
+            "description": ""
+          },
+          {
+            "paramName": "latitude",
+            "paramType": "DOUBLE",
+            "category": "INPUT",
+            "paramOrder": 4,
+            "referenceType": "java.lang.Double",
+            "description": ""
+          },
+          {
+            "paramName": "height",
+            "paramType": "DOUBLE",
+            "category": "INPUT",
+            "paramOrder": 5,
+            "referenceType": "java.lang.Double",
+            "description": ""
+          },
+          {
+            "paramName": "speed",
+            "paramType": "DOUBLE",
+            "category": "INPUT",
+            "paramOrder": 6,
+            "referenceType": "java.lang.Double",
+            "description": ""
+          }
+        ]
+      },
+      {
+        "paramId": 3071,
+        "paramName": "result",
+        "paramType": "LIST",
+        "category": "OUTPUT",
+        "paramOrder": 1,
+        "referenceType": "java.util.List",
+        "description": "",
+        "fields": [
+          {
+            "paramName": "deviceId",
+            "paramType": "STRING",
+            "category": "OUTPUT",
+            "paramOrder": 1,
+            "referenceType": "java.lang.String",
+            "description": ""
+          },
+          {
+            "paramName": "longitude",
+            "paramType": "DOUBLE",
+            "category": "OUTPUT",
+            "paramOrder": 2,
+            "referenceType": "java.lang.Double",
+            "description": ""
+          }
+        ]
+      }
+    ]
   }
 }

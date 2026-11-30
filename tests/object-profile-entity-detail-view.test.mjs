@@ -568,7 +568,11 @@ test("behavior cards retain descriptions and metadata without displaying behavio
     assert.doesNotMatch(html, /行为状态|已启用|已停用/);
     assert.doesNotMatch(html, /<dt>函数 API<\/dt>/);
     assert.match(html, /详情/);
+    assert.match(html, /执行/);
+    assert.match(html, /调用日志/);
     assert.match(html, /entity-detail-behavior-card__detail/);
+    assert.match(html, /entity-detail-behavior-card__execute/);
+    assert.match(html, /entity-detail-behavior-card__log/);
     assert.match(html, /<h3[^>]*>行为名称<\/h3>/);
     assert.match(html, /class="entity-detail-behavior-card__description"[^>]*>保留原描述<\/p>/);
     for (const value of ["基础行为", "行为 API", "action-api", "挂载函数", "函数展示名", "fallback-function-api", "更新时间", "2026-11-17"]) {
@@ -773,4 +777,48 @@ test("automatic detail opening queries URL once and falls back without losing id
   } finally {
     scope.stop();
   }
+});
+
+test("entity behavior call log wires action log API and dialog", () => {
+  const typeSource = readFileSync(new URL("../src/types/apis/getOntologyActionLogListType.ts", import.meta.url), "utf8");
+  const apiSource = readFileSync(new URL("../src/apis/ontologyActionApi.ts", import.meta.url), "utf8");
+  const mockSource = readFileSync(new URL("../src/mocks/getOntologyActionLogListMock/getOntologyActionLogListMock.ts", import.meta.url), "utf8");
+  const behaviorsSource = readFileSync(
+    new URL("../src/views/EntityBrowsingObjectProfile/components/ObjectProfileEntityBehaviors.vue", import.meta.url),
+    "utf8",
+  );
+  const detailSource = readFileSync(new URL("../src/views/EntityBrowsingObjectProfile/components/ObjectProfileEntityDetail.vue", import.meta.url), "utf8");
+  const dialogSource = readFileSync(
+    new URL("../src/views/EntityBrowsingObjectProfile/components/ObjectProfileActionCallLogDialog.vue", import.meta.url),
+    "utf8",
+  );
+  assert.match(typeSource, /GetOntologyActionLogListParams/);
+  assert.match(typeSource, /actionApi/);
+  assert.match(apiSource, /getOntologyActionLogListInterface/);
+  assert.match(apiSource, /\/ontology\/action\/log\/list/);
+  assert.match(mockSource, /getOntologyActionLogListMock/);
+  assert.match(behaviorsSource, /调用日志/);
+  assert.match(behaviorsSource, /open-logs/);
+  assert.match(behaviorsSource, /执行/);
+  assert.match(behaviorsSource, /open-detail/);
+  assert.match(behaviorsSource, /emit\('execute'/);
+  assert.match(detailSource, /ObjectProfileActionCallLogDialog/);
+  assert.match(detailSource, /openEntityBehaviorCallLogs/);
+  assert.match(detailSource, /openEntityBehaviorDetail/);
+  assert.match(detailSource, /BehaviorDetailDrawer/);
+  assert.match(detailSource, /getOntologyActionLogListInterface/);
+  assert.match(detailSource, /beginTime/);
+  assert.match(detailSource, /endTime/);
+  assert.match(detailSource, /actionCallLogBeginTime/);
+  assert.match(detailSource, /searchEntityBehaviorCallLogs/);
+  assert.doesNotMatch(detailSource, /show-behavior-detail-panel/);
+  assert.match(dialogSource, /调用日志/);
+  assert.match(dialogSource, /actionHandleType/);
+  assert.match(dialogSource, /开始时间/);
+  assert.match(dialogSource, /结束时间/);
+  assert.match(dialogSource, /el-date-picker/);
+  assert.match(dialogSource, /YYYY-MM-DD HH:mm:ss/);
+  assert.match(dialogSource, /search/);
+  assert.match(dialogSource, /reset-filters/);
+  assert.doesNotMatch(dialogSource, /#footer|关闭<\/el-button>/);
 });

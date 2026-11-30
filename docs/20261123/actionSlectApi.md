@@ -1,6 +1,6 @@
 # 接口名称
 
-- 主题新建：按对象编号和函数编号查询已发布行为（同编号去重）
+- 主题新建：按属性、关系、对象和函数查询已发布行为（同编号去重）
 
 ## 编译位置
 
@@ -12,8 +12,10 @@ apis 与 types 文件名自行语义化命名
 
 ## 接口描述
 
-- 按对象空间、对象编号与函数 api 查询**已发布**行为，供主题/子空间创建时勾选。
-- 同编号去重。
+- 按对象空间，以及属性编号、关系编号、对象编号、函数 api 四维筛选**已发布**行为，供主题/子空间创建时勾选。
+- 四维至少传一维；多维同时传时取交集；同一维内多个值任一命中即可。
+- 对象、属性、关系对基础行为与应用行为均生效；应用行为还需被函数编号命中。未传函数编号时只返回基础行为。
+- 同行为只返回一条记录。
 - 在线文档相关模型：`RestResultListOntologyActionInfoVO`、`OntologyActionInfoVO`。
 - OpenAPI 路径为 `/action/selectable`，服务前缀为 `/ontology`。项目请求路径使用加前缀后的完整路径。
 - 请求参数通过 `query` 传递。
@@ -34,20 +36,22 @@ apis 与 types 文件名自行语义化命名
 
 - 请求通过 `query` 传递参数。
 
-| 参数名                | 位置  | 类型            | 必填 | 说明                                       |
-| --------------------- | ----- | --------------- | ---- | ------------------------------------------ |
-| `ontologySpaceId`     | query | integer / int32 | 是   | 对象空间 id                                |
-| `ontologyIdentifiers` | query | string[]        | 否   | 对象编号；可重复传参或逗号分隔             |
-| `functionApis`        | query | string[]        | 否   | 函数编号（函数 api）；可重复传参或逗号分隔 |
+| 参数名                | 位置  | 类型            | 必填 | 说明                                                                           |
+| --------------------- | ----- | --------------- | ---- | ------------------------------------------------------------------------------ |
+| `ontologySpaceId`     | query | integer / int32 | 是   | 对象空间 id                                                                    |
+| `ontologyIdentifiers` | query | string[]        | 否   | 对象编号；可重复传参或逗号分隔                                                 |
+| `functionApis`        | query | string[]        | 否   | 函数编号（函数 api）；可重复传参或逗号分隔                                     |
+| `propertyIdentifiers` | query | string[]        | 否   | 属性编号（属性唯一标识）；可重复传参或逗号分隔；行为引用到其中任一属性才算命中 |
+| `linkIdentifiers`     | query | string[]        | 否   | 关系编号（关系唯一标识）；可重复传参或逗号分隔；行为绑定到其中任一关系才算命中 |
 
 请求示例：
 
 ```http
-GET /ontology/action/selectable?ontologySpaceId=120&ontologyIdentifiers=obj.a,obj.b&functionApis=switch_test,fn.demo
+GET /ontology/action/selectable?ontologySpaceId=120&ontologyIdentifiers=obj.a,obj.b&functionApis=switch_test,fn.demo&propertyIdentifiers=prop.a,prop.b&linkIdentifiers=link.a,link.b
 ```
 
 ```http
-GET /ontology/action/selectable?ontologySpaceId=120&ontologyIdentifiers=obj.a&ontologyIdentifiers=obj.b&functionApis=switch_test&functionApis=fn.demo
+GET /ontology/action/selectable?ontologySpaceId=120&ontologyIdentifiers=obj.a&ontologyIdentifiers=obj.b&functionApis=switch_test&functionApis=fn.demo&propertyIdentifiers=prop.a&propertyIdentifiers=prop.b&linkIdentifiers=link.a&linkIdentifiers=link.b
 ```
 
 ## 输出参数
@@ -136,6 +140,10 @@ export interface GetOntologyActionSelectableParams {
   ontologyIdentifiers?: string | string[];
   /** 函数 api；可重复传参或逗号分隔。 */
   functionApis?: string | string[];
+  /** 属性编号（属性唯一标识）；可重复传参或逗号分隔。 */
+  propertyIdentifiers?: string | string[];
+  /** 关系编号（关系唯一标识）；可重复传参或逗号分隔。 */
+  linkIdentifiers?: string | string[];
 }
 
 /** 行为类别。 */
@@ -205,7 +213,7 @@ import type { ApiResponse, GetOntologyActionSelectableData, GetOntologyActionSel
 import { request } from "@/utils/request";
 
 /**
- * @description 主题新建：按对象编号和函数编号查询已发布行为（同编号去重）。
+ * @description 主题新建：按属性、关系、对象和函数查询已发布行为（同编号去重）。
  *
  * 请求方式：GET `/ontology/action/selectable`
  *
@@ -213,6 +221,8 @@ import { request } from "@/utils/request";
  * @param params.ontologySpaceId 对象空间 id，必填。
  * @param params.ontologyIdentifiers 对象编号，可选。
  * @param params.functionApis 函数 api，可选。
+ * @param params.propertyIdentifiers 属性编号，可选。
+ * @param params.linkIdentifiers 关系编号，可选。
  * @returns 标准 API 响应，data 为已发布行为列表。
  */
 export function getOntologyActionSelectableInterface(params: GetOntologyActionSelectableParams): Promise<ApiResponse<GetOntologyActionSelectableData>> {

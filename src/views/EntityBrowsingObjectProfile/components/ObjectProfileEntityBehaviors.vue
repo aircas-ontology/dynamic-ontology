@@ -19,9 +19,9 @@
         class="entity-detail-behavior-card"
         role="button"
         tabindex="0"
-        @click="emit('execute', item)"
-        @keydown.enter.prevent="emit('execute', item)"
-        @keydown.space.prevent="emit('execute', item)"
+        @click="emit('open-detail', item)"
+        @keydown.enter.prevent="emit('open-detail', item)"
+        @keydown.space.prevent="emit('open-detail', item)"
       >
         <header class="entity-detail-behavior-card__header">
           <span class="entity-detail-behavior-card__icon" aria-hidden="true"
@@ -46,7 +46,11 @@
               <dd :title="item.updateTime || ''">{{ item.updateTime || "—" }}</dd>
             </div>
           </dl>
-          <el-button class="entity-detail-behavior-card__detail" type="primary" size="small" @click.stop="emit('execute', item)">详情</el-button>
+          <div class="entity-detail-behavior-card__actions">
+            <el-button class="entity-detail-behavior-card__log" size="small" @click.stop="emit('open-logs', item)">调用日志</el-button>
+            <el-button class="entity-detail-behavior-card__execute" type="primary" size="small" @click.stop="emit('execute', item)">执行</el-button>
+            <el-button class="entity-detail-behavior-card__detail" size="small" @click.stop="emit('open-detail', item)">详情</el-button>
+          </div>
         </div>
       </article>
     </div>
@@ -76,7 +80,13 @@ defineProps<{
   total: number;
 }>();
 const actionKindLabels: Record<string, string> = { BASE: "基础行为", APPLICATION: "应用行为", TREE: "行为树" };
-const emit = defineEmits<{ retry: []; "page-change": [page: number]; execute: [behavior: ListOntologyActionRecord] }>();
+const emit = defineEmits<{
+  retry: [];
+  "page-change": [page: number];
+  execute: [behavior: ListOntologyActionRecord];
+  "open-detail": [behavior: ListOntologyActionRecord];
+  "open-logs": [behavior: ListOntologyActionRecord];
+}>();
 /** @description 将接口行为类别转换为与空间行为一致的文案。 @param kind 行为类别。 @returns 展示标签。 */
 function formatActionKind(kind: string): string {
   return actionKindLabels[kind] || kind || "行为";
@@ -93,7 +103,6 @@ function formatMountedFunctionName(item: ListOntologyActionRecord): string {
   const api = typeof item.functionApi === "string" ? item.functionApi.trim() : "";
   return api || "—";
 }
-
 </script>
 
 <style scoped lang="scss">
@@ -138,6 +147,8 @@ function formatMountedFunctionName(item: ListOntologyActionRecord): string {
   min-height: 0;
   overflow: auto;
   align-content: start;
+  align-items: start;
+  grid-auto-rows: max-content;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
@@ -145,7 +156,8 @@ function formatMountedFunctionName(item: ListOntologyActionRecord): string {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow: hidden;
+  height: auto;
+  align-self: start;
   border: 1px solid var(--aircas-color-border-soft);
   border-radius: 5px;
   background: var(--aircas-color-card-background);
@@ -162,6 +174,7 @@ function formatMountedFunctionName(item: ListOntologyActionRecord): string {
 }
 .entity-detail-behavior-card__header {
   display: grid;
+  flex-shrink: 0;
   min-width: 0;
   grid-template-columns: 30px minmax(0, 1fr) auto;
   align-items: center;
@@ -189,6 +202,7 @@ function formatMountedFunctionName(item: ListOntologyActionRecord): string {
   white-space: nowrap;
 }
 .entity-detail-behavior-card__description {
+  flex-shrink: 0;
   height: 40px;
   margin: 12px;
   overflow: hidden;
@@ -201,22 +215,30 @@ function formatMountedFunctionName(item: ListOntologyActionRecord): string {
 }
 .entity-detail-behavior-card__body {
   display: flex;
-  align-items: flex-end;
+  flex-shrink: 0;
+  flex-direction: column;
   gap: 8px;
-  margin-top: auto;
-  padding-right: 12px;
+  padding: 0 12px 12px;
 }
+.entity-detail-behavior-card__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.entity-detail-behavior-card__log,
+.entity-detail-behavior-card__execute,
 .entity-detail-behavior-card__detail {
   flex-shrink: 0;
-  margin-bottom: 12px;
 }
 .entity-detail-behavior-card__meta {
   min-width: 0;
-  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 12px;
+  margin: 0;
 }
 .entity-detail-behavior-card__meta > div {
   display: grid;

@@ -47,6 +47,7 @@ function createExecutionHarness(options = {}) {
     }),
     getOntologyLinkByUniqueIdentifierInterface: async () => ({ code: 200, data: { ontologyUniqueIdentifierFrom: "ship", ontologyUniqueIdentifierTo: "port" } }),
     postGetOntologyEntityRowDetailPageInterface: async () => ({ code: 200, data: { records: [], total: 0 } }),
+    getOntologyPropertyByOntologyIdInterface: async () => ({ code: 200, data: [] }),
     postOntologyEntityAllLinkInterface: async () => ({ code: 200, data: [] }),
     postTestOntologyActionInterface: async (params) => {
       calls.push(JSON.parse(JSON.stringify(params)));
@@ -142,7 +143,8 @@ test("application execution binds current instance into matching input and outpu
     assert.equal(h.calls.length, 0);
     await h.state.submitBehaviorTest();
     assert.equal(h.calls.length, 1);
-    assert.equal(h.calls[0].inputParams.input[0].entityPrimaryKey, 0);
+    assert.equal(h.calls[0].inputMode, "GROUP");
+    assert.equal(h.calls[0].inputParams.input[0][0].entityPrimaryKey, 0);
     assert.equal(h.calls[0].outputParams.output.entityPrimaryKey, 0);
   } finally {
     h.scope.stop();
@@ -210,6 +212,12 @@ test("entity detail routes card execution to normal or tree dialog with current 
     if (id.includes("mapListOntologyActionRecord")) return mapper;
     if (id.includes("createBehaviorTestInitialEntity")) return initialEntityUtils;
     if (id.includes("entityDetailData")) return { parseEntityPrimaryKey: (key) => key };
+    if (id.includes("ObjectProfileActionCallLogDialog"))
+      return { __esModule: true, default: Vue.defineComponent({ name: "ObjectProfileActionCallLogDialog", setup: () => () => null }) };
+    if (id.includes("BehaviorDetailDrawer"))
+      return { __esModule: true, default: Vue.defineComponent({ name: "BehaviorDetailDrawer", setup: () => () => null }) };
+    if (id === "@/apis" || id.endsWith("/apis") || id.includes("apis/index"))
+      return { getOntologyActionLogListInterface: async () => ({ code: 200, success: true, data: { records: [], total: 0, size: 10, current: 1 } }) };
     if (id === "element-plus") return { ElMessage: { error() {} } };
     return {};
   });
@@ -221,14 +229,20 @@ test("entity detail routes card execution to normal or tree dialog with current 
     page.openEntityBehaviorTest(record);
     assert.equal(page.behaviorTestVisible.value, true);
     assert.equal(page.behaviorTreeTestVisible.value, false);
+    assert.equal(page.behaviorDetailVisible.value, false);
     assert.equal(page.initialBehaviorEntity.value.savedPrimaryKey, 0);
+    page.openEntityBehaviorDetail(record);
+    assert.equal(page.behaviorDetailVisible.value, true);
+    assert.equal(page.behaviorTestVisible.value, false);
     page.openEntityBehaviorTest({ ...record, actionKind: "TREE" });
     assert.equal(page.behaviorTestVisible.value, false);
     assert.equal(page.behaviorTreeTestVisible.value, true);
+    assert.equal(page.behaviorDetailVisible.value, false);
     props.instanceId = "001";
     props.entityPrimaryKey = "001";
     await settleExecution();
     assert.equal(page.behaviorTreeTestVisible.value, false);
+    assert.equal(page.behaviorDetailVisible.value, false);
     assert.equal(page.activeBehavior.value, null);
   } finally {
     scope.stop();
@@ -306,6 +320,7 @@ test("attribute deletion preselects current instance and requires an explicit da
         rowQueries.push(query);
         return { code: 200, data: { records: [{ dataPrimaryKey: 0, props: [] }], total: 1 } };
       },
+      getOntologyPropertyByOntologyIdInterface: async () => ({ code: 200, data: [] }),
     },
   });
   try {
@@ -337,6 +352,7 @@ test("non-main application parameters preselect the instance but require selecti
         },
       }),
       postGetOntologyEntityRowDetailPageInterface: async () => ({ code: 200, data: { records: [{ dataPrimaryKey: 0, props: [] }], total: 1 } }),
+      getOntologyPropertyByOntologyIdInterface: async () => ({ code: 200, data: [] }),
     },
   });
   try {
@@ -353,7 +369,7 @@ test("non-main application parameters preselect the instance but require selecti
     config.updateApplicationStorageGroupRowSelection(picker.pickerKey, slot.entityRowKey, slot.rows[0].rowKey);
     config.addApplicationInputBindingRecords("events");
     await h.state.submitBehaviorTest();
-    assert.deepEqual(h.calls[1].inputParams.events[0], { entityPrimaryKey: { id: 0 }, dataPrimaryKeys: { events: 0 } });
+    assert.deepEqual(h.calls[1].inputParams.events[0][0], { entityPrimaryKey: { id: 0 }, dataPrimaryKeys: { events: 0 } });
   } finally {
     h.scope.stop();
   }
@@ -372,6 +388,7 @@ test("non-main application parameters allow adding without selecting a data row"
         },
       }),
       postGetOntologyEntityRowDetailPageInterface: async () => ({ code: 200, data: { records: [{ dataPrimaryKey: 0, props: [] }], total: 1 } }),
+      getOntologyPropertyByOntologyIdInterface: async () => ({ code: 200, data: [] }),
     },
   });
   try {
@@ -386,8 +403,8 @@ test("non-main application parameters allow adding without selecting a data row"
     assert.equal(config.listApplicationInputBindingRecords("events")[0].dataPrimaryKey, undefined);
     await h.state.submitBehaviorTest();
     assert.equal(h.calls.length, 1);
-    assert.deepEqual(h.calls[0].inputParams.events, [{ entityPrimaryKey: { id: 0 } }]);
-    assert.equal(h.calls[0].inputParams.events[0].dataPrimaryKeys, undefined);
+    assert.deepEqual(h.calls[0].inputParams.events, [[{ entityPrimaryKey: { id: 0 } }]]);
+    assert.equal(h.calls[0].inputParams.events[0][0].dataPrimaryKeys, undefined);
   } finally {
     h.scope.stop();
   }
@@ -463,8 +480,15 @@ test("clicking the rendered card or detail button emits the selected behavior re
       node.parent.children = node.parent.children.filter((child) => child !== node);
     },
   });
+  /** @description 汇总 vnode 文本，用于按按钮文案定位。 @param {object} node 渲染节点。 @returns {string} 文本。 */
+  function collectNodeText(node) {
+    if (!node) return "";
+    if (node.type === "text") return String(node.text ?? "");
+    return (node.children ?? []).map((child) => collectNodeText(child)).join("");
+  }
   const record = { id: 7, displayName: "执行示例", actionApi: "action", actionKind: "BASE" };
-  const events = [];
+  const detailEvents = [];
+  const executeEvents = [];
   const app = renderer.createApp(exports.default, {
     items: [record],
     status: "ready",
@@ -472,7 +496,8 @@ test("clicking the rendered card or detail button emits the selected behavior re
     page: 1,
     pageSize: 8,
     total: 1,
-    onExecute: (item) => events.push(item),
+    onOpenDetail: (item) => detailEvents.push(item),
+    onExecute: (item) => executeEvents.push(item),
   });
   const slot = Vue.defineComponent({
     setup:
@@ -499,22 +524,30 @@ test("clicking the rendered card or detail button emits the selected behavior re
   app.mount(root);
   try {
     const nodes = [...root.children];
-    let detailButton;
+    const buttons = [];
     let card;
     while (nodes.length) {
       const node = nodes.shift();
-      if (node.type === "button") detailButton = node;
+      if (node.type === "button") buttons.push(node);
       if (node.type === "article") card = node;
       nodes.push(...(node.children ?? []));
     }
+    const detailButton = buttons.find((node) => collectNodeText(node).includes("详情"));
+    const executeButton = buttons.find((node) => collectNodeText(node).includes("执行"));
     const clickEvent = { stopPropagation() {}, preventDefault() {} };
     assert.ok(detailButton);
+    assert.ok(executeButton);
     detailButton.props.onClick(clickEvent);
-    assert.deepEqual(events, [record]);
-    events.length = 0;
+    assert.deepEqual(detailEvents, [record]);
+    assert.deepEqual(executeEvents, []);
+    detailEvents.length = 0;
+    executeButton.props.onClick(clickEvent);
+    assert.deepEqual(executeEvents, [record]);
+    assert.deepEqual(detailEvents, []);
+    executeEvents.length = 0;
     assert.ok(card?.props?.onClick);
     card.props.onClick(clickEvent);
-    assert.deepEqual(events, [record]);
+    assert.deepEqual(detailEvents, [record]);
   } finally {
     app.unmount();
   }

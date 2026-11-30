@@ -181,9 +181,11 @@ test("subspace create workspace panel uses public form empty and actions", () =>
   assert.match(source, /第四步：选择关系/);
   assert.match(source, /第五步：选择函数/);
   assert.match(source, /第六步：选择行为/);
+  assert.match(source, /第七步：选择行为树/);
   assert.match(source, /选择函数/);
   assert.match(source, /选择行为/);
-  assert.match(source, /\["选择对象", "选择实例", "配置属性", "配置关系", "选择函数", "选择行为"\]/);
+  assert.match(source, /选择行为树/);
+  assert.match(source, /\["选择对象", "选择实例", "配置属性", "配置关系", "选择函数", "选择行为", "选择行为树"\]/);
   assert.match(source, /选择纳入子空间的对象关系/);
   assert.match(source, /关系名称/);
   assert.match(source, /源对象/);
@@ -191,8 +193,10 @@ test("subspace create workspace panel uses public form empty and actions", () =>
   assert.match(source, /function applyRelationTableSelection/);
   assert.match(source, /SubspaceCreateFunctionPanel/);
   assert.match(source, /SubspaceCreateActionPanel/);
+  assert.match(source, /SubspaceCreateActionTreePanel/);
   assert.match(source, /selectedFunctionApis/);
   assert.match(source, /selectedActionIds/);
+  assert.match(source, /selectedActionTreeIds/);
   const functionPanelSource = readSource("../src/views/OntologySubspaceCreate/components/SubspaceCreateFunctionPanel.vue");
   assert.match(functionPanelSource, /subspace-create-function-panel/);
   assert.match(functionPanelSource, /functionApi/);
@@ -202,6 +206,11 @@ test("subspace create workspace panel uses public form empty and actions", () =>
   assert.match(actionPanelSource, /actionApi/);
   assert.match(actionPanelSource, /selectedActionIds/);
   assert.match(actionPanelSource, /reserve-selection/);
+  const actionTreePanelSource = readSource("../src/views/OntologySubspaceCreate/components/SubspaceCreateActionTreePanel.vue");
+  assert.match(actionTreePanelSource, /subspace-create-action-tree-panel/);
+  assert.match(actionTreePanelSource, /selectedActionTreeIds/);
+  assert.match(actionTreePanelSource, /isActionTreeRowSelectable/);
+  assert.match(actionTreePanelSource, /status === 1/);
   assert.match(source, /\.subspace-create-workspace__header \{[\s\S]*height: 61\.33px/);
   assert.match(source, /\.subspace-create-workspace__steps \{[\s\S]*height: 47\.33px/);
   assert.match(source, /\.subspace-create-workspace__empty \{[\s\S]*flex: 1/);
@@ -248,7 +257,8 @@ test("subspace create lists objects that have no selected properties", () => {
     apiName: "plane",
   });
   const empty = mapSubspaceCreateObjectPropertyGroup([], { id: "empty", label: "辽宁号", apiName: "liaoning" });
-  assert.deepEqual(listSubspaceCreateObjectsMissingProperties([ship, plane, empty], ["prop-plane"]), ["舰船", "辽宁号"]);
+  assert.deepEqual(listSubspaceCreateObjectsMissingProperties([ship, plane, empty], ["prop-plane"]), ["舰船"]);
+  assert.deepEqual(listSubspaceCreateObjectsMissingProperties([empty], []), []);
   assert.deepEqual(listSubspaceCreateObjectsMissingProperties([ship, plane], ["prop-ship", "prop-plane"]), []);
 });
 
@@ -380,6 +390,7 @@ test("subspace create maps selected page state to the create request", () => {
     ],
     selectedFunctionApis: ["switch_test", "switch_test", ""],
     selectedActionIds: [135, 135, Number.NaN],
+    selectedActionTreeIds: [150, 135, Number.NaN],
   });
   assert.deepEqual(request, {
     parentSpaceId: 92,
@@ -398,7 +409,7 @@ test("subspace create maps selected page state to the create request", () => {
     ],
     selectedLinks: [{ sourceLinkUniqueIdentifier: "link-1", name: "护航", apiName: "escort", type: "OTHER", description: "关系描述" }],
     selectedFunctionApis: ["switch_test"],
-    selectedActionIds: [135],
+    selectedActionIds: [135, 150],
   });
   const withoutOptionalSelections = mapSubspaceCreateRequest({
     parentSpaceId: "92",
@@ -472,12 +483,33 @@ test("subspace create exposes selectable action API types and path", () => {
   assert.match(typeSource, /GetOntologyActionSelectableParams/);
   assert.match(typeSource, /ontologyIdentifiers/);
   assert.match(typeSource, /functionApis/);
+  assert.match(typeSource, /propertyIdentifiers/);
+  assert.match(typeSource, /linkIdentifiers/);
   assert.match(typeSource, /GetOntologyActionSelectableItem/);
   assert.match(apiSource, /getOntologyActionSelectableInterface/);
   assert.match(apiSource, /\/ontology\/action\/selectable/);
   assert.match(apiSource, /method: "get"/);
+  assert.match(apiSource, /propertyIdentifiers/);
+  assert.match(apiSource, /linkIdentifiers/);
   assert.match(typesIndex, /getOntologyActionSelectableType/);
   assert.match(apisIndex, /getOntologyActionSelectableInterface/);
+});
+
+test("subspace create exposes action tree referencing API types and path", () => {
+  const typeSource = readSource("../src/types/apis/getOntologyActionTreesReferencingType.ts");
+  const apiSource = readSource("../src/apis/ontologyActionApi.ts");
+  const mockSource = readSource("../src/mocks/getOntologyActionTreesReferencingMock/getOntologyActionTreesReferencingMock.ts");
+  const typesIndex = readSource("../src/types/index.ts");
+  const apisIndex = readSource("../src/apis/index.ts");
+  assert.match(typeSource, /GetOntologyActionTreesReferencingParams/);
+  assert.match(typeSource, /actionApis/);
+  assert.match(typeSource, /referencedActionApis/);
+  assert.match(apiSource, /getOntologyActionTreesReferencingInterface/);
+  assert.match(apiSource, /\/ontology\/action\/trees\/referencing/);
+  assert.match(mockSource, /getOntologyActionTreesReferencingMock/);
+  assert.match(mockSource, /guijiyuce/);
+  assert.match(typesIndex, /getOntologyActionTreesReferencingType/);
+  assert.match(apisIndex, /getOntologyActionTreesReferencingInterface/);
 });
 
 test("subspace create exposes the create API path and submit wiring", () => {
@@ -498,13 +530,21 @@ test("subspace create exposes the create API path and submit wiring", () => {
   assert.match(pageSource, /mapSubspaceCreateRequest/);
   assert.match(pageSource, /getOntologyFunctionListInterface/);
   assert.match(pageSource, /getOntologyActionSelectableInterface/);
+  assert.match(pageSource, /getOntologyActionTreesReferencingInterface/);
   assert.match(pageSource, /EXTERNAL,CUSTOMIZE/);
   assert.match(pageSource, /selectedFunctionApis/);
   assert.match(pageSource, /selectedActionIds/);
+  assert.match(pageSource, /selectedActionTreeIds/);
   assert.match(pageSource, /loadSelectedSpaceFunctions/);
   assert.match(pageSource, /loadSelectedSpaceActions/);
+  assert.match(pageSource, /loadSelectedSpaceActionTrees/);
   assert.match(pageSource, /ontologyIdentifiers/);
   assert.match(pageSource, /functionApis/);
+  assert.match(pageSource, /propertyIdentifiers/);
+  assert.match(pageSource, /linkIdentifiers/);
+  assert.match(pageSource, /selectedPropertyIds/);
+  assert.match(pageSource, /selectedRelationIds/);
+  assert.match(pageSource, /actionApis/);
   assert.match(pageSource, /createProgress/);
   assert.match(pageSource, /function startCreateProgress/);
   assert.match(pageSource, /function stopCreateProgressTimer/);

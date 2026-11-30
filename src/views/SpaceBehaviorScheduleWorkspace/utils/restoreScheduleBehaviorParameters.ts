@@ -4,6 +4,7 @@ import type {
   BehaviorParameterSnapshot,
   BehaviorTestEntityRow,
   TestOntologyActionEntityBinding,
+  TestOntologyActionLinkEntityPrimaryKeys,
   TestOntologyActionParams,
 } from "@/types";
 
@@ -28,15 +29,42 @@ function isBinding(value: unknown): value is TestOntologyActionEntityBinding {
   );
 }
 
+/**
+ * @description 校验入参绑定列表：兼容扁平一维与 GROUP 二维。
+ * @param value 入参值。
+ * @returns 是否为合法绑定数组。
+ */
+function isInputParamBindings(value: unknown): value is TestOntologyActionEntityBinding[] | TestOntologyActionEntityBinding[][] {
+  if (!Array.isArray(value)) return false;
+  if (value.length === 0) return true;
+  if (Array.isArray(value[0])) return value.every((group) => Array.isArray(group) && group.every(isBinding));
+  return value.every(isBinding);
+}
+
+/**
+ * @description 将可能为 GROUP 二维的入参绑定展平为一维。
+ * @param value 入参绑定。
+ * @returns 扁平绑定列表。
+ */
+function flattenInputParamBindings(value: TestOntologyActionEntityBinding[] | TestOntologyActionEntityBinding[][]): TestOntologyActionEntityBinding[] {
+  if (value.length > 0 && Array.isArray(value[0])) {
+    return (value as TestOntologyActionEntityBinding[][]).flat();
+  }
+  return value as TestOntologyActionEntityBinding[];
+}
+
 /** @description 校验从接口解析的执行参数。 @param value 输入对象。 @returns 是否为完整且类型安全的执行参数。 */
 function isExecutionRequest(value: unknown): value is TestOntologyActionParams {
   if (!isRecord(value) || typeof value.ontologySpaceId !== "string" || typeof value.actionApi !== "string") return false;
-  if (value.params !== undefined && !isRecord(value.params)) return false;
-  if (
-    value.inputParams !== undefined &&
-    (!isRecord(value.inputParams) || !Object.values(value.inputParams).every((items) => Array.isArray(items) && items.every(isBinding)))
-  )
-    return false;
+  if (value.params !== undefined) {
+    if (Array.isArray(value.params)) {
+      if (!value.params.every((item) => isRecord(item))) return false;
+    } else if (!isRecord(value.params)) {
+      return false;
+    }
+  }
+  if (value.inputMode !== undefined && value.inputMode !== "GROUP" && value.inputMode !== "OBJECT" && value.inputMode !== "CARTESIAN") return false;
+  if (value.inputParams !== undefined && (!isRecord(value.inputParams) || !Object.values(value.inputParams).every(isInputParamBindings))) return false;
   if (value.outputParams !== undefined && (!isRecord(value.outputParams) || !Object.values(value.outputParams).every(isBinding))) return false;
   if (
     value.entityPrimaryKeys !== undefined &&
@@ -98,8 +126,9 @@ export function restoreScheduleBehaviorParameters(
     fromEntities: [],
     toEntities: [],
   };
+  const sharedParamsSource = Array.isArray(request.params) ? (request.params[0] ?? {}) : (request.params ?? {});
   for (const row of controller.paramRows.value) {
-    const value = request.params?.[row.paramName];
+    const value = sharedParamsSource[row.paramName];
     snapshot.values[row.paramName] = value === undefined || value === null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
   }
   const configuredInputs = new Set(
@@ -116,7 +145,13 @@ export function restoreScheduleBehaviorParameters(
 
   for (const picker of controller.applicationOntologyPickers.value) {
     const outputBinding = request.outputParams?.[picker.paramName];
-    const bindings = picker.selectionMode === "multiple" ? (request.inputParams?.[picker.paramName] ?? []) : outputBinding ? [outputBinding] : [];
+    const rawInputBindings = request.inputParams?.[picker.paramName];
+    const bindings =
+      picker.selectionMode === "multiple"
+        ? flattenInputParamBindings((rawInputBindings as TestOntologyActionEntityBinding[] | TestOntologyActionEntityBinding[][] | undefined) ?? [])
+        : outputBinding
+          ? [outputBinding]
+          : [];
     const selected = bindings.map((binding) => resolveSavedEntity(binding.entityPrimaryKey, [...picker.rows, ...picker.selectedEntities]));
     snapshot.ontologyPickers.push({ ...picker, selectedEntities: selected, selectedRowKeys: selected.map((row) => row.rowKey) });
     if (picker.selectionMode === "multiple") {
@@ -139,7 +174,9 @@ export function restoreScheduleBehaviorParameters(
       snapshot.ontologyPickers.find(
         (item) => item.pickerKey === `input::${picker.paramName}` || (item.paramName === picker.paramName && item.selectionMode === "multiple"),
       )?.selectedEntities ?? [];
-    const bindings = request.inputParams?.[picker.paramName] ?? [];
+    const bindings = flattenInputParamBindings(
+      (request.inputParams?.[picker.paramName] as TestOntologyActionEntityBinding[] | TestOntologyActionEntityBinding[][] | undefined) ?? [],
+    );
     snapshot.storagePickers.push({
       ...picker,
       entitySlots: bindings.map((binding, index) => {
@@ -164,7 +201,74 @@ export function restoreScheduleBehaviorParameters(
       }),
     });
   }
-  snapshot.fromEntities = (request.entityPrimaryKeys?.from ?? []).map((key) => resolveSavedEntity(key, controller.fromEntityRows.value));
-  snapshot.toEntities = (request.entityPrimaryKeys?.to ?? []).map((key) => resolveSavedEntity(key, controller.toEntityRows.value));
+  const linkEntityPrimaryKeys =
+    request.entityPrimaryKeys &&
+    typeof request.entityPrimaryKeys === "object" &&
+    Array.isArray((request.entityPrimaryKeys as TestOntologyActionLinkEntityPrimaryKeys).from)
+      ? (request.entityPrimaryKeys as TestOntologyActionLinkEntityPrimaryKeys)
+      : null;
+  const fromKeys = linkEntityPrimaryKeys?.from ?? [];
+  const toKeys = linkEntityPrimaryKeys?.to ?? [];
+  snapshot.fromEntities = fromKeys.map((key) => resolveSavedEntity(key, controller.fromEntityRows.value));
+  snapshot.toEntities = toKeys.map((key) => resolveSavedEntity(key, controller.toEntityRows.value));
+  snapshot.inputMode = request.inputMode === "OBJECT" || request.inputMode === "CARTESIAN" ? request.inputMode : "GROUP";
+  const groupCount = Math.max(1, fromKeys.length, toKeys.length);
+  const rawGrouped = request.inputParams
+    ? Object.values(request.inputParams).some((items) => Array.isArray(items) && items.length > 0 && Array.isArray(items[0]))
+    : false;
+  if (rawGrouped && request.inputParams) {
+    const firstKey = Object.keys(request.inputParams)[0];
+    const firstValue = firstKey ? request.inputParams[firstKey] : [];
+    const detectedCount = Array.isArray(firstValue) && Array.isArray(firstValue[0]) ? firstValue.length : groupCount;
+    snapshot.testGroups = Array.from({ length: Math.max(groupCount, detectedCount) }, (_, index) => {
+      const inputBindingRecords: Record<string, ApplicationInputBindingRecord[]> = {};
+      for (const [paramName, items] of Object.entries(request.inputParams ?? {})) {
+        if (!Array.isArray(items) || !Array.isArray(items[0])) continue;
+        const groupBindings = (items as TestOntologyActionEntityBinding[][])[index] ?? [];
+        inputBindingRecords[paramName] = groupBindings.map((binding) => {
+          const inputRow = controller.applicationInputRows.value.find((row) => row.paramName === paramName);
+          const dataPrimaryKey = binding.dataPrimaryKeys?.[inputRow?.storageGroup ?? ""];
+          return {
+            recordKey: controller.buildApplicationInputBindingRecordKey(binding.entityPrimaryKey, dataPrimaryKey),
+            entityPrimaryKey: binding.entityPrimaryKey,
+            entityDisplayName: controller.formatPrimaryKeyLabel(binding.entityPrimaryKey),
+            dataPrimaryKey,
+            dataPrimaryKeyLabel: dataPrimaryKey === undefined ? "" : controller.formatPrimaryKeyLabel(dataPrimaryKey),
+          };
+        });
+      }
+      const paramsEntry = Array.isArray(request.params)
+        ? (request.params[index] ?? {})
+        : index === 0 && request.params && !Array.isArray(request.params)
+          ? request.params
+          : {};
+      const externalValues: Record<string, string> = {};
+      for (const [key, value] of Object.entries(paramsEntry)) {
+        externalValues[key] = value === null || value === undefined ? "" : String(value);
+      }
+      return {
+        groupKey: `restored-group-${index + 1}`,
+        inputBindingRecords,
+        externalValues,
+        selectedFromRowKey: snapshot.fromEntities[index]?.rowKey ?? "",
+        selectedToRowKey: snapshot.toEntities[index]?.rowKey ?? "",
+      };
+    });
+  } else {
+    const sharedParams = !Array.isArray(request.params) && request.params ? request.params : Array.isArray(request.params) ? (request.params[0] ?? {}) : {};
+    const externalValues: Record<string, string> = {};
+    for (const [key, value] of Object.entries(sharedParams)) {
+      externalValues[key] = value === null || value === undefined ? "" : String(value);
+    }
+    snapshot.testGroups = [
+      {
+        groupKey: "restored-group-1",
+        inputBindingRecords: { ...snapshot.inputBindings },
+        externalValues,
+        selectedFromRowKey: snapshot.fromEntities[0]?.rowKey ?? "",
+        selectedToRowKey: snapshot.toEntities[0]?.rowKey ?? "",
+      },
+    ];
+  }
   return controller.restoreParameterSnapshot(snapshot) ? "" : "已保存参数恢复失败，请重试";
 }

@@ -5,6 +5,7 @@ import { ElMessage } from "element-plus";
 import { postOntologyGlobalSearchInterface } from "@/apis";
 import type { OntologyGlobalSearchItem, OntologyGlobalSearchTypeCode } from "@/types";
 import {
+  resolveOntologyGlobalSearchInstanceRoute,
   resolveOntologyGlobalSearchObjectRoute,
   resolveOntologyGlobalSearchPropertyRoute,
   resolveOntologyGlobalSearchRoute,
@@ -83,7 +84,7 @@ export function useOntologyGlobalSearch() {
   }
 
   /**
-   * @description 点击结果项：按类型直接拼路由跳转（对象/属性不再预查 meta）。
+   * @description 点击结果项：按类型直接拼路由跳转（对象/属性/实例不再预查 meta）。
    * @param item 检索结果。
    * @returns 是否已发起跳转。
    */
@@ -93,7 +94,9 @@ export function useOntologyGlobalSearch() {
         ? resolveOntologyGlobalSearchObjectRoute(item)
         : item.type === "属性"
           ? resolveOntologyGlobalSearchPropertyRoute(item)
-          : resolveOntologyGlobalSearchRoute(item);
+          : item.type === "实例"
+            ? resolveOntologyGlobalSearchInstanceRoute(item)
+            : resolveOntologyGlobalSearchRoute(item);
     if (!location) {
       ElMessage.info("该类型暂不支持跳转");
       return false;

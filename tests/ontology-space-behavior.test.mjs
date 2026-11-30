@@ -227,6 +227,7 @@ test("space behavior workspace uses shared tree and relation table surfaces", ()
   const testDialogSource = [
     readSource("../src/components/BehaviorTestDialog/BehaviorTestDialog.vue"),
     readSource("../src/components/BehaviorParameterConfig/BehaviorParameterConfig.vue"),
+    readSource("../src/components/BehaviorParameterConfig/BehaviorApplicationInputLeaf.vue"),
     readSource("../src/composables/behavior/useBehaviorParameters.ts"),
   ].join("\n");
   assert.match(testDialogSource, /getOntologyEntitiesInterface/);
@@ -305,7 +306,7 @@ test("space behavior workspace uses shared tree and relation table surfaces", ()
   assert.match(testDialogSource, /applicationWritePropertyOutputRows/);
   assert.match(testDialogSource, /isOutputSide/);
   assert.match(testDialogSource, /写回出参仅选实例/);
-  assert.match(testDialogSource, /写回属性出参/);
+  assert.match(testDialogSource, /输出参数|写回属性出参/);
   assert.match(testDialogSource, /WRITE_PROPERTY/);
   assert.match(testDialogSource, /formatApplicationOutputModeLabel/);
   assert.match(testDialogSource, /applicationOntologyPickers/);
@@ -330,14 +331,14 @@ test("space behavior workspace uses shared tree and relation table surfaces", ()
   assert.match(testDialogSource, /addApplicationInputBindingRecords/);
   assert.match(testDialogSource, /removeApplicationInputBindingRecord/);
   assert.match(testDialogSource, /listApplicationInputBindingRecords/);
-  assert.match(testDialogSource, /behavior-test-dialog__binding-records/);
-  assert.match(testDialogSource, /behavior-test-dialog__binding-records-hint/);
-  assert.match(testDialogSource, /behavior-test-dialog__binding-records-list/);
   assert.match(testDialogSource, /behavior-test-dialog__param-draft-group/);
   assert.match(testDialogSource, /behavior-test-dialog__param-draft-actions/);
-  assert.match(testDialogSource, /formatApplicationInputBindingRecordsHint/);
-  assert.match(testDialogSource, /当前选择参数：\$\{count\}/);
-  assert.match(testDialogSource, /当前未选择参数/);
+  assert.match(testDialogSource, /behavior-test-dialog__binding-record-tag/);
+  assert.match(testDialogSource, /el-tag/);
+  assert.match(testDialogSource, /closable/);
+  assert.match(testDialogSource, /@close="controller\.removeApplicationInputBindingRecord/);
+  assert.doesNotMatch(testDialogSource, /behavior-test-dialog__binding-records-hint/);
+  assert.doesNotMatch(testDialogSource, /behavior-test-dialog__binding-records-list/);
   assert.doesNotMatch(testDialogSource, /formatApplicationInputDraftSelectionHint/);
   assert.doesNotMatch(testDialogSource, /behavior-test-dialog__param-draft-hint/);
   assert.match(testDialogSource, />添加</);
@@ -367,8 +368,11 @@ test("space behavior workspace uses shared tree and relation table surfaces", ()
   assert.doesNotMatch(testDialogSource, /inputEntities/);
   assert.doesNotMatch(testDialogSource, /outputEntities/);
   assert.match(testDialogSource, /entityPrimaryKeys/);
-  assert.match(testDialogSource, /findApplicationOntologyPicker\(asApplicationInputRow\(row\)\.paramName,\s*['"]input['"]\)/);
-  assert.match(testDialogSource, /findApplicationOntologyPicker\(asApplicationInputRow\(row\)\.paramName,\s*['"]output['"]\)/);
+  assert.match(testDialogSource, /findApplicationOntologyPicker\((?:asApplicationInputRow\(row\)|leafRow)\.paramName,\s*['"]input['"]\)/);
+  assert.match(
+    testDialogSource,
+    /findApplicationOntologyPicker\((?:asApplicationInputRow\(row\)|leafRow|row)\.paramName,\s*['"]output['"]\)|findApplicationOntologyPicker\([^,]+,\s*['"]output['"]\)/,
+  );
   assert.match(testDialogSource, /applicationTestResultText/);
   assert.match(testDialogSource, /v-if="showRelationLinkForm"/);
   assert.match(testDialogSource, /选择实体实例（可选）/);
@@ -789,7 +793,7 @@ test("space behavior category tree filters action leaves by ontologyUniqIdentifi
 
 test("space behavior crud dialogs follow prototype create view edit and delete surfaces", () => {
   const formSource = readSource("../src/views/SpaceBehaviorWorkspace/components/BehaviorFormDialog.vue");
-  const drawerSource = readSource("../src/views/SpaceBehaviorWorkspace/components/BehaviorDetailDrawer.vue");
+  const drawerSource = readSource("../src/components/BehaviorDetailDrawer.vue");
   const deleteSource = readSource("../src/views/SpaceBehaviorWorkspace/components/BehaviorDeleteDialog.vue");
   const workspaceSource = readSource("../src/views/SpaceBehaviorWorkspace/index.vue");
   const typeSource = readSource("../src/types/pages/ontologySpaceBehaviorType.ts");
@@ -880,7 +884,10 @@ test("space behavior crud dialogs follow prototype create view edit and delete s
   assert.match(formSource, /basicFunctionSingleResultMode/);
   assert.match(formSource, /showBasicFunctionSingleResultModeToggle/);
   assert.match(formSource, /basicFunctionOntologyIds\.value\.length >= 1/);
-  assert.doesNotMatch(formSource, /showBasicFunctionSingleResultModeToggle = computed\(\(\) => showBasicFunctionOperatorSection\.value && basicFunctionOntologyIds\.value\.length === 1\)/);
+  assert.doesNotMatch(
+    formSource,
+    /showBasicFunctionSingleResultModeToggle = computed\(\(\) => showBasicFunctionOperatorSection\.value && basicFunctionOntologyIds\.value\.length === 1\)/,
+  );
   assert.match(formSource, /showBasicFunctionSelectFields/);
   assert.match(formSource, /showBasicFunctionAggregateFields/);
   assert.match(formSource, /handleBasicFunctionSingleResultModeChange/);
@@ -1135,6 +1142,10 @@ test("space behavior crud dialogs follow prototype create view edit and delete s
   assert.doesNotMatch(drawerSource, /label="绑定关系"/);
   assert.match(drawerSource, /输入参数/);
   assert.match(drawerSource, /输出参数/);
+  assert.doesNotMatch(drawerSource, /BehaviorApplicationParamTree/);
+  assert.match(drawerSource, /viewState\.inputRows/);
+  assert.match(drawerSource, /viewState\.outputRows/);
+  assert.match(drawerSource, /label="绑定"/);
   assert.doesNotMatch(drawerSource, /执行范围/);
   assert.doesNotMatch(drawerSource, /执行次数/);
   assert.doesNotMatch(drawerSource, /变更说明/);
@@ -1409,6 +1420,335 @@ test("space behavior builds application test request params from form selections
     linkEntitySelection: null,
   });
   assert.equal(missingParamName.ok, false);
+
+  const groupMode = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "GROUP",
+    params: [{ time: "2026-11-26 11:00:00" }, { time: "2026-11-27 12:00:00" }],
+    inputParamSelections: [],
+    groupInputs: [
+      {
+        inputParamSelections: [
+          {
+            paramName: "deviceId",
+            requestParamKey: "tracks.deviceId",
+            ontologyUniqueIdentifier: "ont-a",
+            entityPrimaryKey: 1,
+            storageGroup: "track",
+            dataPrimaryKey: 11,
+          },
+          {
+            paramName: "deviceId",
+            requestParamKey: "historyTracks.deviceId",
+            ontologyUniqueIdentifier: "ont-a",
+            entityPrimaryKey: 1,
+            storageGroup: "trackHistory",
+            dataPrimaryKey: 21,
+          },
+          {
+            paramName: "deviceId",
+            requestParamKey: "historyTracks.deviceId",
+            ontologyUniqueIdentifier: "ont-a",
+            entityPrimaryKey: 1,
+            storageGroup: "trackHistory",
+            dataPrimaryKey: 22,
+          },
+        ],
+        linkFromPrimaryKey: 1,
+        linkToPrimaryKey: 10,
+      },
+      {
+        inputParamSelections: [
+          {
+            paramName: "deviceId",
+            requestParamKey: "tracks.deviceId",
+            ontologyUniqueIdentifier: "ont-a",
+            entityPrimaryKey: 1,
+            storageGroup: "track",
+            dataPrimaryKey: 12,
+          },
+        ],
+        linkFromPrimaryKey: 2,
+        linkToPrimaryKey: 20,
+      },
+    ],
+    outputParamSelections: [
+      { paramName: "deviceId", requestParamKey: "deviceId", ontologyUniqueIdentifier: "ont-a", entityPrimaryKey: 1, storageGroup: "main" },
+    ],
+    linkEntitySelection: null,
+  });
+  assert.equal(groupMode.ok, true);
+  if (groupMode.ok) {
+    assert.equal(groupMode.request.inputMode, "GROUP");
+    assert.deepEqual(groupMode.request.params, [{ time: "2026-11-26 11:00:00" }, { time: "2026-11-27 12:00:00" }]);
+    assert.deepEqual(groupMode.request.entityPrimaryKeys, { from: [1, 2], to: [10, 20] });
+    assert.deepEqual(groupMode.request.outputParams, { deviceId: { entityPrimaryKey: 1 } });
+    assert.deepEqual(groupMode.request.inputParams?.["tracks.deviceId"], [
+      [{ entityPrimaryKey: 1, dataPrimaryKeys: { track: 11 } }],
+      [{ entityPrimaryKey: 1, dataPrimaryKeys: { track: 12 } }],
+    ]);
+    assert.deepEqual(groupMode.request.inputParams?.["historyTracks.deviceId"], [
+      [
+        { entityPrimaryKey: 1, dataPrimaryKeys: { trackHistory: 21 } },
+        { entityPrimaryKey: 1, dataPrimaryKeys: { trackHistory: 22 } },
+      ],
+      [],
+    ]);
+  }
+
+  const groupScalarOneDimensional = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "GROUP",
+    params: {},
+    inputParamSelections: [],
+    oneDimensionalParamKeys: ["deviceId", "time"],
+    groupInputs: [
+      {
+        inputParamSelections: [
+          {
+            paramName: "deviceId",
+            requestParamKey: "deviceId",
+            ontologyUniqueIdentifier: "ont-a",
+            entityPrimaryKey: 1,
+            storageGroup: "main",
+          },
+          {
+            paramName: "time",
+            requestParamKey: "time",
+            ontologyUniqueIdentifier: "ont-a",
+            entityPrimaryKey: 1,
+            storageGroup: "seeker",
+            dataPrimaryKey: 101,
+          },
+          {
+            paramName: "deviceId",
+            requestParamKey: "tracks.deviceId",
+            ontologyUniqueIdentifier: "ont-a",
+            entityPrimaryKey: 1,
+            storageGroup: "track",
+            dataPrimaryKey: 11,
+          },
+        ],
+        linkFromPrimaryKey: null,
+        linkToPrimaryKey: null,
+      },
+      {
+        inputParamSelections: [
+          {
+            paramName: "deviceId",
+            requestParamKey: "deviceId",
+            ontologyUniqueIdentifier: "ont-a",
+            entityPrimaryKey: 2,
+            storageGroup: "main",
+          },
+          {
+            paramName: "time",
+            requestParamKey: "time",
+            ontologyUniqueIdentifier: "ont-a",
+            entityPrimaryKey: 2,
+            storageGroup: "seeker",
+            dataPrimaryKey: 102,
+          },
+          {
+            paramName: "deviceId",
+            requestParamKey: "tracks.deviceId",
+            ontologyUniqueIdentifier: "ont-a",
+            entityPrimaryKey: 1,
+            storageGroup: "track",
+            dataPrimaryKey: 12,
+          },
+        ],
+        linkFromPrimaryKey: null,
+        linkToPrimaryKey: null,
+      },
+    ],
+    outputParamSelections: [],
+    linkEntitySelection: null,
+  });
+  assert.equal(groupScalarOneDimensional.ok, true);
+  if (groupScalarOneDimensional.ok) {
+    assert.deepEqual(groupScalarOneDimensional.request.inputParams?.deviceId, [{ entityPrimaryKey: 1 }, { entityPrimaryKey: 2 }]);
+    assert.deepEqual(groupScalarOneDimensional.request.inputParams?.time, [
+      { entityPrimaryKey: 1, dataPrimaryKeys: { seeker: 101 } },
+      { entityPrimaryKey: 2, dataPrimaryKeys: { seeker: 102 } },
+    ]);
+    assert.deepEqual(groupScalarOneDimensional.request.inputParams?.["tracks.deviceId"], [
+      [{ entityPrimaryKey: 1, dataPrimaryKeys: { track: 11 } }],
+      [{ entityPrimaryKey: 1, dataPrimaryKeys: { track: 12 } }],
+    ]);
+  }
+
+  const cartesianMode = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "CARTESIAN",
+    params: { time: "2026-11-26 11:00:00" },
+    inputParamSelections: [],
+    cartesianAxes: [
+      {
+        axisParamName: "tracks",
+        candidates: [
+          [
+            {
+              paramName: "deviceId",
+              requestParamKey: "tracks.deviceId",
+              ontologyUniqueIdentifier: "ont-a",
+              entityPrimaryKey: 1,
+              storageGroup: "track",
+              dataPrimaryKey: 11,
+            },
+          ],
+          [
+            {
+              paramName: "deviceId",
+              requestParamKey: "tracks.deviceId",
+              ontologyUniqueIdentifier: "ont-a",
+              entityPrimaryKey: 1,
+              storageGroup: "track",
+              dataPrimaryKey: 12,
+            },
+          ],
+        ],
+      },
+      {
+        axisParamName: "historyTracks",
+        candidates: [
+          [
+            {
+              paramName: "deviceId",
+              requestParamKey: "historyTracks.deviceId",
+              ontologyUniqueIdentifier: "ont-a",
+              entityPrimaryKey: 1,
+              storageGroup: "trackHistory",
+              dataPrimaryKey: 21,
+            },
+          ],
+          [
+            {
+              paramName: "deviceId",
+              requestParamKey: "historyTracks.deviceId",
+              ontologyUniqueIdentifier: "ont-a",
+              entityPrimaryKey: 1,
+              storageGroup: "trackHistory",
+              dataPrimaryKey: 22,
+            },
+          ],
+        ],
+      },
+      {
+        axisParamName: "amount",
+        candidates: [
+          [{ paramName: "amount", requestParamKey: "amount", ontologyUniqueIdentifier: "ont-a", entityPrimaryKey: 7, storageGroup: "main" }],
+          [{ paramName: "amount", requestParamKey: "amount", ontologyUniqueIdentifier: "ont-a", entityPrimaryKey: 8, storageGroup: "main" }],
+        ],
+      },
+    ],
+    outputParamSelections: [
+      { paramName: "deviceId", requestParamKey: "deviceId", ontologyUniqueIdentifier: "ont-a", entityPrimaryKey: 1, storageGroup: "main" },
+    ],
+    linkEntitySelection: {
+      ontologyUniqueIdentifierFrom: "ont-from",
+      ontologyUniqueIdentifierTo: "ont-to",
+      primaryKeysFrom: [1, 2],
+      primaryKeysTo: [10, 20],
+      mountSide: "from",
+    },
+  });
+  assert.equal(cartesianMode.ok, true);
+  if (cartesianMode.ok) {
+    assert.equal(cartesianMode.request.inputMode, "CARTESIAN");
+    assert.deepEqual(cartesianMode.request.params, { time: "2026-11-26 11:00:00" });
+    assert.deepEqual(cartesianMode.request.entityPrimaryKeys, { from: [1, 2], to: [10, 20] });
+    assert.deepEqual(cartesianMode.request.outputParams, { deviceId: { entityPrimaryKey: 1 } });
+    assert.deepEqual(cartesianMode.request.inputParams?.["tracks.deviceId"], [
+      [{ entityPrimaryKey: 1, dataPrimaryKeys: { track: 11 } }],
+      [{ entityPrimaryKey: 1, dataPrimaryKeys: { track: 12 } }],
+    ]);
+    assert.deepEqual(cartesianMode.request.inputParams?.["historyTracks.deviceId"], [
+      [{ entityPrimaryKey: 1, dataPrimaryKeys: { trackHistory: 21 } }],
+      [{ entityPrimaryKey: 1, dataPrimaryKeys: { trackHistory: 22 } }],
+    ]);
+    assert.deepEqual(cartesianMode.request.inputParams?.amount, [[{ entityPrimaryKey: 7 }], [{ entityPrimaryKey: 8 }]]);
+  }
+
+  const objectMode = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "OBJECT",
+    params: { time: "2026-11-26 11:00:00" },
+    inputParamSelections: [],
+    outputParamSelections: [],
+    linkEntitySelection: null,
+    listReadRules: {
+      "tracks.time": { rowCount: 20, orderByProperty: "create_time", sort: "DESC" },
+      "historyTracks.time": { rowCount: 2, orderByProperty: "time", sort: "ASC" },
+    },
+  });
+  assert.equal(objectMode.ok, true);
+  if (objectMode.ok) {
+    assert.equal(objectMode.request.inputMode, "OBJECT");
+    assert.deepEqual(objectMode.request.params, { time: "2026-11-26 11:00:00" });
+    assert.equal(objectMode.request.inputParams, undefined);
+    assert.equal(objectMode.request.outputParams, undefined);
+    assert.equal(objectMode.request.entityPrimaryKeys, undefined);
+    assert.deepEqual(objectMode.request.listReadRules, {
+      "tracks.time": { rowCount: 20, orderByProperty: "create_time", sort: "DESC" },
+      "historyTracks.time": { rowCount: 2, orderByProperty: "time", sort: "ASC" },
+    });
+  }
+
+  const groupWithListReadRules = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "GROUP",
+    params: {},
+    inputParamSelections: [],
+    groupInputs: [
+      {
+        inputParamSelections: [
+          {
+            paramName: "deviceId",
+            requestParamKey: "tracks.deviceId",
+            ontologyUniqueIdentifier: "ont-a",
+            entityPrimaryKey: 1,
+            storageGroup: "main",
+          },
+        ],
+        linkFromPrimaryKey: null,
+        linkToPrimaryKey: null,
+      },
+    ],
+    outputParamSelections: [],
+    linkEntitySelection: null,
+    listReadRules: {
+      "tracks.time": { rowCount: 10, orderByProperty: "create_time", sort: "ASC" },
+    },
+  });
+  assert.equal(groupWithListReadRules.ok, true);
+  if (groupWithListReadRules.ok) {
+    assert.deepEqual(groupWithListReadRules.request.listReadRules, {
+      "tracks.time": { rowCount: 10, orderByProperty: "create_time", sort: "ASC" },
+    });
+  }
+
+  const objectRejectsBindings = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "OBJECT",
+    params: {},
+    inputParamSelections: [
+      { paramName: "deviceId", requestParamKey: "tracks.deviceId", ontologyUniqueIdentifier: "ont-a", entityPrimaryKey: 1, storageGroup: "main" },
+    ],
+    outputParamSelections: [],
+    linkEntitySelection: null,
+  });
+  assert.equal(objectRejectsBindings.ok, true);
+  if (objectRejectsBindings.ok) {
+    assert.equal(objectRejectsBindings.request.inputParams, undefined);
+    assert.equal(objectRejectsBindings.request.outputParams, undefined);
+  }
 });
 
 test("space behavior collects application PROPERTY ontology pickers from INPUT rows", () => {
@@ -1479,9 +1819,16 @@ test("space behavior collects application PROPERTY ontology pickers from INPUT r
     },
   ]);
   assert.deepEqual(pickers, [
-    { pickerKey: "input::name", side: "input", paramName: "name", ontologyUniqueIdentifier: "ont-a", label: "飞机名称" },
-    { pickerKey: "input::range", side: "input", paramName: "range", ontologyUniqueIdentifier: "ont-a", label: "航程" },
-    { pickerKey: "input::engineName", side: "input", paramName: "engineName", ontologyUniqueIdentifier: "ont-b", label: "发动机" },
+    { pickerKey: "input::name", side: "input", paramName: "name", requestParamKey: "name", ontologyUniqueIdentifier: "ont-a", label: "飞机名称" },
+    { pickerKey: "input::range", side: "input", paramName: "range", requestParamKey: "range", ontologyUniqueIdentifier: "ont-a", label: "航程" },
+    {
+      pickerKey: "input::engineName",
+      side: "input",
+      paramName: "engineName",
+      requestParamKey: "engineName",
+      ontologyUniqueIdentifier: "ont-b",
+      label: "发动机",
+    },
   ]);
   assert.equal(formatApplicationInputSourceTypeLabel("EXTERNAL"), "外部输入");
   assert.equal(formatApplicationInputSourceTypeLabel("FIXED"), "固定值");
@@ -1596,9 +1943,16 @@ test("space behavior merges WRITE_PROPERTY output ontologies into application pi
     ],
   );
   assert.deepEqual(pickers, [
-    { pickerKey: "input::name", side: "input", paramName: "name", ontologyUniqueIdentifier: "ont-a", label: "飞机名称" },
-    { pickerKey: "output::greeting", side: "output", paramName: "greeting", ontologyUniqueIdentifier: "ont-a", label: "问候语" },
-    { pickerKey: "output::env_remark", side: "output", paramName: "env_remark", ontologyUniqueIdentifier: "ont-env", label: "环境备注" },
+    { pickerKey: "input::name", side: "input", paramName: "name", requestParamKey: "name", ontologyUniqueIdentifier: "ont-a", label: "飞机名称" },
+    { pickerKey: "output::greeting", side: "output", paramName: "greeting", requestParamKey: "greeting", ontologyUniqueIdentifier: "ont-a", label: "问候语" },
+    {
+      pickerKey: "output::env_remark",
+      side: "output",
+      paramName: "env_remark",
+      requestParamKey: "env_remark",
+      ontologyUniqueIdentifier: "ont-env",
+      label: "环境备注",
+    },
   ]);
   assert.equal(formatApplicationOutputModeLabel("WRITE_PROPERTY"), "写入对象属性");
   assert.equal(formatApplicationOutputModeLabel("RESULT_ONLY"), "仅返回结果");
@@ -1646,8 +2000,79 @@ test("space behavior keeps separate pickers when input and WRITE_PROPERTY share 
     ],
   );
   assert.deepEqual(pickers, [
-    { pickerKey: "input::longitude", side: "input", paramName: "longitude", ontologyUniqueIdentifier: "ont-input", label: "标识" },
-    { pickerKey: "output::longitude", side: "output", paramName: "longitude", ontologyUniqueIdentifier: "ont-output", label: "经度" },
+    {
+      pickerKey: "input::longitude",
+      side: "input",
+      paramName: "longitude",
+      requestParamKey: "longitude",
+      ontologyUniqueIdentifier: "ont-input",
+      label: "标识",
+    },
+    {
+      pickerKey: "output::longitude",
+      side: "output",
+      paramName: "longitude",
+      requestParamKey: "longitude",
+      ontologyUniqueIdentifier: "ont-output",
+      label: "经度",
+    },
+  ]);
+});
+
+test("space behavior keeps separate pickers when nested paths share leaf paramName", () => {
+  const pickers = collectApplicationPropertyOntologyPickers([
+    {
+      rowKey: "1",
+      paramName: "deviceId",
+      requestParamKey: "tracks.deviceId",
+      paramPath: "tracks",
+      paramType: "STRING",
+      propertyDisplayName: "123",
+      propertyType: "STRING",
+      description: "",
+      sourceType: "PROPERTY",
+      sourceConfig: "",
+      propertyUniqueIdentifier: "p1",
+      ontologyUniqueIdentifier: "ont-a",
+      functionParamExpression: "",
+      outputMode: "",
+      bindSummary: "",
+    },
+    {
+      rowKey: "2",
+      paramName: "deviceId",
+      requestParamKey: "deviceId",
+      paramPath: "",
+      paramType: "STRING",
+      propertyDisplayName: "导弹名称",
+      propertyType: "STRING",
+      description: "",
+      sourceType: "PROPERTY",
+      sourceConfig: "",
+      propertyUniqueIdentifier: "p2",
+      ontologyUniqueIdentifier: "ont-b",
+      functionParamExpression: "",
+      outputMode: "",
+      bindSummary: "",
+    },
+  ]);
+  assert.deepEqual(pickers, [
+    {
+      pickerKey: "input::tracks.deviceId",
+      side: "input",
+      paramName: "deviceId",
+      requestParamKey: "tracks.deviceId",
+      ontologyUniqueIdentifier: "ont-a",
+      label: "123",
+    },
+    {
+      pickerKey: "input::deviceId",
+      side: "input",
+      paramName: "deviceId",
+      requestParamKey: "deviceId",
+      ontologyUniqueIdentifier: "ont-b",
+      label: "导弹名称",
+    },
   ]);
 });
 
@@ -1747,6 +2172,7 @@ test("space behavior collects non-main storage group pickers for application PRO
     {
       pickerKey: buildApplicationStorageGroupPickerKey("mount", "weapon"),
       paramName: "mount",
+      requestParamKey: "mount",
       ontologyUniqueIdentifier: "ont-a",
       storageGroup: "weapon",
       label: "挂载数量 · weapon",
@@ -1754,6 +2180,7 @@ test("space behavior collects non-main storage group pickers for application PRO
     {
       pickerKey: buildApplicationStorageGroupPickerKey("dup", "weapon"),
       paramName: "dup",
+      requestParamKey: "dup",
       ontologyUniqueIdentifier: "ont-a",
       storageGroup: "weapon",
       label: "挂载重复 · weapon",
@@ -1785,6 +2212,119 @@ test("space behavior coerces test param values by property type for backend para
   const doubleBad = coerceBehaviorTestParamValue("abc", "Double", "加力推力");
   assert.equal(doubleBad.ok, false);
   if (!doubleBad.ok) assert.match(doubleBad.error, /加力推力/);
+});
+
+test("space behavior detail drawer renders mappingIns param tables", () => {
+  const drawerSource = readSource("../src/components/BehaviorDetailDrawer.vue");
+  const treeSource = readSource("../src/components/BehaviorParameterConfig/BehaviorApplicationParamTree.vue");
+  const configSource = readSource("../src/components/BehaviorParameterConfig/BehaviorParameterConfig.vue");
+  assert.doesNotMatch(drawerSource, /BehaviorApplicationParamTree/);
+  assert.match(drawerSource, /viewState\.inputRows/);
+  assert.match(drawerSource, /viewState\.outputRows/);
+  assert.match(drawerSource, /label="参数"/);
+  assert.match(drawerSource, /label="类型"/);
+  assert.doesNotMatch(drawerSource, /label="来源"/);
+  assert.match(drawerSource, /label="绑定"/);
+  assert.match(drawerSource, /label="描述"/);
+  assert.match(drawerSource, /label="关系名称"/);
+  assert.match(drawerSource, /label="关系 API"/);
+  assert.match(drawerSource, /label="关系两端"/);
+  assert.match(drawerSource, /linkOntologyNameFrom/);
+  assert.match(drawerSource, /linkOntologyNameTo/);
+  assert.doesNotMatch(drawerSource, /FunctionOperatorScriptParamTree/);
+  assert.match(treeSource, /formatApplicationParamTreeLabel/);
+  assert.match(treeSource, /\$\{paramName\}（\$\{typeLabel\}）/);
+  assert.match(treeSource, /第 1 组/);
+  assert.match(treeSource, /isOntologyFunctionScriptTestListType/);
+  assert.match(configSource, /BehaviorApplicationParamTree/);
+  assert.match(configSource, /applicationInputParamTree/);
+  assert.match(configSource, /applicationOutputParamTree/);
+  assert.doesNotMatch(configSource, /behavior-test-dialog__table" :data="applicationInputRows"/);
+});
+
+test("application behavior parameter config exposes GROUP mode controls", () => {
+  const configSource = readSource("../src/components/BehaviorParameterConfig/BehaviorParameterConfig.vue");
+  const leafSource = readSource("../src/components/BehaviorParameterConfig/BehaviorApplicationInputLeaf.vue");
+  const composableSource = readSource("../src/composables/behavior/useBehaviorParameters.ts");
+  const treeSource = readSource("../src/components/BehaviorParameterConfig/BehaviorApplicationParamTree.vue");
+  assert.match(configSource, /applicationInputMode/);
+  assert.match(configSource, /el-radio-group/);
+  assert.match(configSource, /label="GROUP"/);
+  assert.match(configSource, /applicationInputMode === 'GROUP'[\s\S]*addApplicationTestGroup|v-if="applicationInputMode === 'GROUP'"[\s\S]*添加一组/);
+  assert.match(configSource, /addApplicationTestGroup/);
+  assert.match(configSource, /removeApplicationTestGroup/);
+  assert.match(configSource, /behavior-test-dialog__group-card/);
+  assert.match(configSource, /:flatten-list-groups="true"/);
+  assert.match(treeSource, /flattenListGroups/);
+  assert.match(treeSource, /isApplicationParamTreeListNode\(node\) && flattenListGroups/);
+  assert.doesNotMatch(configSource, /外部输入（各组共用）/);
+  assert.match(configSource, /applicationInputMode !== 'GROUP'/);
+  assert.match(configSource, /:label="leafRow\.paramName"/);
+  const leafSourceForExternal = readSource("../src/components/BehaviorParameterConfig/BehaviorApplicationInputLeaf.vue");
+  assert.match(leafSourceForExternal, /updateApplicationTestGroupExternalValue/);
+  assert.doesNotMatch(leafSourceForExternal, /:label="leafRow\.paramName"/);
+  assert.doesNotMatch(leafSourceForExternal, /各组共用/);
+  assert.doesNotMatch(readSource("../src/components/BehaviorParameterConfig/BehaviorApplicationParamTree.vue"), /behavior-application-param-tree__add-hint/);
+  assert.match(leafSource, /shouldAllowApplicationInputMultiBinding\(leafRow\)/);
+  assert.match(leafSource, /behavior-test-dialog__param-draft-actions/);
+  assert.match(leafSource, /behavior-test-dialog__binding-record-tag/);
+  assert.match(leafSource, /el-tag/);
+  assert.match(leafSource, /closable/);
+  assert.match(leafSource, /@close="controller\.removeApplicationInputBindingRecord/);
+  assert.doesNotMatch(leafSource, /behavior-test-dialog__binding-records-hint/);
+  assert.match(composableSource, /shouldAllowApplicationInputMultiBinding/);
+  assert.match(composableSource, /collectApplicationOneDimensionalParamKeys/);
+  assert.match(composableSource, /oneDimensionalParamKeys/);
+  assert.match(composableSource, /syncApplicationInputSingleBindingFromDraft/);
+  assert.doesNotMatch(leafSource, /当前选择参数/);
+  assert.match(composableSource, /applicationInputMode = ref<TestOntologyActionInputMode>\("GROUP"\)/);
+  assert.match(composableSource, /inputMode: "GROUP"/);
+  assert.match(composableSource, /groupInputs/);
+});
+
+test("application behavior parameter config exposes CARTESIAN mode controls", () => {
+  const configSource = readSource("../src/components/BehaviorParameterConfig/BehaviorParameterConfig.vue");
+  const treeSource = readSource("../src/components/BehaviorParameterConfig/BehaviorApplicationParamTree.vue");
+  const composableSource = readSource("../src/composables/behavior/useBehaviorParameters.ts");
+  assert.match(configSource, /label="CARTESIAN"/);
+  assert.doesNotMatch(configSource, /label="CARTESIAN"[^>]*disabled|value="CARTESIAN" disabled/);
+  assert.match(configSource, /applicationInputMode === 'CARTESIAN'/);
+  assert.match(configSource, /cartesian-enabled|cartesianEnabled/);
+  assert.match(configSource, /addCartesianAxisCandidate/);
+  assert.match(configSource, /removeCartesianAxisCandidate/);
+  assert.match(configSource, /updateApplicationCartesianFromSelection/);
+  assert.match(configSource, /updateApplicationCartesianToSelection/);
+  assert.match(configSource, /multiple/);
+  assert.match(treeSource, /添加一组/);
+  assert.match(treeSource, /add-cartesian-candidate/);
+  assert.match(treeSource, /type="primary"[\s\S]*添加一组|添加一组[\s\S]*type="primary"/);
+  assert.match(composableSource, /inputMode: "CARTESIAN"/);
+  assert.match(composableSource, /cartesianAxes/);
+  assert.match(composableSource, /addCartesianAxisCandidate/);
+});
+
+test("application behavior parameter config exposes OBJECT mode and listReadRules controls", () => {
+  const configSource = readSource("../src/components/BehaviorParameterConfig/BehaviorParameterConfig.vue");
+  const leafSource = readSource("../src/components/BehaviorParameterConfig/BehaviorApplicationInputLeaf.vue");
+  const composableSource = readSource("../src/composables/behavior/useBehaviorParameters.ts");
+  assert.match(configSource, /label="OBJECT"/);
+  assert.doesNotMatch(configSource, /label="OBJECT"[^>]*disabled|value="OBJECT" disabled/);
+  assert.match(configSource, /applicationInputMode === 'OBJECT'/);
+  assert.match(
+    configSource,
+    /applicationInputMode === 'OBJECT'[\s\S]*:flatten-list-groups="true"|ariaLabel="OBJECT 行为入参列表"[\s\S]*:flatten-list-groups="true"/,
+  );
+  assert.match(configSource, /object-mode|objectMode/);
+  assert.match(leafSource, /shouldShowApplicationListReadRuleForm/);
+  assert.match(leafSource, /子表读取规则/);
+  assert.match(leafSource, /updateApplicationListReadRuleDraft/);
+  assert.match(leafSource, /el-option label="DESC" value="DESC"/);
+  assert.match(leafSource, /sort: value === 'DESC' \? 'DESC' : 'ASC'/);
+  assert.doesNotMatch(leafSource, /model-value="ASC" disabled/);
+  assert.match(composableSource, /inputMode: "OBJECT"/);
+  assert.match(composableSource, /listReadRules/);
+  assert.match(composableSource, /collectApplicationListReadRulesForRequest/);
+  assert.match(composableSource, /draft\.sort === "DESC" \? "DESC" : "ASC"/);
 });
 
 test("space behavior maps action info detail into view drawer state", () => {
@@ -1835,15 +2375,19 @@ test("space behavior maps action info detail into view drawer state", () => {
   assert.equal(propertyView.storageGroup, "weapon");
   assert.equal(propertyView.inputRows.length, 2);
   assert.equal(propertyView.outputRows.length, 0);
+  assert.equal(propertyView.inputParamTree.length, 2);
+  assert.equal(propertyView.inputParamTree[0]?.paramName, "w_range");
+  assert.equal(propertyView.inputParamTree[0]?.paramType, "List<Double>");
   assert.match(propertyView.inputRows[0]?.bindSummary ?? "", /固定值 120\.5/);
   assert.equal(propertyView.inputRows[0]?.propertyDisplayName, "射程");
   assert.equal(propertyView.inputRows[0]?.propertyType, "Double");
   assert.equal(propertyView.inputRows[0]?.paramType, "List<Double>");
+  assert.equal(propertyView.inputRows[0]?.functionParamId, null);
   assert.equal(propertyView.inputRows[1]?.paramName, "e_thrust");
   assert.equal(propertyView.inputRows[1]?.propertyDisplayName, "加力推力");
   assert.equal(propertyView.inputRows[1]?.propertyType, "Double");
   assert.equal(propertyView.inputRows[1]?.paramType, "Double");
-  assert.match(propertyView.inputRows[1]?.bindSummary ?? "", /外部输入/);
+  assert.equal(propertyView.inputRows[1]?.bindSummary, "e_thrust");
 
   const applicationView = mapOntologyActionInfoToViewState({
     id: 9,
@@ -1862,6 +2406,12 @@ test("space behavior maps action info detail into view drawer state", () => {
     outputMode: "RESULT_ONLY",
     linkMapping: {
       ontologyLinkUniqIdentifier: "link-1",
+      ontologyLinkName: "驻守1",
+      ontologyLinkApiName: "act_station",
+      ontologyUniqueIdentifierFrom: "from-1",
+      ontologyNameFrom: "飞行员",
+      ontologyUniqueIdentifierTo: "to-1",
+      ontologyNameTo: "基地",
       targetStatus: null,
       visibilityWindows: [],
     },
@@ -1874,6 +2424,7 @@ test("space behavior maps action info detail into view drawer state", () => {
         propertyUniqueIdentifier: "prop-lng",
         propertyDisplayName: "经度",
         ontologyUniqueIdentifier: "onto-1",
+        ontologyName: "对象属性",
       },
       {
         functionParamId: 2298,
@@ -1894,6 +2445,7 @@ test("space behavior maps action info detail into view drawer state", () => {
         outputMode: "WRITE_PROPERTY",
         propertyUniqueIdentifier: "prop-lon-id",
         propertyDisplayName: "经度",
+        ontologyName: "导弹",
       },
     ],
     functionParams: [
@@ -1926,16 +2478,159 @@ test("space behavior maps action info detail into view drawer state", () => {
   assert.equal(applicationView.status, "draft");
   assert.equal(applicationView.actionKindLabel, "应用行为");
   assert.equal(applicationView.linkRelationId, "link-1");
+  assert.equal(applicationView.linkRelationName, "驻守1");
+  assert.equal(applicationView.linkRelationApiName, "act_station");
+  assert.equal(applicationView.linkOntologyNameFrom, "飞行员");
+  assert.equal(applicationView.linkOntologyNameTo, "基地");
   assert.equal(applicationView.inputRows.length, 2);
   assert.equal(applicationView.outputRows.length, 2);
   assert.equal(applicationView.inputRows[0]?.paramPath, "lng");
   assert.equal(applicationView.inputRows[0]?.paramType, "OBJECT");
   assert.equal(applicationView.inputRows[0]?.propertyDisplayName, "经度");
+  assert.equal(applicationView.inputRows[0]?.ontologyName, "对象属性");
   assert.equal(applicationView.inputRows[0]?.bindSummary, "对象属性 经度");
   assert.doesNotMatch(applicationView.inputRows[0]?.bindSummary ?? "", /prop-lng/);
+  assert.equal(applicationView.inputRows[1]?.bindSummary, "lat");
   assert.equal(applicationView.outputRows[0]?.bindSummary, "仅返回结果");
-  assert.equal(applicationView.outputRows[1]?.bindSummary, "写回属性 经度");
+  assert.equal(applicationView.outputRows[1]?.bindSummary, "写回属性 导弹 经度");
   assert.doesNotMatch(applicationView.outputRows[1]?.bindSummary ?? "", /\$\.data/);
+  assert.equal(applicationView.inputParamTree.length, 1);
+  assert.equal(applicationView.inputParamTree[0]?.paramName, "pos");
+  assert.equal(applicationView.inputParamTree[0]?.paramType, "OBJECT");
+  assert.equal(applicationView.outputParamTree.length, 2);
+
+  const nestedParamView = mapOntologyActionInfoToViewState({
+    id: 12,
+    actionApi: "sjsj",
+    displayName: "sjsj",
+    description: "",
+    ontologyUniqIdentifier: "onto-nested",
+    categoryId: 14,
+    status: 2,
+    actionKind: "APPLICATION",
+    subjectType: null,
+    operation: null,
+    storageGroup: null,
+    functionApi: "1126test1",
+    functionDescription: "1",
+    outputMode: null,
+    linkMapping: null,
+    mappingIns: [
+      {
+        functionParamId: 3070,
+        category: "INPUT",
+        paramType: "List<TrackPoint>",
+        parameterName: "deviceId",
+        sourceType: "PROPERTY",
+        paramPath: "deviceId",
+      },
+      {
+        functionParamId: 3070,
+        category: "INPUT",
+        paramType: "List<TrackPoint>",
+        parameterName: "speed",
+        sourceType: "FIXED",
+        sourceConfig: "333",
+        paramPath: "speed",
+      },
+      {
+        functionParamId: 3073,
+        category: "INPUT",
+        paramType: "STRING",
+        parameterName: "deviceId",
+        sourceType: "PROPERTY",
+      },
+      {
+        functionParamId: 3071,
+        category: "OUTPUT",
+        paramType: "LIST",
+        parameterName: "deviceId",
+        outputMode: "WRITE_PROPERTY",
+      },
+      {
+        functionParamId: 3071,
+        category: "OUTPUT",
+        paramType: "LIST",
+        parameterName: "longitude",
+        outputMode: "RESULT_ONLY",
+      },
+    ],
+    functionParams: [
+      {
+        paramId: 3070,
+        paramName: "tracks",
+        paramType: "List<TrackPoint>",
+        category: "INPUT",
+        paramOrder: 1,
+        description: "元素类型：TrackPoint",
+        fields: [
+          {
+            paramName: "deviceId",
+            paramType: "STRING",
+            category: "INPUT",
+            paramOrder: 1,
+            description: "",
+          },
+          {
+            paramName: "speed",
+            paramType: "",
+            category: "INPUT",
+            paramOrder: 2,
+            description: "",
+          },
+        ],
+      },
+      {
+        paramId: 3071,
+        paramName: "result",
+        paramType: "LIST",
+        category: "OUTPUT",
+        paramOrder: 1,
+        description: "",
+        fields: [
+          {
+            paramName: "deviceId",
+            paramType: "STRING",
+            category: "OUTPUT",
+            paramOrder: 1,
+            description: "",
+          },
+          {
+            paramName: "longitude",
+            paramType: "DOUBLE",
+            category: "OUTPUT",
+            paramOrder: 2,
+            description: "",
+          },
+        ],
+      },
+      {
+        paramId: 3073,
+        paramName: "deviceId",
+        paramType: "",
+        category: "INPUT",
+        paramOrder: 3,
+        description: "",
+      },
+    ],
+  });
+  assert.equal(nestedParamView.inputParamTree.length, 2);
+  assert.equal(nestedParamView.inputParamTree[0]?.paramName, "tracks");
+  assert.equal(nestedParamView.inputParamTree[0]?.paramType, "List<TrackPoint>");
+  assert.equal(nestedParamView.inputParamTree[0]?.fields?.length, 2);
+  assert.equal(nestedParamView.inputParamTree[0]?.fields?.[0]?.paramName, "deviceId");
+  assert.equal(nestedParamView.inputParamTree[0]?.fields?.[0]?.paramType, "STRING");
+  assert.equal(nestedParamView.inputParamTree[0]?.fields?.[1]?.paramName, "speed");
+  assert.equal(nestedParamView.inputParamTree[0]?.fields?.[1]?.paramType, "List<TrackPoint>");
+  assert.equal(nestedParamView.inputParamTree[1]?.paramName, "deviceId");
+  assert.equal(nestedParamView.inputParamTree[1]?.paramType, "STRING");
+  assert.equal(nestedParamView.outputParamTree.length, 1);
+  assert.equal(nestedParamView.outputParamTree[0]?.paramName, "result");
+  assert.equal(nestedParamView.outputParamTree[0]?.paramType, "LIST");
+  assert.equal(nestedParamView.outputParamTree[0]?.fields?.[0]?.paramType, "STRING");
+  assert.equal(nestedParamView.outputParamTree[0]?.fields?.[1]?.paramType, "DOUBLE");
+  assert.equal(nestedParamView.inputRows.length, 3);
+  assert.equal(nestedParamView.outputRows.length, 2);
 
   const treeView = mapOntologyActionInfoToViewState({
     id: 11,
@@ -2005,9 +2700,9 @@ test("space behavior maps action info detail into view drawer state", () => {
   assert.equal(edgeView.linkTargetStatus, "ENABLE");
   assert.equal(edgeView.inputRows.length, 8);
   assert.equal(edgeView.outputRows.length, 2);
-  assert.equal(edgeView.inputRows[0]?.bindSummary, "对象属性");
+  assert.equal(edgeView.inputRows[0]?.bindSummary, "—");
   assert.equal(edgeView.inputRows[1]?.bindSummary, "固定值");
-  assert.equal(edgeView.inputRows[2]?.bindSummary, "外部输入");
+  assert.equal(edgeView.inputRows[2]?.bindSummary, "—");
   assert.match(edgeView.inputRows[3]?.bindSummary ?? "", /对象 obj-1/);
   assert.match(edgeView.inputRows[4]?.bindSummary ?? "", /列表 list-1/);
   assert.match(edgeView.inputRows[5]?.bindSummary ?? "", /属性 only-prop/);

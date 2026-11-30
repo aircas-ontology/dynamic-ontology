@@ -104,7 +104,7 @@ import BehaviorListPanel from "./components/BehaviorListPanel.vue";
 import BehaviorCategoryFormDialog from "./components/BehaviorCategoryFormDialog.vue";
 import BehaviorCategoryDeleteDialog from "./components/BehaviorCategoryDeleteDialog.vue";
 import BehaviorFormDialog from "./components/BehaviorFormDialog.vue";
-import BehaviorDetailDrawer from "./components/BehaviorDetailDrawer.vue";
+import BehaviorDetailDrawer from "@/components/BehaviorDetailDrawer.vue";
 import BehaviorTestDialog from "@/components/BehaviorTestDialog/BehaviorTestDialog.vue";
 import * as behaviorTestApis from "@/apis";
 import BehaviorStatusDialog from "./components/BehaviorStatusDialog.vue";

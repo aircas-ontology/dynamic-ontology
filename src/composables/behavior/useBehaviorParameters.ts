@@ -1,8 +1,11 @@
 import type {
   ApplicationInputBindingRecord,
+  ApplicationListReadRuleDraft,
   ApplicationOntologyEntityPicker,
   ApplicationStorageGroupEntitySlot,
   ApplicationStorageGroupPicker,
+  ApplicationCartesianAxisCandidate,
+  ApplicationTestGroupDraft,
   BehaviorParameterSnapshot,
   BehaviorTestEntityDataRow,
   BehaviorTestEntityRow,
@@ -12,6 +15,8 @@ import type {
   RelationMountSide,
   SpaceBehaviorActionInfoViewParamRow,
   SpaceBehaviorItem,
+  TestOntologyActionInputMode,
+  TestOntologyActionListReadRule,
 } from "@/types";
 
 import { computed, reactive, ref, onScopeDispose } from "vue";
@@ -36,6 +41,7 @@ import {
 } from "@/utils/behaviorParameters/mapOntologyEntityRowDetailToDataRows";
 import { mapOntologyActionInfoToViewState, type SpaceBehaviorActionInfoViewState } from "@/utils/behaviorParameters/mapOntologyActionInfoToViewState";
 import { isMainStorageGroup, normalizeStorageGroup } from "@/utils/behaviorParameters/resolveAttributeValueSelection";
+import { isOntologyFunctionScriptTestListType } from "@/utils/mapOntologyFunctionTest";
 /**
  * @description 创建独立的行为参数配置状态，销毁时使未完成请求失效。
  * @param props 当前空间和行为。
@@ -53,6 +59,7 @@ export function useBehaviorParameters(
     getOntologyEntitiesInterface: typeof BehaviorApis.getOntologyEntitiesInterface;
     getOntologyLinkByUniqueIdentifierInterface: typeof BehaviorApis.getOntologyLinkByUniqueIdentifierInterface;
     postGetOntologyEntityRowDetailPageInterface: typeof BehaviorApis.postGetOntologyEntityRowDetailPageInterface;
+    getOntologyPropertyByOntologyIdInterface: typeof BehaviorApis.getOntologyPropertyByOntologyIdInterface;
   },
   controllerOptions?: { allowEmptyDataRow?: boolean },
 ) {
@@ -62,6 +69,7 @@ export function useBehaviorParameters(
     getOntologyEntitiesInterface,
     getOntologyLinkByUniqueIdentifierInterface,
     postGetOntologyEntityRowDetailPageInterface,
+    getOntologyPropertyByOntologyIdInterface,
   } = apis;
   let pendingActionKey = "";
 
@@ -91,6 +99,12 @@ export function useBehaviorParameters(
   /** 应用行为测试 WRITE_PROPERTY 出参行。 */
   const applicationWritePropertyOutputRows = ref<SpaceBehaviorActionInfoViewParamRow[]>([]);
 
+  /** 应用行为入参层级树（functionParams.fields）。 */
+  const applicationInputParamTree = computed(() => actionInfoViewState.value?.inputParamTree ?? []);
+
+  /** 应用行为出参层级树（functionParams.fields）。 */
+  const applicationOutputParamTree = computed(() => actionInfoViewState.value?.outputParamTree ?? []);
+
   /** 应用行为 PROPERTY / WRITE_PROPERTY 对象实例选择器。 */
   const applicationOntologyPickers = ref<ApplicationOntologyEntityPicker[]>([]);
 
@@ -101,8 +115,64 @@ export function useBehaviorParameters(
 
   const applicationStorageGroupLoadTokens: Record<string, number> = {};
 
-  /** 入参 PROPERTY 多选已添加绑定记录（按参数名）。 */
+  /** 入参 PROPERTY 多选已添加绑定记录（按参数名）；与第一组同步，供旧快照兼容。 */
   const applicationInputBindingRecords = ref<Record<string, ApplicationInputBindingRecord[]>>({});
+
+  /** 应用行为测试入参模式；默认 GROUP。 */
+  const applicationInputMode = ref<TestOntologyActionInputMode>("GROUP");
+
+  let applicationTestGroupSeq = 0;
+
+  /**
+   * @description 创建空的 GROUP 测试组草稿。
+   * @returns 新组草稿。
+   */
+  function createEmptyApplicationTestGroup(): ApplicationTestGroupDraft {
+    applicationTestGroupSeq += 1;
+    const externalValues: Record<string, string> = {};
+    for (const row of paramRows.value) {
+      const key = row.paramName.trim();
+      if (key) externalValues[key] = "";
+    }
+    return {
+      groupKey: `group-${applicationTestGroupSeq}`,
+      inputBindingRecords: {},
+      externalValues,
+      selectedFromRowKey: "",
+      selectedToRowKey: "",
+    };
+  }
+
+  /** 应用行为 GROUP 多组草稿；至少保留一组。 */
+  const applicationTestGroups = ref<ApplicationTestGroupDraft[]>([createEmptyApplicationTestGroup()]);
+
+  let applicationCartesianCandidateSeq = 0;
+
+  /**
+   * @description 创建 CARTESIAN 入参轴空候选。
+   * @returns 新候选。
+   */
+  function createEmptyCartesianAxisCandidate(): ApplicationCartesianAxisCandidate {
+    applicationCartesianCandidateSeq += 1;
+    return {
+      candidateKey: `cartesian-candidate-${applicationCartesianCandidateSeq}`,
+      inputBindingRecords: {},
+    };
+  }
+
+  /** CARTESIAN：顶层入参轴 → 候选列表。 */
+  const applicationCartesianAxes = ref<Record<string, ApplicationCartesianAxisCandidate[]>>({});
+
+  /** 子表读取规则草稿；键为 requestParamKey。 */
+  const applicationListReadRules = ref<Record<string, ApplicationListReadRuleDraft>>({});
+
+  /** 排序属性下拉缓存：ontologyId::storageGroup → 选项。 */
+  const applicationListReadRulePropertyOptions = ref<Record<string, Array<{ label: string; value: string }>>>({});
+
+  const applicationListReadRulePropertyLoadTokens: Record<string, number> = {};
+
+  /** 入参绑定作用域：GROUP 组键或 CARTESIAN 轴候选。 */
+  type ApplicationInputBindingScope = string | { groupKey?: string; axisParamName?: string; candidateKey?: string };
 
   /** 应用行为详情是否配置了关系 linkMapping。 */
   const applicationHasLinkMapping = ref(false);
@@ -292,8 +362,8 @@ export function useBehaviorParameters(
     return rows
       .filter((item) => item.sourceType === "EXTERNAL")
       .map((item) => {
-        const paramName = item.paramName;
-        const propertyDisplayName = item.propertyDisplayName.trim() || paramName;
+        const paramName = (item.requestParamKey || item.paramName).trim() || item.paramName.trim();
+        const propertyDisplayName = item.propertyDisplayName.trim() || item.paramName.trim() || paramName;
         const propertyType = item.propertyType.trim() || item.paramType || "—";
         return {
           rowKey: item.rowKey,
@@ -385,11 +455,492 @@ export function useBehaviorParameters(
     applicationOntologyPickers.value = [];
     applicationStorageGroupPickers.value = [];
     applicationInputBindingRecords.value = {};
+    applicationInputMode.value = "GROUP";
+    applicationTestGroups.value = [createEmptyApplicationTestGroup()];
+    applicationCartesianAxes.value = {};
+    applicationListReadRules.value = {};
+    applicationListReadRulePropertyOptions.value = {};
     applicationHasLinkMapping.value = false;
     configurationError.value = "";
     for (const key of Object.keys(applicationOntologyLoadTokens)) applicationOntologyLoadTokens[key] = (applicationOntologyLoadTokens[key] ?? 0) + 1;
     for (const key of Object.keys(applicationStorageGroupLoadTokens))
       applicationStorageGroupLoadTokens[key] = (applicationStorageGroupLoadTokens[key] ?? 0) + 1;
+    for (const key of Object.keys(applicationListReadRulePropertyLoadTokens))
+      applicationListReadRulePropertyLoadTokens[key] = (applicationListReadRulePropertyLoadTokens[key] ?? 0) + 1;
+  }
+
+  /**
+   * @description 将第一组绑定记录同步到兼容字段 applicationInputBindingRecords。
+   */
+  function syncApplicationInputBindingRecordsFromFirstGroup(): void {
+    applicationInputBindingRecords.value = { ...(applicationTestGroups.value[0]?.inputBindingRecords ?? {}) };
+  }
+
+  /**
+   * @description 按组键解析 GROUP 草稿；缺省取第一组。
+   * @param groupKey 组键。
+   * @returns 组草稿；无组时为 null。
+   */
+  function findApplicationTestGroup(groupKey?: string): ApplicationTestGroupDraft | null {
+    if (groupKey) {
+      return applicationTestGroups.value.find((item) => item.groupKey === groupKey) ?? null;
+    }
+    return applicationTestGroups.value[0] ?? null;
+  }
+
+  /**
+   * @description 更新指定组草稿并同步兼容绑定字段。
+   * @param groupKey 组键。
+   * @param patch 局部补丁。
+   */
+  function patchApplicationTestGroup(groupKey: string, patch: Partial<ApplicationTestGroupDraft>): void {
+    applicationTestGroups.value = applicationTestGroups.value.map((group) => (group.groupKey === groupKey ? { ...group, ...patch } : group));
+    syncApplicationInputBindingRecordsFromFirstGroup();
+  }
+
+  /**
+   * @description 添加一组 GROUP 测试草稿；外部输入默认复制第一组当前值，可再独立修改。
+   */
+  function addApplicationTestGroup(): void {
+    const next = createEmptyApplicationTestGroup();
+    const firstGroup = applicationTestGroups.value[0];
+    if (firstGroup?.externalValues) {
+      next.externalValues = { ...next.externalValues, ...firstGroup.externalValues };
+    }
+    applicationTestGroups.value = [...applicationTestGroups.value, next];
+  }
+
+  /**
+   * @description 删除一组 GROUP 测试草稿；至少保留一组。
+   * @param groupKey 组键。
+   */
+  function removeApplicationTestGroup(groupKey: string): void {
+    if (applicationTestGroups.value.length <= 1) {
+      reportParameterError("至少保留一组测试参数");
+      return;
+    }
+    applicationTestGroups.value = applicationTestGroups.value.filter((group) => group.groupKey !== groupKey);
+    syncApplicationInputBindingRecordsFromFirstGroup();
+  }
+
+  /**
+   * @description 解析 CARTESIAN 入参轴名称（仅含 PROPERTY 的顶层 List / 标量）。
+   * @returns 轴名称列表。
+   */
+  function listApplicationCartesianAxisNames(): string[] {
+    const names = new Set<string>();
+    for (const row of applicationInputRows.value) {
+      if (normalizeApplicationSourceType(row.sourceType) !== "PROPERTY") continue;
+      const requestKey = (row.requestParamKey || row.paramName).trim();
+      if (!requestKey) continue;
+      const axisName = requestKey.includes(".") ? requestKey.slice(0, requestKey.indexOf(".")) : requestKey;
+      if (axisName) names.add(axisName);
+    }
+    return [...names];
+  }
+
+  /**
+   * @description 确保每个 CARTESIAN 入参轴至少有一个候选。
+   */
+  function ensureApplicationCartesianAxesInitialized(): void {
+    const next: Record<string, ApplicationCartesianAxisCandidate[]> = { ...applicationCartesianAxes.value };
+    for (const axisName of listApplicationCartesianAxisNames()) {
+      const existing = next[axisName];
+      if (!existing || existing.length === 0) {
+        next[axisName] = [createEmptyCartesianAxisCandidate()];
+      }
+    }
+    applicationCartesianAxes.value = next;
+  }
+
+  /**
+   * @description 更新应用测试入参模式。
+   * @param mode 入参模式。
+   */
+  function updateApplicationInputMode(mode: TestOntologyActionInputMode): void {
+    configurationError.value = "";
+    applicationInputMode.value = mode;
+    if (mode === "CARTESIAN") {
+      ensureApplicationCartesianAxesInitialized();
+    }
+  }
+
+  /**
+   * @description 创建空的子表读取规则草稿。
+   * @returns 草稿。
+   */
+  function createEmptyListReadRuleDraft(): ApplicationListReadRuleDraft {
+    return { rowCount: "", orderByProperty: "", sort: "ASC" };
+  }
+
+  /**
+   * @description 解析入参行的请求参数键。
+   * @param row 入参行。
+   * @returns 请求键。
+   */
+  function resolveApplicationRequestParamKey(row: SpaceBehaviorActionInfoViewParamRow): string {
+    return (row.requestParamKey || row.paramName).trim();
+  }
+
+  /**
+   * @description 解析请求键对应的一级参数名（`.` 前段）。
+   * @param requestParamKey 完整参数路径。
+   * @returns 一级参数名。
+   */
+  function resolveApplicationTopLevelParamName(requestParamKey: string): string {
+    const key = requestParamKey.trim();
+    const dotIndex = key.indexOf(".");
+    return dotIndex === -1 ? key : key.slice(0, dotIndex);
+  }
+
+  /**
+   * @description 判断请求键所属一级入参是否为 List 类型。
+   * @param requestParamKey 完整参数路径。
+   * @returns 一级为 List 时 true；无法判定时 false。
+   */
+  function isApplicationTopLevelListParam(requestParamKey: string): boolean {
+    const topName = resolveApplicationTopLevelParamName(requestParamKey);
+    if (!topName) return false;
+    const node = applicationInputParamTree.value.find((item) => item.paramName.trim() === topName);
+    if (!node) return false;
+    return isOntologyFunctionScriptTestListType(node.paramType);
+  }
+
+  /**
+   * @description 是否允许入参多绑定「添加」：CARTESIAN 始终允许；GROUP 仅一级 List 允许。
+   * @param row 入参行。
+   * @returns 是否允许多绑定。
+   */
+  function shouldAllowApplicationInputMultiBinding(row: SpaceBehaviorActionInfoViewParamRow): boolean {
+    if (applicationInputMode.value === "CARTESIAN") return true;
+    if (applicationInputMode.value !== "GROUP") return true;
+    return isApplicationTopLevelListParam(resolveApplicationRequestParamKey(row));
+  }
+
+  /**
+   * @description 收集 GROUP 下一维提交的参数键（一级非 List 的 PROPERTY 入参）。
+   * @returns 参数键列表。
+   */
+  function collectApplicationOneDimensionalParamKeys(): string[] {
+    const keys = new Set<string>();
+    for (const row of applicationInputRows.value) {
+      if (normalizeApplicationSourceType(row.sourceType) !== "PROPERTY") continue;
+      const requestKey = resolveApplicationRequestParamKey(row);
+      if (!requestKey || isApplicationTopLevelListParam(requestKey)) continue;
+      keys.add(requestKey);
+    }
+    return [...keys];
+  }
+
+  /**
+   * @description 判断入参行是否需要子表数据行（非 main）。
+   * @param row 入参行。
+   * @returns 是否需要。
+   */
+  function needsApplicationDataRowSelection(row: SpaceBehaviorActionInfoViewParamRow): boolean {
+    if (normalizeApplicationSourceType(row.sourceType) !== "PROPERTY") return false;
+    const storageGroup = normalizeStorageGroup(row.storageGroup);
+    return Boolean(storageGroup) && !isMainStorageGroup(storageGroup);
+  }
+
+  /**
+   * @description 判断作用域内该参数是否已选手表数据行（绑定或草稿槽）。
+   * @param row 入参行。
+   * @param scope 绑定作用域。
+   * @returns 是否已选。
+   */
+  function hasApplicationSelectedDataRow(row: SpaceBehaviorActionInfoViewParamRow, scope?: ApplicationInputBindingScope): boolean {
+    const requestParamKey = resolveApplicationRequestParamKey(row);
+    if (!requestParamKey) return false;
+    const records = listApplicationInputBindingRecords(requestParamKey, scope);
+    if (records.some((record) => record.dataPrimaryKey !== undefined && record.dataPrimaryKey !== null && record.dataPrimaryKey !== "")) {
+      return true;
+    }
+    const storagePicker = findApplicationStorageGroupPickerForRow(row);
+    if (!storagePicker) return false;
+    return storagePicker.entitySlots.some((slot) => Boolean(slot.selectedRowKey?.trim()) || Boolean(slot.selectedDataRow));
+  }
+
+  /**
+   * @description 是否展示 listReadRules 表单：非 main 且未选手表数据行（OBJECT 恒未选）。
+   * @param row 入参行。
+   * @param scope GROUP/CARTESIAN 作用域。
+   * @returns 是否展示。
+   */
+  function shouldShowApplicationListReadRuleForm(row: SpaceBehaviorActionInfoViewParamRow | null, scope?: ApplicationInputBindingScope): boolean {
+    if (!row) return false;
+    if (!needsApplicationDataRowSelection(row)) return false;
+    if (applicationInputMode.value === "OBJECT") return true;
+    return !hasApplicationSelectedDataRow(row, scope);
+  }
+
+  /**
+   * @description 读取或初始化子表读取规则草稿。
+   * @param requestParamKey 完整参数路径。
+   * @returns 草稿。
+   */
+  function findApplicationListReadRuleDraft(requestParamKey: string): ApplicationListReadRuleDraft {
+    const key = requestParamKey.trim();
+    const existing = applicationListReadRules.value[key];
+    if (existing) return existing;
+    const created = createEmptyListReadRuleDraft();
+    applicationListReadRules.value = { ...applicationListReadRules.value, [key]: created };
+    return created;
+  }
+
+  /**
+   * @description 更新子表读取规则草稿字段。
+   * @param requestParamKey 完整参数路径。
+   * @param patch 局部补丁。
+   */
+  function updateApplicationListReadRuleDraft(requestParamKey: string, patch: Partial<ApplicationListReadRuleDraft>): void {
+    const key = requestParamKey.trim();
+    if (!key) return;
+    const current = findApplicationListReadRuleDraft(key);
+    const nextSort = patch.sort === "ASC" || patch.sort === "DESC" ? patch.sort : current.sort === "DESC" ? "DESC" : "ASC";
+    applicationListReadRules.value = {
+      ...applicationListReadRules.value,
+      [key]: {
+        ...current,
+        ...patch,
+        sort: nextSort,
+      },
+    };
+  }
+
+  /**
+   * @description 组装排序属性选项缓存键。
+   * @param ontologyUniqueIdentifier 对象标识。
+   * @param storageGroup 存储分组。
+   * @returns 缓存键。
+   */
+  function buildListReadRulePropertyOptionsKey(ontologyUniqueIdentifier: string, storageGroup: string): string {
+    return `${ontologyUniqueIdentifier.trim()}::${normalizeStorageGroup(storageGroup)}`;
+  }
+
+  /**
+   * @description 列出子表排序属性下拉选项。
+   * @param row 入参行。
+   * @returns 选项。
+   */
+  function listApplicationListReadRulePropertyOptions(row: SpaceBehaviorActionInfoViewParamRow): Array<{ label: string; value: string }> {
+    const ontologyId = (row.ontologyUniqueIdentifier ?? "").trim();
+    const storageGroup = normalizeStorageGroup(row.storageGroup);
+    if (!ontologyId || !storageGroup) return [];
+    return applicationListReadRulePropertyOptions.value[buildListReadRulePropertyOptionsKey(ontologyId, storageGroup)] ?? [];
+  }
+
+  /**
+   * @description 确保加载子表排序属性选项。
+   * @param row 入参行。
+   */
+  async function ensureApplicationListReadRulePropertyOptions(row: SpaceBehaviorActionInfoViewParamRow): Promise<void> {
+    const ontologyId = (row.ontologyUniqueIdentifier ?? "").trim();
+    const storageGroup = normalizeStorageGroup(row.storageGroup);
+    if (!ontologyId || !storageGroup) return;
+    const cacheKey = buildListReadRulePropertyOptionsKey(ontologyId, storageGroup);
+    if (applicationListReadRulePropertyOptions.value[cacheKey]) return;
+    const token = (applicationListReadRulePropertyLoadTokens[cacheKey] ?? 0) + 1;
+    applicationListReadRulePropertyLoadTokens[cacheKey] = token;
+    try {
+      const response = await getOntologyPropertyByOntologyIdInterface({ ontologyUniqueIdentifier: ontologyId });
+      if (applicationListReadRulePropertyLoadTokens[cacheKey] !== token) return;
+      if (response.code !== 200 || !Array.isArray(response.data)) {
+        applicationListReadRulePropertyOptions.value = { ...applicationListReadRulePropertyOptions.value, [cacheKey]: [] };
+        return;
+      }
+      const options = response.data
+        .filter((item) => normalizeStorageGroup(item.storageGroup ?? "") === storageGroup)
+        .map((item) => {
+          const value = (item.apiName ?? "").trim();
+          const label = (item.displayName ?? "").trim() || value;
+          return value ? { label: label === value ? value : `${label}（${value}）`, value } : null;
+        })
+        .filter((item): item is { label: string; value: string } => Boolean(item));
+      applicationListReadRulePropertyOptions.value = { ...applicationListReadRulePropertyOptions.value, [cacheKey]: options };
+    } catch {
+      if (applicationListReadRulePropertyLoadTokens[cacheKey] !== token) return;
+      applicationListReadRulePropertyOptions.value = { ...applicationListReadRulePropertyOptions.value, [cacheKey]: [] };
+    }
+  }
+
+  /**
+   * @description 判断任一作用域是否已为该参数选手表数据行。
+   * @param row 入参行。
+   * @returns 是否已有数据行选择。
+   */
+  function hasAnyApplicationSelectedDataRow(row: SpaceBehaviorActionInfoViewParamRow): boolean {
+    if (applicationInputMode.value === "OBJECT") return false;
+    if (applicationInputMode.value === "GROUP") {
+      return applicationTestGroups.value.some((group) => hasApplicationSelectedDataRow(row, group.groupKey));
+    }
+    if (applicationInputMode.value === "CARTESIAN") {
+      const requestKey = resolveApplicationRequestParamKey(row);
+      const axisName = requestKey.includes(".") ? requestKey.slice(0, requestKey.indexOf(".")) : requestKey;
+      const candidates = listCartesianAxisCandidates(axisName);
+      if (candidates.some((candidate) => hasApplicationSelectedDataRow(row, { axisParamName: axisName, candidateKey: candidate.candidateKey }))) {
+        return true;
+      }
+    }
+    return hasApplicationSelectedDataRow(row);
+  }
+
+  /**
+   * @description 收集当前可提交的 listReadRules（非 main 且全局未选手表行）。
+   * @returns 规则字典；无有效项时为 undefined。
+   */
+  function collectApplicationListReadRulesForRequest(): Record<string, TestOntologyActionListReadRule> | undefined {
+    const next: Record<string, TestOntologyActionListReadRule> = {};
+    for (const row of applicationInputRows.value) {
+      if (!needsApplicationDataRowSelection(row)) continue;
+      if (hasAnyApplicationSelectedDataRow(row)) continue;
+      const requestKey = resolveApplicationRequestParamKey(row);
+      if (!requestKey) continue;
+      const draft = applicationListReadRules.value[requestKey];
+      if (!draft) continue;
+      const rowCount = Number(draft.rowCount);
+      const orderByProperty = draft.orderByProperty.trim();
+      const sort = draft.sort === "DESC" ? "DESC" : "ASC";
+      if (!Number.isFinite(rowCount) || rowCount <= 0 || !orderByProperty) continue;
+      next[requestKey] = { rowCount: Math.floor(rowCount), orderByProperty, sort };
+    }
+    return Object.keys(next).length > 0 ? next : undefined;
+  }
+
+  /**
+   * @description 为 CARTESIAN 入参轴添加一个候选。
+   * @param axisParamName 顶层参数名。
+   */
+  function addCartesianAxisCandidate(axisParamName: string): void {
+    const key = axisParamName.trim();
+    if (!key) return;
+    const current = applicationCartesianAxes.value[key] ?? [];
+    applicationCartesianAxes.value = {
+      ...applicationCartesianAxes.value,
+      [key]: [...current, createEmptyCartesianAxisCandidate()],
+    };
+  }
+
+  /**
+   * @description 删除 CARTESIAN 入参轴候选；至少保留一个。
+   * @param axisParamName 顶层参数名。
+   * @param candidateKey 候选键。
+   */
+  function removeCartesianAxisCandidate(axisParamName: string, candidateKey: string): void {
+    const key = axisParamName.trim();
+    const current = applicationCartesianAxes.value[key] ?? [];
+    if (current.length <= 1) {
+      reportParameterError("每个入参轴至少保留一个候选");
+      return;
+    }
+    applicationCartesianAxes.value = {
+      ...applicationCartesianAxes.value,
+      [key]: current.filter((item) => item.candidateKey !== candidateKey),
+    };
+  }
+
+  /**
+   * @description 列出 CARTESIAN 入参轴候选。
+   * @param axisParamName 顶层参数名。
+   * @returns 候选列表。
+   */
+  function listCartesianAxisCandidates(axisParamName: string): ApplicationCartesianAxisCandidate[] {
+    return applicationCartesianAxes.value[axisParamName.trim()] ?? [];
+  }
+
+  /**
+   * @description 判断 PROPERTY 行是否属于指定 CARTESIAN 入参轴。
+   * @param row 入参行。
+   * @param axisParamName 轴名。
+   * @returns 是否属于该轴。
+   */
+  function isApplicationRowOnCartesianAxis(row: SpaceBehaviorActionInfoViewParamRow, axisParamName: string): boolean {
+    const axis = axisParamName.trim();
+    const requestKey = (row.requestParamKey || row.paramName).trim();
+    if (!axis || !requestKey) return false;
+    return requestKey === axis || requestKey.startsWith(`${axis}.`);
+  }
+
+  /**
+   * @description 定位 CARTESIAN 轴候选。
+   * @param axisParamName 轴名。
+   * @param candidateKey 候选键。
+   * @returns 候选；未找到为 null。
+   */
+  function findCartesianAxisCandidate(axisParamName: string, candidateKey: string): ApplicationCartesianAxisCandidate | null {
+    return listCartesianAxisCandidates(axisParamName).find((item) => item.candidateKey === candidateKey) ?? null;
+  }
+
+  /**
+   * @description 更新 CARTESIAN 轴候选并写回字典。
+   * @param axisParamName 轴名。
+   * @param candidateKey 候选键。
+   * @param patch 局部补丁。
+   */
+  function patchCartesianAxisCandidate(axisParamName: string, candidateKey: string, patch: Partial<ApplicationCartesianAxisCandidate>): void {
+    const key = axisParamName.trim();
+    applicationCartesianAxes.value = {
+      ...applicationCartesianAxes.value,
+      [key]: listCartesianAxisCandidates(key).map((item) => (item.candidateKey === candidateKey ? { ...item, ...patch } : item)),
+    };
+  }
+
+  /**
+   * @description 设置 GROUP 单组关系 From 选中行（单选）。
+   * @param groupKey 组键。
+   * @param rowKey 实体行键；空表示清空。
+   */
+  function updateApplicationTestGroupFromSelection(groupKey: string, rowKey: string): void {
+    patchApplicationTestGroup(groupKey, { selectedFromRowKey: rowKey.trim() });
+  }
+
+  /**
+   * @description 设置 GROUP 单组关系 To 选中行（单选）。
+   * @param groupKey 组键。
+   * @param rowKey 实体行键；空表示清空。
+   */
+  function updateApplicationTestGroupToSelection(groupKey: string, rowKey: string): void {
+    patchApplicationTestGroup(groupKey, { selectedToRowKey: rowKey.trim() });
+  }
+
+  /**
+   * @description 按行键同步关系 From 多选（CARTESIAN）。
+   * @param rowKeys 选中行键列表。
+   */
+  function updateApplicationCartesianFromSelection(rowKeys: string[]): void {
+    const keys = rowKeys.map((item) => item.trim()).filter(Boolean);
+    const byKey = new Map<string, BehaviorTestEntityRow>();
+    for (const row of selectedFromEntities.value) byKey.set(row.rowKey, row);
+    for (const row of fromEntityRows.value) byKey.set(row.rowKey, row);
+    selectedFromEntityRowKeys.value = keys;
+    selectedFromEntities.value = keys.map((key) => byKey.get(key)).filter((item): item is BehaviorTestEntityRow => Boolean(item));
+  }
+
+  /**
+   * @description 按行键同步关系 To 多选（CARTESIAN）。
+   * @param rowKeys 选中行键列表。
+   */
+  function updateApplicationCartesianToSelection(rowKeys: string[]): void {
+    const keys = rowKeys.map((item) => item.trim()).filter(Boolean);
+    const byKey = new Map<string, BehaviorTestEntityRow>();
+    for (const row of selectedToEntities.value) byKey.set(row.rowKey, row);
+    for (const row of toEntityRows.value) byKey.set(row.rowKey, row);
+    selectedToEntityRowKeys.value = keys;
+    selectedToEntities.value = keys.map((key) => byKey.get(key)).filter((item): item is BehaviorTestEntityRow => Boolean(item));
+  }
+
+  /**
+   * @description 按行键解析实体主键。
+   * @param rows 实体行列表。
+   * @param rowKey 行键。
+   * @returns 主键；未找到时为 null。
+   */
+  function resolveEntityPrimaryKeyByRowKey(rows: BehaviorTestEntityRow[], rowKey: string): string | number | boolean | Record<string, unknown> | null {
+    const key = rowKey.trim();
+    if (!key) return null;
+    const matched = rows.find((row) => row.rowKey === key);
+    if (!matched) return null;
+    return matched.savedPrimaryKey ?? matched.primaryKey;
   }
 
   /**
@@ -420,13 +971,35 @@ export function useBehaviorParameters(
   }
 
   /**
-   * @description 按参数名与侧别查找应用行为实例选择器。
-   * @param paramName 参数名；也可直接传完整 pickerKey。
+   * @description 按所属 functionParamId 与参数名匹配 mapping 扁平行。
+   * @param rows 候选行。
+   * @param ownerParamId 所属顶层 paramId。
+   * @param paramName 参数名。
+   * @returns 匹配行；未找到为 null。
+   */
+  function findApplicationParamLeafRow(
+    rows: SpaceBehaviorActionInfoViewParamRow[],
+    ownerParamId: number | null,
+    paramName: string,
+  ): SpaceBehaviorActionInfoViewParamRow | null {
+    const name = paramName.trim();
+    if (!name) return null;
+    const exact = rows.find((row) => row.paramName === name && row.functionParamId === ownerParamId);
+    if (exact) return exact;
+    if (ownerParamId === null) {
+      return rows.find((row) => row.paramName === name && row.functionParamId === null) ?? null;
+    }
+    return rows.find((row) => row.paramName === name) ?? null;
+  }
+
+  /**
+   * @description 按 requestParamKey（或完整 pickerKey）与侧别查找应用行为实例选择器。
+   * @param requestParamKeyOrPickerKey 完整参数路径或 pickerKey。
    * @param side 侧别；省略时仅在唯一匹配或完整 pickerKey 时返回。
    * @returns 选择器；未找到或同名多侧歧义时为 null。
    */
-  function findApplicationOntologyPicker(paramName: string, side?: ApplicationOntologyPickerSide): ApplicationOntologyEntityPicker | null {
-    const key = paramName.trim();
+  function findApplicationOntologyPicker(requestParamKeyOrPickerKey: string, side?: ApplicationOntologyPickerSide): ApplicationOntologyEntityPicker | null {
+    const key = requestParamKeyOrPickerKey.trim();
     if (!key) return null;
     if (side) {
       const pickerKey = buildApplicationOntologyPickerKey(side, key);
@@ -434,13 +1007,15 @@ export function useBehaviorParameters(
     }
     const byPickerKey = applicationOntologyPickers.value.find((item) => item.pickerKey === key);
     if (byPickerKey) return byPickerKey;
+    const byRequestParamKey = applicationOntologyPickers.value.filter((item) => item.requestParamKey === key);
+    if (byRequestParamKey.length === 1) return byRequestParamKey[0] ?? null;
     const byParamName = applicationOntologyPickers.value.filter((item) => item.paramName === key);
     return byParamName.length === 1 ? (byParamName[0] ?? null) : null;
   }
 
   /**
    * @description 按选择器键查找非 main 存储分组数据行选择器。
-   * @param pickerKey paramName::storageGroup。
+   * @param pickerKey requestParamKey::storageGroup。
    * @returns 选择器；未找到为 null。
    */
   function findApplicationStorageGroupPicker(pickerKey: string): ApplicationStorageGroupPicker | null {
@@ -455,10 +1030,10 @@ export function useBehaviorParameters(
    * @returns 选择器；main/空或不存在时为 null。
    */
   function findApplicationStorageGroupPickerForRow(row: SpaceBehaviorActionInfoViewParamRow): ApplicationStorageGroupPicker | null {
-    const paramName = (row.paramName ?? "").trim();
+    const requestParamKey = resolveApplicationRequestParamKey(row);
     const storageGroup = normalizeStorageGroup(row.storageGroup);
-    if (!paramName || !storageGroup || isMainStorageGroup(storageGroup)) return null;
-    return findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(paramName, storageGroup));
+    if (!requestParamKey || !storageGroup || isMainStorageGroup(storageGroup)) return null;
+    return findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(requestParamKey, storageGroup));
   }
 
   /**
@@ -529,9 +1104,11 @@ export function useBehaviorParameters(
    * @description 清空指定参数下所有非 main 分组数据行槽位。
    * @param paramName 参数名。
    */
-  function clearApplicationStorageGroupSelectionsForParam(paramName: string): void {
-    const key = paramName.trim();
-    applicationStorageGroupPickers.value = applicationStorageGroupPickers.value.map((item) => (item.paramName === key ? { ...item, entitySlots: [] } : item));
+  function clearApplicationStorageGroupSelectionsForParam(requestParamKey: string): void {
+    const key = requestParamKey.trim();
+    applicationStorageGroupPickers.value = applicationStorageGroupPickers.value.map((item) =>
+      item.requestParamKey === key || item.paramName === key ? { ...item, entitySlots: [] } : item,
+    );
   }
 
   /**
@@ -552,12 +1129,61 @@ export function useBehaviorParameters(
   }
 
   /**
+   * @description 规范化绑定作用域。
+   * @param scope 组键字符串或作用域对象。
+   * @returns 规范化作用域。
+   */
+  function normalizeApplicationInputBindingScope(scope?: ApplicationInputBindingScope): {
+    groupKey?: string;
+    axisParamName?: string;
+    candidateKey?: string;
+  } {
+    if (typeof scope === "string") return { groupKey: scope };
+    return scope ?? {};
+  }
+
+  /**
+   * @description 读取指定作用域下的绑定记录字典。
+   * @param scope 作用域。
+   * @returns 记录字典；无法解析时为 null。
+   */
+  function readApplicationInputBindingRecordsMap(scope?: ApplicationInputBindingScope): Record<string, ApplicationInputBindingRecord[]> | null {
+    const normalized = normalizeApplicationInputBindingScope(scope);
+    if (normalized.axisParamName && normalized.candidateKey) {
+      return findCartesianAxisCandidate(normalized.axisParamName, normalized.candidateKey)?.inputBindingRecords ?? null;
+    }
+    return findApplicationTestGroup(normalized.groupKey)?.inputBindingRecords ?? null;
+  }
+
+  /**
+   * @description 写回指定作用域下的绑定记录字典。
+   * @param scope 作用域。
+   * @param records 完整记录字典。
+   */
+  function writeApplicationInputBindingRecordsMap(
+    scope: ApplicationInputBindingScope | undefined,
+    records: Record<string, ApplicationInputBindingRecord[]>,
+  ): void {
+    const normalized = normalizeApplicationInputBindingScope(scope);
+    if (normalized.axisParamName && normalized.candidateKey) {
+      patchCartesianAxisCandidate(normalized.axisParamName, normalized.candidateKey, { inputBindingRecords: records });
+      return;
+    }
+    const group = findApplicationTestGroup(normalized.groupKey);
+    if (!group) return;
+    patchApplicationTestGroup(group.groupKey, { inputBindingRecords: records });
+  }
+
+  /**
    * @description 列出入参参数已添加的绑定记录。
-   * @param paramName 参数名。
+   * @param requestParamKey 完整参数路径。
+   * @param scope GROUP 组键，或 CARTESIAN 轴候选作用域；缺省取第一组。
    * @returns 记录列表。
    */
-  function listApplicationInputBindingRecords(paramName: string): ApplicationInputBindingRecord[] {
-    return applicationInputBindingRecords.value[paramName.trim()] ?? [];
+  function listApplicationInputBindingRecords(requestParamKey: string, scope?: ApplicationInputBindingScope): ApplicationInputBindingRecord[] {
+    const map = readApplicationInputBindingRecordsMap(scope);
+    if (!map) return [];
+    return map[requestParamKey.trim()] ?? [];
   }
 
   /**
@@ -575,31 +1201,111 @@ export function useBehaviorParameters(
   /**
    * @description 格式化入参已添加绑定数量提示。
    * @param paramName 参数名。
+   * @param scope GROUP 组键或 CARTESIAN 作用域。
    * @returns 提示文案。
    */
-  function formatApplicationInputBindingRecordsHint(paramName: string): string {
-    const count = listApplicationInputBindingRecords(paramName).length;
+  function formatApplicationInputBindingRecordsHint(paramName: string, scope?: ApplicationInputBindingScope): string {
+    const count = listApplicationInputBindingRecords(paramName, scope).length;
     if (count === 0) return "当前未选择参数";
     return `当前选择参数：${count}个`;
   }
 
   /**
    * @description 清空入参参数草稿选择（多选下拉与非 main 数据行槽）。
-   * @param paramName 参数名。
+   * @param requestParamKey 完整参数路径。
    */
-  function clearApplicationInputParamDraft(paramName: string): void {
-    const key = paramName.trim();
+  function clearApplicationInputParamDraft(requestParamKey: string): void {
+    const key = requestParamKey.trim();
     patchApplicationOntologyPicker(key, { selectedRowKeys: [], selectedEntities: [] }, "input");
     clearApplicationStorageGroupSelectionsForParam(key);
   }
 
   /**
-   * @description 将入参草稿选择添加为可删绑定记录，成功后清空草稿。
-   * @param paramName 参数名。
+   * @description GROUP 非 List：将当前草稿选择同步为组内至多一条绑定记录。
+   * @param requestParamKey 完整参数路径。
+   * @param scope GROUP 组键。
    */
-  function addApplicationInputBindingRecords(paramName: string): void {
+  function syncApplicationInputSingleBindingFromDraft(requestParamKey: string, scope?: ApplicationInputBindingScope): void {
+    const key = requestParamKey.trim();
+    if (!key || applicationInputMode.value !== "GROUP") return;
+    if (isApplicationTopLevelListParam(key)) return;
+    const normalized = normalizeApplicationInputBindingScope(scope);
+    if (!normalized.groupKey || normalized.axisParamName) return;
+    const recordsMap = readApplicationInputBindingRecordsMap(scope);
+    if (!recordsMap) return;
+    const picker = findApplicationOntologyPicker(key, "input");
+    if (!picker) return;
+    const selectedEntity = picker.selectedEntities[0];
+    if (!selectedEntity || selectedEntity.primaryKey === "") {
+      writeApplicationInputBindingRecordsMap(scope, { ...recordsMap, [key]: [] });
+      return;
+    }
+    const inputRow =
+      applicationInputRows.value.find((item) => resolveApplicationRequestParamKey(item) === key) ??
+      applicationInputRows.value.find((item) => (item.paramName ?? "").trim() === key) ??
+      null;
+    const storageGroup = normalizeStorageGroup(inputRow?.storageGroup ?? "");
+    const needsDataRow = !isMainStorageGroup(storageGroup) && Boolean(storageGroup);
+    let dataPrimaryKey: ApplicationInputBindingRecord["dataPrimaryKey"];
+    let dataPrimaryKeyLabel = "";
+    if (needsDataRow) {
+      const storagePicker = findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(key, storageGroup));
+      const slot = storagePicker ? findApplicationStorageGroupEntitySlot(storagePicker, selectedEntity.rowKey) : null;
+      if (slot?.selectedDataRow) {
+        dataPrimaryKey = slot.selectedDataRow.dataPrimaryKey;
+        dataPrimaryKeyLabel = slot.selectedDataRow.dataPrimaryKeyLabel.trim();
+      } else if (!allowEmptyDataRow) {
+        writeApplicationInputBindingRecordsMap(scope, { ...recordsMap, [key]: [] });
+        return;
+      }
+    }
+    const entityPrimaryKey = selectedEntity.savedPrimaryKey ?? selectedEntity.primaryKey;
+    writeApplicationInputBindingRecordsMap(scope, {
+      ...recordsMap,
+      [key]: [
+        {
+          recordKey: buildApplicationInputBindingRecordKey(entityPrimaryKey, dataPrimaryKey),
+          entityPrimaryKey,
+          entityDisplayName: selectedEntity.displayName.trim() || "未命名实体",
+          dataPrimaryKey,
+          dataPrimaryKeyLabel,
+        },
+      ],
+    });
+  }
+
+  /**
+   * @description 读取 GROUP 非 List 组内单条绑定对应的实体行键，供下拉回显。
+   * @param requestParamKey 完整参数路径。
+   * @param scope GROUP 组键。
+   * @returns 实体行键；无绑定时为空串。
+   */
+  function readApplicationInputSingleBindingEntityRowKey(requestParamKey: string, scope?: ApplicationInputBindingScope): string {
+    const record = listApplicationInputBindingRecords(requestParamKey, scope)[0];
+    if (!record) return "";
+    const picker = findApplicationOntologyPicker(requestParamKey, "input");
+    if (!picker) return "";
+    const matched =
+      listApplicationOntologySelectOptions(picker).find((item) => (item.savedPrimaryKey ?? item.primaryKey) === record.entityPrimaryKey) ??
+      picker.rows.find((item) => (item.savedPrimaryKey ?? item.primaryKey) === record.entityPrimaryKey) ??
+      picker.selectedEntities.find((item) => (item.savedPrimaryKey ?? item.primaryKey) === record.entityPrimaryKey) ??
+      null;
+    return matched?.rowKey ?? "";
+  }
+
+  /**
+   * @description 将入参草稿选择添加为可删绑定记录，成功后清空草稿。
+   * @param requestParamKey 完整参数路径。
+   * @param scope GROUP 组键或 CARTESIAN 轴候选作用域。
+   */
+  function addApplicationInputBindingRecords(requestParamKey: string, scope?: ApplicationInputBindingScope): void {
     configurationError.value = "";
-    const key = paramName.trim();
+    const key = requestParamKey.trim();
+    const recordsMap = readApplicationInputBindingRecordsMap(scope);
+    if (!recordsMap) {
+      reportParameterError("缺少测试分组或 CARTESIAN 候选，无法添加绑定");
+      return;
+    }
     const picker = findApplicationOntologyPicker(key, "input");
     if (!picker || picker.selectionMode !== "multiple") return;
     if (picker.loading) {
@@ -611,7 +1317,10 @@ export function useBehaviorParameters(
       reportParameterError(`请先选择「${picker.label || key}」实例`);
       return;
     }
-    const inputRow = applicationInputRows.value.find((item) => (item.paramName ?? "").trim() === key) ?? null;
+    const inputRow =
+      applicationInputRows.value.find((item) => resolveApplicationRequestParamKey(item) === key) ??
+      applicationInputRows.value.find((item) => (item.paramName ?? "").trim() === key) ??
+      null;
     const storageGroup = normalizeStorageGroup(inputRow?.storageGroup ?? "");
     const needsDataRow = !isMainStorageGroup(storageGroup) && Boolean(storageGroup);
     const storagePicker = needsDataRow ? findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(key, storageGroup)) : null;
@@ -620,7 +1329,7 @@ export function useBehaviorParameters(
       return;
     }
 
-    const existing = listApplicationInputBindingRecords(key);
+    const existing = listApplicationInputBindingRecords(key, scope);
     const existingKeys = new Set(existing.map((item) => item.recordKey));
     const pending: ApplicationInputBindingRecord[] = [];
     let skippedDuplicate = 0;
@@ -671,10 +1380,10 @@ export function useBehaviorParameters(
       return;
     }
 
-    applicationInputBindingRecords.value = {
-      ...applicationInputBindingRecords.value,
+    writeApplicationInputBindingRecordsMap(scope, {
+      ...recordsMap,
       [key]: [...existing, ...pending],
-    };
+    });
     clearApplicationInputParamDraft(key);
     if (skippedDuplicate > 0) {
       reportParameterError(`已添加 ${pending.length} 条，跳过 ${skippedDuplicate} 条重复项`);
@@ -683,28 +1392,31 @@ export function useBehaviorParameters(
 
   /**
    * @description 删除入参已添加的绑定记录。
-   * @param paramName 参数名。
+   * @param requestParamKey 完整参数路径。
    * @param recordKey 记录键。
+   * @param scope GROUP 组键或 CARTESIAN 轴候选作用域。
    */
-  function removeApplicationInputBindingRecord(paramName: string, recordKey: string): void {
-    const key = paramName.trim();
-    const next = listApplicationInputBindingRecords(key).filter((item) => item.recordKey !== recordKey);
-    applicationInputBindingRecords.value = {
-      ...applicationInputBindingRecords.value,
+  function removeApplicationInputBindingRecord(requestParamKey: string, recordKey: string, scope?: ApplicationInputBindingScope): void {
+    const key = requestParamKey.trim();
+    const recordsMap = readApplicationInputBindingRecordsMap(scope);
+    if (!recordsMap) return;
+    const next = listApplicationInputBindingRecords(key, scope).filter((item) => item.recordKey !== recordKey);
+    writeApplicationInputBindingRecordsMap(scope, {
+      ...recordsMap,
       [key]: next,
-    };
+    });
   }
 
   /**
    * @description 按已选实体同步非 main 分组数据行槽位并加载列表。
-   * @param paramName 参数名。
+   * @param requestParamKey 完整参数路径。
    */
-  function syncApplicationStorageGroupSlotsForParam(paramName: string): void {
-    const key = paramName.trim();
+  function syncApplicationStorageGroupSlotsForParam(requestParamKey: string): void {
+    const key = requestParamKey.trim();
     const ontologyPicker = findApplicationOntologyPicker(key, "input");
     const entities = ontologyPicker?.selectedEntities ?? [];
     for (const storagePicker of applicationStorageGroupPickers.value) {
-      if (storagePicker.paramName !== key) continue;
+      if (storagePicker.requestParamKey !== key && storagePicker.paramName !== key) continue;
       const prevByKey = new Map(storagePicker.entitySlots.map((slot) => [slot.entityRowKey, slot]));
       const nextSlots: ApplicationStorageGroupEntitySlot[] = entities.map((entity) => {
         const existing = prevByKey.get(entity.rowKey);
@@ -825,14 +1537,21 @@ export function useBehaviorParameters(
    * @param pickerKey 选择器键。
    * @param entityRowKey 实体行键。
    * @param selectedRowKey 选中行键；空串表示清空。
+   * @param bindingScope GROUP 非 List 时同步组内单条绑定。
    */
-  function updateApplicationStorageGroupRowSelection(pickerKey: string, entityRowKey: string, selectedRowKey: string): void {
+  function updateApplicationStorageGroupRowSelection(
+    pickerKey: string,
+    entityRowKey: string,
+    selectedRowKey: string,
+    bindingScope?: ApplicationInputBindingScope,
+  ): void {
     const picker = findApplicationStorageGroupPicker(pickerKey);
     const slot = findApplicationStorageGroupEntitySlot(picker, entityRowKey);
     if (!picker || !slot) return;
     const nextKey = selectedRowKey.trim();
     if (!nextKey) {
       patchApplicationStorageGroupEntitySlot(pickerKey, entityRowKey, { selectedRowKey: "", selectedDataRow: null });
+      syncApplicationInputSingleBindingFromDraft(picker.requestParamKey || picker.paramName, bindingScope);
       return;
     }
     const matched =
@@ -841,6 +1560,7 @@ export function useBehaviorParameters(
       selectedRowKey: nextKey,
       selectedDataRow: matched,
     });
+    syncApplicationInputSingleBindingFromDraft(picker.requestParamKey || picker.paramName, bindingScope);
   }
 
   /**
@@ -849,12 +1569,19 @@ export function useBehaviorParameters(
    * @param sideLabel 错误文案侧别名。
    * @param options.skipParamValidation 为 true 时跳过未完成绑定，仅收录完整项。
    * @param options.allowMissingDataPrimaryKeys 是否允许保留缺少非 main 数据行主键的实例绑定。
+   * @param options.bindingRecordsOverride GROUP 某组的绑定记录；缺省读第一组。
+   * @param options.groupKey 绑定记录所属组键；与 override 二选一。
    * @returns 选择列表或错误。
    */
   function collectApplicationParamBindingSelections(
     rows: SpaceBehaviorActionInfoViewParamRow[],
     sideLabel: string,
-    options?: { skipParamValidation?: boolean; allowMissingDataPrimaryKeys?: boolean },
+    options?: {
+      skipParamValidation?: boolean;
+      allowMissingDataPrimaryKeys?: boolean;
+      bindingRecordsOverride?: Record<string, ApplicationInputBindingRecord[]>;
+      groupKey?: string;
+    },
   ): { ok: true; selections: ApplicationTestParamBindingSelection[] } | { ok: false; error: string } {
     const skipParamValidation = options?.skipParamValidation === true;
     const allowMissingDataPrimaryKeys = skipParamValidation || options?.allowMissingDataPrimaryKeys === true;
@@ -868,12 +1595,13 @@ export function useBehaviorParameters(
         if (skipParamValidation) continue;
         return { ok: false, error: `${sideLabel}缺少参数名，无法测试` };
       }
+      const requestParamKey = (row.requestParamKey ?? paramName).trim() || paramName;
       const ontologyId = (row.ontologyUniqueIdentifier ?? "").trim();
       if (!ontologyId) {
         if (skipParamValidation) continue;
         return { ok: false, error: `${sideLabel}参数「${paramName}」缺少对象标识，无法测试` };
       }
-      const ontologyPicker = findApplicationOntologyPicker(paramName, pickerSide);
+      const ontologyPicker = findApplicationOntologyPicker(requestParamKey, pickerSide);
       if (!ontologyPicker) {
         if (skipParamValidation) continue;
         return { ok: false, error: `${sideLabel}缺少参数「${paramName}」实例选择器` };
@@ -886,7 +1614,7 @@ export function useBehaviorParameters(
       const needsDataRow = !isOutputSide && !isMainStorageGroup(storageGroup) && Boolean(storageGroup);
 
       if (ontologyPicker.selectionMode === "multiple") {
-        const records = listApplicationInputBindingRecords(paramName);
+        const records = options?.bindingRecordsOverride?.[requestParamKey] ?? listApplicationInputBindingRecords(requestParamKey, options?.groupKey);
         if (records.length === 0) {
           if (skipParamValidation) continue;
           return { ok: false, error: `请先添加「${ontologyPicker.label || paramName}」实例绑定` };
@@ -903,6 +1631,7 @@ export function useBehaviorParameters(
           }
           selections.push({
             paramName,
+            requestParamKey,
             ontologyUniqueIdentifier: ontologyId,
             entityPrimaryKey: record.entityPrimaryKey,
             storageGroup,
@@ -921,7 +1650,7 @@ export function useBehaviorParameters(
         if (skipParamValidation) continue;
         return { ok: false, error: `${sideLabel}参数「${paramName}」仅支持选择一个实例` };
       }
-      const storagePicker = needsDataRow ? findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(paramName, storageGroup)) : null;
+      const storagePicker = needsDataRow ? findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(requestParamKey, storageGroup)) : null;
       if (needsDataRow && !storagePicker) {
         if (skipParamValidation) continue;
         return { ok: false, error: `请先选择${sideLabel}参数「${paramName}」存储分组「${storageGroup}」的数据行` };
@@ -952,6 +1681,7 @@ export function useBehaviorParameters(
         }
         selections.push({
           paramName,
+          requestParamKey,
           ontologyUniqueIdentifier: ontologyId,
           entityPrimaryKey: selectedEntity.savedPrimaryKey ?? selectedEntity.primaryKey,
           storageGroup,
@@ -1066,11 +1796,13 @@ export function useBehaviorParameters(
    * @param paramName 参数名或完整 pickerKey。
    * @param selectedRowKeys 选中行键列表；空数组表示清空。
    * @param side 侧别。
+   * @param bindingScope GROUP 非 List 时同步组内单条绑定。
    */
   function updateApplicationOntologyEntitySelection(
     paramName: string,
     selectedRowKeys: string[] | string | null | undefined,
     side?: ApplicationOntologyPickerSide,
+    bindingScope?: ApplicationInputBindingScope,
   ): void {
     const picker = findApplicationOntologyPicker(paramName, side);
     if (!picker) return;
@@ -1081,7 +1813,8 @@ export function useBehaviorParameters(
       .slice(0, 1);
     if (nextKeys.length === 0) {
       patchApplicationOntologyPicker(paramName, { selectedRowKeys: [], selectedEntities: [] }, side);
-      if (picker.selectionMode === "multiple") clearApplicationStorageGroupSelectionsForParam(picker.paramName);
+      if (picker.selectionMode === "multiple") clearApplicationStorageGroupSelectionsForParam(picker.requestParamKey || picker.paramName);
+      syncApplicationInputSingleBindingFromDraft(picker.requestParamKey || picker.paramName, bindingScope);
       return;
     }
     const optionByKey = new Map(listApplicationOntologySelectOptions(picker).map((item) => [item.rowKey, item]));
@@ -1096,7 +1829,8 @@ export function useBehaviorParameters(
       },
       side,
     );
-    if (picker.selectionMode === "multiple") syncApplicationStorageGroupSlotsForParam(picker.paramName);
+    if (picker.selectionMode === "multiple") syncApplicationStorageGroupSlotsForParam(picker.requestParamKey || picker.paramName);
+    syncApplicationInputSingleBindingFromDraft(picker.requestParamKey || picker.paramName, bindingScope);
   }
 
   /**
@@ -1183,6 +1917,11 @@ export function useBehaviorParameters(
     applicationOntologyPickers.value = [];
     applicationStorageGroupPickers.value = [];
     applicationInputBindingRecords.value = {};
+    applicationInputMode.value = "GROUP";
+    applicationTestGroups.value = [createEmptyApplicationTestGroup()];
+    applicationCartesianAxes.value = {};
+    applicationListReadRules.value = {};
+    applicationListReadRulePropertyOptions.value = {};
     applicationHasLinkMapping.value = false;
     clearRelationTestState();
     try {
@@ -1200,6 +1939,7 @@ export function useBehaviorParameters(
       applicationOntologyPickers.value = pickerSeeds.map((seed) => ({
         pickerKey: seed.pickerKey,
         paramName: seed.paramName,
+        requestParamKey: seed.requestParamKey,
         ontologyUniqueIdentifier: seed.ontologyUniqueIdentifier,
         label: seed.label,
         selectionMode: seed.side === "input" ? "multiple" : "single",
@@ -1216,12 +1956,13 @@ export function useBehaviorParameters(
       applicationStorageGroupPickers.value = storageGroupSeeds.map((seed) => ({
         pickerKey: seed.pickerKey,
         paramName: seed.paramName,
+        requestParamKey: seed.requestParamKey,
         ontologyUniqueIdentifier: seed.ontologyUniqueIdentifier,
         storageGroup: seed.storageGroup,
         label: seed.label,
         entitySlots: [],
       }));
-      await Promise.all(pickerSeeds.map((seed) => loadApplicationOntologyEntityList(seed.paramName, seed.side)));
+      await Promise.all(pickerSeeds.map((seed) => loadApplicationOntologyEntityList(seed.requestParamKey, seed.side)));
       if (requestToken !== detailLoadToken.value) return;
       const linkId = viewState.linkRelationId.trim();
       if (linkId) {
@@ -1234,6 +1975,11 @@ export function useBehaviorParameters(
       applicationOntologyPickers.value = [];
       applicationStorageGroupPickers.value = [];
       applicationInputBindingRecords.value = {};
+      applicationInputMode.value = "GROUP";
+      applicationTestGroups.value = [createEmptyApplicationTestGroup()];
+      applicationCartesianAxes.value = {};
+      applicationListReadRules.value = {};
+      applicationListReadRulePropertyOptions.value = {};
       applicationHasLinkMapping.value = false;
       paramRows.value = [];
       resetParamValues([]);
@@ -1313,12 +2059,54 @@ export function useBehaviorParameters(
   }
 
   /**
-   * @description 更新外部输入参数值。
+   * @description 更新外部输入参数值（OBJECT / CARTESIAN 共用）。
    * @param paramName 参数名。
    * @param value 输入值。
    */
   function updateParamValue(paramName: string, value: string): void {
     paramValues[paramName] = value;
+    if (applicationInputMode.value === "GROUP") {
+      const firstGroup = applicationTestGroups.value[0];
+      if (firstGroup) {
+        patchApplicationTestGroup(firstGroup.groupKey, {
+          externalValues: {
+            ...(firstGroup.externalValues ?? {}),
+            [paramName]: value,
+          },
+        });
+      }
+    }
+  }
+
+  /**
+   * @description 读取 GROUP 某组 EXTERNAL 草稿值。
+   * @param groupKey 组键。
+   * @param paramKey 参数路径键。
+   * @returns 草稿文案。
+   */
+  function readApplicationTestGroupExternalValue(groupKey: string, paramKey: string): string {
+    const group = findApplicationTestGroup(groupKey);
+    if (!group) return "";
+    return group.externalValues?.[paramKey.trim()] ?? "";
+  }
+
+  /**
+   * @description 更新 GROUP 某组 EXTERNAL 草稿值。
+   * @param groupKey 组键。
+   * @param paramKey 参数路径键。
+   * @param value 输入值。
+   */
+  function updateApplicationTestGroupExternalValue(groupKey: string, paramKey: string, value: string): void {
+    const group = findApplicationTestGroup(groupKey);
+    if (!group) return;
+    const key = paramKey.trim();
+    if (!key) return;
+    patchApplicationTestGroup(groupKey, {
+      externalValues: {
+        ...(group.externalValues ?? {}),
+        [key]: value,
+      },
+    });
   }
 
   /**
@@ -1498,7 +2286,7 @@ export function useBehaviorParameters(
   }
 
   /**
-   * @description 按属性类型组装外部输入 params；失败时返回错误文案。
+   * @description 按属性类型组装共用外部输入 params（OBJECT / CARTESIAN）；失败时返回错误文案。
    * @param options.skipParamValidation 为 true 时跳过无法转换的外部参数。
    * @returns 成功时返回 params；失败时返回 error。
    */
@@ -1518,6 +2306,32 @@ export function useBehaviorParameters(
   }
 
   /**
+   * @description 按组组装 GROUP 外部输入 params 数组；失败时返回带组序号的错误。
+   * @param options.skipParamValidation 为 true 时跳过无法转换的外部参数。
+   * @returns 成功时返回与组序对齐的 params 数组；失败时返回 error。
+   */
+  function buildGroupExternalParamsPayload(options?: { skipParamValidation?: boolean }): { params: Array<Record<string, unknown>> } | { error: string } {
+    const skipParamValidation = options?.skipParamValidation === true;
+    const result: Array<Record<string, unknown>> = [];
+    for (let index = 0; index < applicationTestGroups.value.length; index += 1) {
+      const group = applicationTestGroups.value[index];
+      if (!group) continue;
+      const payload: Record<string, unknown> = {};
+      for (const row of paramRows.value) {
+        const rawValue = group.externalValues?.[row.paramName] ?? "";
+        const coerced = coerceBehaviorTestParamValue(rawValue, row.propertyType, row.propertyDisplayName || row.paramName);
+        if (!coerced.ok) {
+          if (skipParamValidation) continue;
+          return { error: `第 ${index + 1} 组：${coerced.error}` };
+        }
+        payload[row.paramName] = coerced.value;
+      }
+      result.push(payload);
+    }
+    return { params: result };
+  }
+
+  /**
    * @description 校验参数配置并组装请求，不执行行为。
    * @param options.skipParamValidation 为 true 时跳过入参/出参完整性校验（行为测试执行用）。
    * @param options.allowMissingDataPrimaryKeys 为 true 时仅允许非 main 绑定省略数据行主键。
@@ -1527,7 +2341,8 @@ export function useBehaviorParameters(
     const skipParamValidation = options?.skipParamValidation === true;
     const allowMissingDataPrimaryKeys = skipParamValidation || options?.allowMissingDataPrimaryKeys === true;
     if (detailLoading.value || detailError.value || !resolvedActionApi.value) return { ok: false, error: detailError.value || "请等待行为参数加载完成" };
-    if (!skipParamValidation) {
+    const isObjectMode = applicationInputMode.value === "OBJECT";
+    if (!skipParamValidation && !isObjectMode) {
       if (applicationHasLinkMapping.value && (relationContextLoading.value || relationContextError.value))
         return { ok: false, error: relationContextError.value || "请等待关系信息加载完成" };
       if (applicationHasLinkMapping.value && (fromEntityLoading.value || toEntityLoading.value || fromEntityError.value || toEntityError.value))
@@ -1538,27 +2353,163 @@ export function useBehaviorParameters(
       )
         return { ok: false, error: "请等待实例和数据行加载完成，加载失败时请重试" };
     }
-    const inputSelections = collectApplicationParamBindingSelections(
-      applicationInputRows.value.filter((row) => normalizeApplicationSourceType(row.sourceType) === "PROPERTY"),
-      "入参",
-      { skipParamValidation, allowMissingDataPrimaryKeys },
-    );
-    if (!inputSelections.ok) return inputSelections;
+    const propertyInputRows = applicationInputRows.value.filter((row) => normalizeApplicationSourceType(row.sourceType) === "PROPERTY");
+
+    if (isObjectMode) {
+      const external = buildExternalParamsPayload({ skipParamValidation });
+      if ("error" in external) return { ok: false, error: external.error };
+      return buildApplicationTestRequestParams({
+        ontologySpaceId: props.spaceId.trim(),
+        actionApi: resolvedActionApi.value.trim(),
+        inputMode: "OBJECT",
+        params: external.params,
+        inputParamSelections: [],
+        outputParamSelections: [],
+        linkEntitySelection: null,
+        listReadRules: collectApplicationListReadRulesForRequest(),
+      });
+    }
+
     const outputSelections = collectApplicationParamBindingSelections(applicationWritePropertyOutputRows.value, "出参", {
       skipParamValidation,
       allowMissingDataPrimaryKeys,
     });
     if (!outputSelections.ok) return outputSelections;
+
+    if (applicationInputMode.value === "GROUP") {
+      if (applicationTestGroups.value.length === 0) return { ok: false, error: "请至少保留一组测试参数" };
+      const groupExternal = buildGroupExternalParamsPayload({ skipParamValidation });
+      if ("error" in groupExternal) return { ok: false, error: groupExternal.error };
+      const firstGroup = applicationTestGroups.value[0];
+      if (firstGroup) {
+        const groupHasBindings = Object.values(firstGroup.inputBindingRecords).some((records) => records.length > 0);
+        const legacyHasBindings = Object.values(applicationInputBindingRecords.value).some((records) => records.length > 0);
+        if (!groupHasBindings && legacyHasBindings) {
+          patchApplicationTestGroup(firstGroup.groupKey, { inputBindingRecords: { ...applicationInputBindingRecords.value } });
+        }
+      }
+      const groupInputs = [];
+      for (let index = 0; index < applicationTestGroups.value.length; index += 1) {
+        const group = applicationTestGroups.value[index];
+        if (!group) continue;
+        const inputSelections = collectApplicationParamBindingSelections(propertyInputRows, "入参", {
+          skipParamValidation,
+          allowMissingDataPrimaryKeys,
+          bindingRecordsOverride: group.inputBindingRecords,
+          groupKey: group.groupKey,
+        });
+        if (!inputSelections.ok) return { ok: false, error: `第 ${index + 1} 组：${inputSelections.error}` };
+        let linkFromPrimaryKey = resolveEntityPrimaryKeyByRowKey(fromEntityRows.value, group.selectedFromRowKey);
+        let linkToPrimaryKey = resolveEntityPrimaryKeyByRowKey(toEntityRows.value, group.selectedToRowKey);
+        if (applicationHasLinkMapping.value) {
+          if (linkFromPrimaryKey === null && selectedFromEntityRows.value[index]) {
+            const row = selectedFromEntityRows.value[index];
+            linkFromPrimaryKey = row?.savedPrimaryKey ?? row?.primaryKey ?? null;
+          }
+          if (linkToPrimaryKey === null && selectedToEntityRows.value[index]) {
+            const row = selectedToEntityRows.value[index];
+            linkToPrimaryKey = row?.savedPrimaryKey ?? row?.primaryKey ?? null;
+          }
+          if (!skipParamValidation && (linkFromPrimaryKey === null || linkToPrimaryKey === null)) {
+            return { ok: false, error: `请选择第 ${index + 1} 组关系 From 和 To 两端实例` };
+          }
+        }
+        groupInputs.push({
+          inputParamSelections: inputSelections.selections,
+          linkFromPrimaryKey: applicationHasLinkMapping.value ? linkFromPrimaryKey : null,
+          linkToPrimaryKey: applicationHasLinkMapping.value ? linkToPrimaryKey : null,
+        });
+      }
+      return buildApplicationTestRequestParams({
+        ontologySpaceId: props.spaceId.trim(),
+        actionApi: resolvedActionApi.value.trim(),
+        inputMode: "GROUP",
+        params: paramRows.value.length > 0 ? groupExternal.params : {},
+        inputParamSelections: [],
+        groupInputs,
+        oneDimensionalParamKeys: collectApplicationOneDimensionalParamKeys(),
+        outputParamSelections: outputSelections.selections,
+        allowMissingDataPrimaryKeys,
+        linkEntitySelection: null,
+        listReadRules: collectApplicationListReadRulesForRequest(),
+      });
+    }
+
+    if (applicationInputMode.value === "CARTESIAN") {
+      ensureApplicationCartesianAxesInitialized();
+      const axisNames = listApplicationCartesianAxisNames();
+      if (axisNames.length === 0 && propertyInputRows.length > 0 && !skipParamValidation) {
+        return { ok: false, error: "请至少配置一个 CARTESIAN 入参轴" };
+      }
+      const cartesianAxes = [];
+      for (const axisParamName of axisNames) {
+        const candidates = listCartesianAxisCandidates(axisParamName);
+        if (candidates.length === 0) {
+          if (skipParamValidation) continue;
+          return { ok: false, error: `请至少为入参轴「${axisParamName}」保留一个候选` };
+        }
+        const axisRows = propertyInputRows.filter((row) => isApplicationRowOnCartesianAxis(row, axisParamName));
+        const candidateSelections = [];
+        for (let index = 0; index < candidates.length; index += 1) {
+          const candidate = candidates[index];
+          if (!candidate) continue;
+          const inputSelections = collectApplicationParamBindingSelections(axisRows, "入参", {
+            skipParamValidation,
+            allowMissingDataPrimaryKeys,
+            bindingRecordsOverride: candidate.inputBindingRecords,
+          });
+          if (!inputSelections.ok) {
+            return { ok: false, error: `入参轴「${axisParamName}」第 ${index + 1} 个候选：${inputSelections.error}` };
+          }
+          candidateSelections.push(inputSelections.selections);
+        }
+        cartesianAxes.push({ axisParamName, candidates: candidateSelections });
+      }
+      const hasLinkEndpoints = selectedFromEntityRows.value.length > 0 && selectedToEntityRows.value.length > 0;
+      if (applicationHasLinkMapping.value && !hasLinkEndpoints && !skipParamValidation) {
+        return { ok: false, error: "请选择关系 From 和 To 两端实例" };
+      }
+      const cartesianExternal = buildExternalParamsPayload({ skipParamValidation });
+      if ("error" in cartesianExternal) return { ok: false, error: cartesianExternal.error };
+      return buildApplicationTestRequestParams({
+        ontologySpaceId: props.spaceId.trim(),
+        actionApi: resolvedActionApi.value.trim(),
+        inputMode: "CARTESIAN",
+        params: cartesianExternal.params,
+        inputParamSelections: [],
+        cartesianAxes,
+        outputParamSelections: outputSelections.selections,
+        allowMissingDataPrimaryKeys,
+        linkEntitySelection:
+          applicationHasLinkMapping.value && hasLinkEndpoints
+            ? {
+                ontologyUniqueIdentifierFrom: ontologyUniqueIdentifierFrom.value,
+                ontologyUniqueIdentifierTo: ontologyUniqueIdentifierTo.value,
+                primaryKeysFrom: selectedFromEntityRows.value.map((item) => item.savedPrimaryKey ?? item.primaryKey),
+                primaryKeysTo: selectedToEntityRows.value.map((item) => item.savedPrimaryKey ?? item.primaryKey),
+                mountSide: relationMountSide.value,
+              }
+            : null,
+        listReadRules: collectApplicationListReadRulesForRequest(),
+      });
+    }
+
+    const sharedExternal = buildExternalParamsPayload({ skipParamValidation });
+    if ("error" in sharedExternal) return { ok: false, error: sharedExternal.error };
+    const inputSelections = collectApplicationParamBindingSelections(propertyInputRows, "入参", {
+      skipParamValidation,
+      allowMissingDataPrimaryKeys,
+    });
+    if (!inputSelections.ok) return inputSelections;
     const hasLinkEndpoints = selectedFromEntityRows.value.length > 0 && selectedToEntityRows.value.length > 0;
     if (applicationHasLinkMapping.value && !hasLinkEndpoints) {
       if (!skipParamValidation) return { ok: false, error: "请选择关系 From 和 To 两端实例" };
     }
-    const external = buildExternalParamsPayload({ skipParamValidation });
-    if ("error" in external) return { ok: false, error: external.error };
     return buildApplicationTestRequestParams({
       ontologySpaceId: props.spaceId.trim(),
       actionApi: resolvedActionApi.value.trim(),
-      params: external.params,
+      inputMode: applicationInputMode.value,
+      params: sharedExternal.params,
       inputParamSelections: inputSelections.selections,
       outputParamSelections: outputSelections.selections,
       allowMissingDataPrimaryKeys,
@@ -1572,6 +2523,7 @@ export function useBehaviorParameters(
               mountSide: relationMountSide.value,
             }
           : null,
+      listReadRules: collectApplicationListReadRulesForRequest(),
     });
   }
 
@@ -1617,6 +2569,10 @@ export function useBehaviorParameters(
         request: built.request,
         values: paramValues,
         inputBindings: applicationInputBindingRecords.value,
+        inputMode: applicationInputMode.value,
+        testGroups: applicationTestGroups.value,
+        cartesianAxes: applicationCartesianAxes.value,
+        listReadRules: applicationListReadRules.value,
         ontologyPickers: applicationOntologyPickers.value,
         storagePickers: applicationStorageGroupPickers.value,
         fromEntities: selectedFromEntityRows.value,
@@ -1631,9 +2587,49 @@ export function useBehaviorParameters(
     const copy = cloneBehaviorParameterSnapshot(snapshot);
     for (const key of Object.keys(paramValues)) delete paramValues[key];
     Object.assign(paramValues, copy.values);
-    applicationInputBindingRecords.value = copy.inputBindings;
-    applicationOntologyPickers.value = copy.ontologyPickers;
-    applicationStorageGroupPickers.value = copy.storagePickers;
+    applicationInputMode.value = copy.inputMode ?? "GROUP";
+    if (copy.testGroups && copy.testGroups.length > 0) {
+      applicationTestGroups.value = copy.testGroups.map((group, index) => {
+        const seeded =
+          !group.externalValues || Object.keys(group.externalValues).length === 0 ? (index === 0 ? { ...copy.values } : {}) : { ...group.externalValues };
+        const externalValues: Record<string, string> = {};
+        for (const row of paramRows.value) {
+          const key = row.paramName.trim();
+          if (!key) continue;
+          externalValues[key] = seeded[key] ?? "";
+        }
+        for (const [key, value] of Object.entries(seeded)) {
+          if (!(key in externalValues)) externalValues[key] = value;
+        }
+        return {
+          ...group,
+          externalValues,
+        };
+      });
+      syncApplicationInputBindingRecordsFromFirstGroup();
+    } else {
+      applicationTestGroups.value = [
+        {
+          ...createEmptyApplicationTestGroup(),
+          inputBindingRecords: copy.inputBindings,
+          externalValues: { ...copy.values },
+          selectedFromRowKey: copy.fromEntities[0]?.rowKey ?? "",
+          selectedToRowKey: copy.toEntities[0]?.rowKey ?? "",
+        },
+      ];
+      applicationInputBindingRecords.value = copy.inputBindings;
+    }
+    applicationCartesianAxes.value = copy.cartesianAxes ? { ...copy.cartesianAxes } : {};
+    if (applicationInputMode.value === "CARTESIAN") ensureApplicationCartesianAxesInitialized();
+    applicationListReadRules.value = copy.listReadRules ? { ...copy.listReadRules } : {};
+    applicationOntologyPickers.value = copy.ontologyPickers.map((picker) => ({
+      ...picker,
+      requestParamKey: (picker.requestParamKey ?? "").trim() || picker.paramName,
+    }));
+    applicationStorageGroupPickers.value = copy.storagePickers.map((picker) => ({
+      ...picker,
+      requestParamKey: (picker.requestParamKey ?? "").trim() || picker.paramName,
+    }));
     selectedFromEntities.value = copy.fromEntities;
     selectedFromEntityRowKeys.value = copy.fromEntities.map((row) => row.rowKey);
     selectedToEntities.value = copy.toEntities;
@@ -1653,14 +2649,17 @@ export function useBehaviorParameters(
         selectedRowKeys: [row.rowKey],
       });
       if (picker.selectionMode === "multiple") {
-        const input = applicationInputRows.value.find((item) => item.paramName === picker.paramName);
+        const bindingKey = picker.requestParamKey || picker.paramName;
+        const input =
+          applicationInputRows.value.find((item) => resolveApplicationRequestParamKey(item) === bindingKey) ??
+          applicationInputRows.value.find((item) => item.paramName === picker.paramName);
         const group = normalizeStorageGroup(input?.storageGroup ?? "");
-        const existing = listApplicationInputBindingRecords(picker.paramName);
+        const existing = listApplicationInputBindingRecords(bindingKey);
         const alreadyBound = existing.some((item) => JSON.stringify(item.entityPrimaryKey) === JSON.stringify(row.savedPrimaryKey ?? row.primaryKey));
         if (!group || isMainStorageGroup(group)) {
-          if (!alreadyBound) addApplicationInputBindingRecords(picker.paramName);
+          if (!alreadyBound) addApplicationInputBindingRecords(bindingKey);
         } else {
-          syncApplicationStorageGroupSlotsForParam(picker.paramName);
+          syncApplicationStorageGroupSlotsForParam(bindingKey);
         }
       }
     }
@@ -1668,11 +2667,19 @@ export function useBehaviorParameters(
       fromEntityRows.value = mergeBehaviorTestEntityRows(fromEntityRows.value, row);
       selectedFromEntities.value = [row];
       selectedFromEntityRowKeys.value = [row.rowKey];
+      const firstGroup = applicationTestGroups.value[0];
+      if (firstGroup && applicationInputMode.value === "GROUP") {
+        patchApplicationTestGroup(firstGroup.groupKey, { selectedFromRowKey: row.rowKey });
+      }
     }
     if (relationMountSide.value === "to" && ontologyUniqueIdentifierTo.value === objectId) {
       toEntityRows.value = mergeBehaviorTestEntityRows(toEntityRows.value, row);
       selectedToEntities.value = [row];
       selectedToEntityRowKeys.value = [row.rowKey];
+      const firstGroup = applicationTestGroups.value[0];
+      if (firstGroup && applicationInputMode.value === "GROUP") {
+        patchApplicationTestGroup(firstGroup.groupKey, { selectedToRowKey: row.rowKey });
+      }
     }
   }
 
@@ -1683,11 +2690,16 @@ export function useBehaviorParameters(
     loadRelationTestContext,
     buildParameterRequest,
     updateParamValue,
+    readApplicationTestGroupExternalValue,
+    updateApplicationTestGroupExternalValue,
     isApplicationTest,
     detailLoading,
     detailError,
     actionInfoViewState,
     applicationInputRows,
+    applicationInputParamTree,
+    applicationOutputParamTree,
+    findApplicationParamLeafRow,
     asApplicationInputRow,
     normalizeApplicationSourceType,
     paramValues,
@@ -1702,10 +2714,36 @@ export function useBehaviorParameters(
     formatApplicationStorageGroupOptionLabel,
     changeApplicationStorageGroupRowPage,
     addApplicationInputBindingRecords,
+    shouldAllowApplicationInputMultiBinding,
+    syncApplicationInputSingleBindingFromDraft,
+    readApplicationInputSingleBindingEntityRowKey,
     formatApplicationInputBindingRecordsHint,
     listApplicationInputBindingRecords,
     formatApplicationInputBindingRecordLabel,
     removeApplicationInputBindingRecord,
+    applicationInputMode,
+    applicationTestGroups,
+    addApplicationTestGroup,
+    removeApplicationTestGroup,
+    updateApplicationInputMode,
+    updateApplicationTestGroupFromSelection,
+    updateApplicationTestGroupToSelection,
+    updateApplicationCartesianFromSelection,
+    updateApplicationCartesianToSelection,
+    findApplicationTestGroup,
+    applicationCartesianAxes,
+    addCartesianAxisCandidate,
+    removeCartesianAxisCandidate,
+    listCartesianAxisCandidates,
+    ensureApplicationCartesianAxesInitialized,
+    listApplicationCartesianAxisNames,
+    applicationListReadRules,
+    shouldShowApplicationListReadRuleForm,
+    findApplicationListReadRuleDraft,
+    updateApplicationListReadRuleDraft,
+    listApplicationListReadRulePropertyOptions,
+    ensureApplicationListReadRulePropertyOptions,
+    resolveApplicationRequestParamKey,
     applicationWritePropertyOutputRows,
     showRelationLinkForm,
     relationContextLoading,

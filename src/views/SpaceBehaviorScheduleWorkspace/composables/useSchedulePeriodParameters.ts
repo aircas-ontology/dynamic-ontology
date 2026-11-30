@@ -3,6 +3,7 @@ import {
   getOntologyActionInfoInterface,
   getOntologyEntitiesInterface,
   getOntologyLinkByUniqueIdentifierInterface,
+  getOntologyPropertyByOntologyIdInterface,
   postGetOntologyEntityRowDetailPageInterface,
 } from "@/apis";
 import { useBehaviorParameters } from "@/composables/behavior/useBehaviorParameters";
@@ -73,6 +74,7 @@ export function useSchedulePeriodParameters(
       getOntologyEntitiesInterface,
       getOntologyLinkByUniqueIdentifierInterface,
       postGetOntologyEntityRowDetailPageInterface,
+      getOntologyPropertyByOntologyIdInterface,
     },
     { allowEmptyDataRow: true },
   );

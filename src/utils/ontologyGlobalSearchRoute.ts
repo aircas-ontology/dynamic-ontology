@@ -90,3 +90,57 @@ export function resolveOntologyGlobalSearchPropertyRoute(item: OntologyGlobalSea
     query,
   };
 }
+
+/**
+ * @description 从检索返回的复合实例 id 中解析实体主键（末段）；无点号则整串使用。
+ * @param instanceId 检索实例 id。
+ * @returns 实体主键文本；空串表示无效。
+ */
+export function resolveOntologyGlobalSearchEntityPrimaryKey(instanceId: string): string {
+  const text = instanceId.trim();
+  if (!text) return "";
+  const dotIndex = text.lastIndexOf(".");
+  if (dotIndex === -1) return text;
+  return text.slice(dotIndex + 1).trim();
+}
+
+/**
+ * @description 将实例检索结果拼成实体浏览对象页并携带深链打开详情的 query。
+ * @param item 检索结果条目，需含 spaceId、uniqueIdentifier、instanceId。
+ * @returns 实体浏览对象页路由；缺少必要字段时返回 null。
+ */
+export function resolveOntologyGlobalSearchInstanceRoute(item: OntologyGlobalSearchItem): RouteLocationRaw | null {
+  if (item.type !== "实例") {
+    return null;
+  }
+  if (item.spaceId === undefined || item.spaceId === null || !Number.isFinite(item.spaceId)) {
+    return null;
+  }
+  const uniqueIdentifier = typeof item.uniqueIdentifier === "string" ? item.uniqueIdentifier.trim() : "";
+  const rawInstanceId = typeof item.instanceId === "string" ? item.instanceId.trim() : "";
+  const entityPrimaryKey = resolveOntologyGlobalSearchEntityPrimaryKey(rawInstanceId);
+  if (!uniqueIdentifier || !entityPrimaryKey) {
+    return null;
+  }
+  const spaceName = typeof item.spaceName === "string" ? item.spaceName.trim() : "";
+  const objectName = typeof item.ontologyName === "string" ? item.ontologyName.trim() : "";
+  const entityName = typeof item.name === "string" ? item.name.trim() : "";
+  const query: Record<string, string> = {
+    instanceId: entityPrimaryKey,
+  };
+  if (spaceName) query.spaceName = spaceName;
+  if (objectName) query.objectName = objectName;
+  if (entityName) query.entityName = entityName;
+  if (item.spaceType === 1) {
+    query.from = "theme-space-management";
+    query.spaceType = "1";
+  }
+  return {
+    name: "EntityBrowsingObjectProfile",
+    params: {
+      spaceId: String(item.spaceId),
+      objectId: uniqueIdentifier,
+    },
+    query,
+  };
+}

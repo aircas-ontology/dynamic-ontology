@@ -1,0 +1,58 @@
+{
+  "ontologySpaceId": 156,
+  "actionApi": "1126test1",
+  "inputMode": "GROUP",
+  "inputParams": {
+    "tracks.deviceId": [[{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 11 } }], [{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 12 } }]],
+    "tracks.time": [[{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 11 } }], [{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 12 } }]],
+    "tracks.longitude": [[{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 11 } }], [{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 12 } }]],
+    "tracks.latitude": [[{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 11 } }], [{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 12 } }]],
+    "tracks.height": [[{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 11 } }], [{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 12 } }]],
+    "tracks.speed": [[{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 11 } }], [{ "entityPrimaryKey": 1, "dataPrimaryKeys": { "track": 12 } }]],
+    "historyTracks.deviceId": [
+      [
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 21 } },
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 22 } }
+      ]
+    ],
+    "historyTracks.time": [
+      [
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 21 } },
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 22 } }
+      ]
+    ],
+    "historyTracks.longitude": [
+      [
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 21 } },
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 22 } }
+      ]
+    ],
+    "historyTracks.latitude": [
+      [
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 21 } },
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 22 } }
+      ]
+    ],
+    "historyTracks.height": [
+      [
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 21 } },
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 22 } }
+      ]
+    ],
+    "historyTracks.speed": [
+      [
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 21 } },
+        { "entityPrimaryKey": 1, "dataPrimaryKeys": { "trackHistory": 22 } }
+      ]
+    ]
+  },
+  "entityPrimaryKeys": { "from": [1, 2], "to": [10, 20] },
+  "outputParams": {
+    "deviceId": { "entityPrimaryKey": 1 },
+    "longitude": { "entityPrimaryKey": 1 },
+    "latitude": { "entityPrimaryKey": 1 },
+    "time": { "entityPrimaryKey": 1 },
+    "height": { "entityPrimaryKey": 1 }
+  },
+  "params": { "time": "2026-11-26 11:00:00" }
+}

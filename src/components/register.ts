@@ -6,6 +6,7 @@ import type { App } from "vue";
 import AircasLoading from "./AircasLoading.vue";
 import AircasPanel from "./AircasPanel.vue";
 import AircasTimeline from "./AircasTimeline.vue";
+import BehaviorDetailDrawer from "./BehaviorDetailDrawer.vue";
 import BehaviorParameterConfig from "./BehaviorParameterConfig/BehaviorParameterConfig.vue";
 import BehaviorTestDialog from "./BehaviorTestDialog/BehaviorTestDialog.vue";
 import BehaviorTreeExecPanel from "./BehaviorTreeExecPanel.vue";
@@ -20,6 +21,7 @@ export default (app: App) => {
   app.component("AircasLoading", AircasLoading);
   app.component("AircasPanel", AircasPanel);
   app.component("AircasTimeline", AircasTimeline);
+  app.component("BehaviorDetailDrawer", BehaviorDetailDrawer);
   app.component("BehaviorParameterConfig", BehaviorParameterConfig);
   app.component("BehaviorTestDialog", BehaviorTestDialog);
   app.component("BehaviorTreeExecPanel", BehaviorTreeExecPanel);

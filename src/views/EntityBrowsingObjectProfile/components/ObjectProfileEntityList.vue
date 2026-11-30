@@ -101,6 +101,10 @@ const props = defineProps<{
   spaceId: string;
   /** 外部请求查询首个实体详情 URL，无 URL 或查询失败时打开站内详情。 */
   autoOpenDetail?: boolean;
+  /** 深链指定的实体主键；有值时优先打开该实例详情。 */
+  initialInstanceId?: string;
+  /** 深链实例展示名。 */
+  initialEntityName?: string;
   tabsTarget?: HTMLElement | null;
 }>();
 
@@ -171,7 +175,29 @@ function asEntityRow(row: unknown): ObjectProfileEntityRow {
 
 /** @description 解析实体标题，优先名称字段，缺失时展示主键。 @param row 选中的实体。 @returns 标题文本。 */
 function resolveEntityTitle(row: ObjectProfileEntityRow): string {
-  return Object.entries(row.cells).find(([name, value]) => /名称|name$/i.test(name) && value)?.[1] || `${props.objectName || "实体"} · ${row.instanceId}`;
+  const named = Object.entries(row.cells).find(([name, value]) => /名称|name$/i.test(name) && value)?.[1];
+  if (named) return named;
+  if (props.initialEntityName?.trim() && props.initialInstanceId?.trim() === row.instanceId) {
+    return props.initialEntityName.trim();
+  }
+  return `${props.objectName || "实体"} · ${row.instanceId}`;
+}
+
+/**
+ * @description 按深链主键构造最小实体行，不依赖列表分页命中。
+ * @param instanceId 实体主键文本。
+ * @returns 实体行。
+ */
+function buildDeepLinkEntityRow(instanceId: string): ObjectProfileEntityRow {
+  const key = instanceId.trim();
+  return {
+    rowKey: key,
+    ontologyUniqueIdentifier: props.objectId.trim(),
+    instanceId: key,
+    entityPrimaryKey: key,
+    cells: {},
+    detailItems: [],
+  };
 }
 
 /**
@@ -247,8 +273,19 @@ onScopeDispose(() => {
   detailRequestToken++;
 });
 watch(
+  () => [props.initialInstanceId, props.objectId, props.spaceId] as const,
+  ([instanceId]) => {
+    const key = (instanceId ?? "").trim();
+    if (!key) return;
+    if (selectedEntity.value?.instanceId === key && detailStatus.value !== "idle") return;
+    if (openEntityDetail(buildDeepLinkEntityRow(key))) emit("detail-auto-opened");
+  },
+  { immediate: true },
+);
+watch(
   [() => props.autoOpenDetail, filteredRows, status],
   ([shouldOpen, rows, loadStatus]) => {
+    if ((props.initialInstanceId ?? "").trim()) return;
     if (shouldOpen && loadStatus === "ready" && rows.length && !selectedEntity.value && openEntityDetail(rows[0])) emit("detail-auto-opened");
   },
   { immediate: true },

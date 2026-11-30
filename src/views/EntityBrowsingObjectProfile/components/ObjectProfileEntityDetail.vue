@@ -215,9 +215,12 @@
           @retry="loadEntityBehaviors()"
           @page-change="loadEntityBehaviors"
           @execute="openEntityBehaviorTest"
+          @open-detail="openEntityBehaviorDetail"
+          @open-logs="openEntityBehaviorCallLogs"
         />
       </div>
     </div>
+    <BehaviorDetailDrawer v-model="behaviorDetailVisible" :space-id="spaceId" :behavior="activeBehavior" />
     <BehaviorTestDialog
       v-if="activeBehavior && activeBehavior.kind !== 'behaviorTree'"
       v-model="behaviorTestVisible"
@@ -225,7 +228,6 @@
       :space-id="spaceId"
       :behavior="activeBehavior"
       :initial-entity="initialBehaviorEntity"
-      show-behavior-detail-panel
     />
     <BehaviorTreeTestDialog
       v-if="activeBehavior && activeBehavior.kind === 'behaviorTree'"
@@ -234,7 +236,25 @@
       :space-id="spaceId"
       :behavior="activeBehavior"
       :initial-entity="initialBehaviorEntity"
-      show-behavior-detail-panel
+    />
+    <ObjectProfileActionCallLogDialog
+      v-model="actionCallLogVisible"
+      :behavior-name="actionCallLogBehaviorName"
+      :logs="actionCallLogs"
+      :loading="actionCallLogLoading"
+      :error="actionCallLogError"
+      :page="actionCallLogPage"
+      :page-size="actionCallLogPageSize"
+      :total="actionCallLogTotal"
+      :begin-time="actionCallLogBeginTime"
+      :end-time="actionCallLogEndTime"
+      @update:begin-time="actionCallLogBeginTime = $event"
+      @update:end-time="actionCallLogEndTime = $event"
+      @retry="fetchEntityBehaviorCallLogs(true)"
+      @search="searchEntityBehaviorCallLogs"
+      @reset-filters="resetEntityBehaviorCallLogFilters"
+      @change-page="changeEntityBehaviorCallLogPage"
+      @change-page-size="changeEntityBehaviorCallLogPageSize"
     />
   </section>
 </template>
@@ -243,14 +263,25 @@
 import { computed, nextTick, ref, useId, watch } from "vue";
 import { ElMessage, type ElTree } from "element-plus";
 import * as behaviorTestApis from "@/apis";
+import { getOntologyActionLogListInterface } from "@/apis";
+import BehaviorDetailDrawer from "@/components/BehaviorDetailDrawer.vue";
 import BehaviorTestDialog from "@/components/BehaviorTestDialog/BehaviorTestDialog.vue";
 import BehaviorTreeTestDialog from "@/components/BehaviorTreeTestDialog.vue";
-import type { BehaviorTestEntityRow, ListOntologyActionRecord, SpaceBehaviorItem } from "@/types";
+import type {
+  BehaviorTestEntityRow,
+  GetOntologyActionLogListItem,
+  GetOntologyEntityRowDetailParams,
+  ListOntologyActionRecord,
+  ObjectProfileEntityCategory,
+  ObjectProfileEntityListProperty,
+  OntologyRelationClass,
+  SpaceBehaviorItem,
+} from "@/types";
 import { mapListOntologyActionRecord } from "@/utils/behaviorParameters/mapListOntologyActionRecord";
 import { createBehaviorTestInitialEntity } from "@/utils/behaviorParameters/createBehaviorTestInitialEntity";
-import type { GetOntologyEntityRowDetailParams, ObjectProfileEntityCategory, ObjectProfileEntityListProperty, OntologyRelationClass } from "@/types";
 import AircasLoading from "@/components/AircasLoading.vue";
 import OntologyRelationGraph2d from "@/components/OntologyRelationGraph2d.vue";
+import ObjectProfileActionCallLogDialog from "./ObjectProfileActionCallLogDialog.vue";
 import ObjectProfileEntityBehaviors from "./ObjectProfileEntityBehaviors.vue";
 import ObjectProfileDetailCategories from "./ObjectProfileDetailCategories.vue";
 import OntologyRelationGraph3d from "@/components/OntologyRelationGraph3d.vue";
@@ -328,9 +359,35 @@ const {
   fetchRelationCategories,
 } = useEntityRelationCategories(() => props.spaceId);
 const activeBehavior = ref<SpaceBehaviorItem | null>(null);
+const behaviorDetailVisible = ref(false);
 const behaviorTestVisible = ref(false);
 const behaviorTreeTestVisible = ref(false);
 const initialBehaviorEntity = ref<BehaviorTestEntityRow>();
+const actionCallLogVisible = ref(false);
+const actionCallLogLoading = ref(false);
+const actionCallLogError = ref("");
+const actionCallLogBehaviorName = ref("");
+const actionCallLogActionApi = ref("");
+const actionCallLogs = ref<GetOntologyActionLogListItem[]>([]);
+const actionCallLogPage = ref(1);
+const actionCallLogPageSize = ref(10);
+const actionCallLogTotal = ref(0);
+const actionCallLogBeginTime = ref("");
+const actionCallLogEndTime = ref("");
+let actionCallLogRequest = 0;
+
+/**
+ * @description 将列表记录映射为当前激活行为并写入 activeBehavior。
+ * @param record 行为列表记录。
+ * @returns 映射后的行为项。
+ */
+function assignActiveBehaviorFromRecord(record: ListOntologyActionRecord): SpaceBehaviorItem {
+  activeBehavior.value = {
+    ...mapListOntologyActionRecord(record),
+    ontologyUniqIdentifier: record.ontologyUniqIdentifier?.trim() || props.objectId,
+  };
+  return activeBehavior.value;
+}
 
 /** @description 打开当前卡片对应的测试弹窗并传递当前实例，不自动执行行为。 @param record 行为列表记录。 */
 function openEntityBehaviorTest(record: ListOntologyActionRecord): void {
@@ -338,24 +395,201 @@ function openEntityBehaviorTest(record: ListOntologyActionRecord): void {
     if (!props.objectId.trim() || !props.spaceId.trim() || !record.actionApi.trim()) throw new Error("缺少空间、对象或行为标识，无法执行");
     const primaryKey = props.entityPrimaryKey ?? parseEntityPrimaryKey(props.instanceId);
     initialBehaviorEntity.value = createBehaviorTestInitialEntity(props.objectId, primaryKey, props.entityName);
-    activeBehavior.value = {
-      ...mapListOntologyActionRecord(record),
-      ontologyUniqIdentifier: record.ontologyUniqIdentifier?.trim() || props.objectId,
-    };
-    behaviorTestVisible.value = activeBehavior.value.kind !== "behaviorTree";
-    behaviorTreeTestVisible.value = activeBehavior.value.kind === "behaviorTree";
+    behaviorDetailVisible.value = false;
+    const behavior = assignActiveBehaviorFromRecord(record);
+    behaviorTestVisible.value = behavior.kind !== "behaviorTree";
+    behaviorTreeTestVisible.value = behavior.kind === "behaviorTree";
   } catch (cause) {
     ElMessage.error(cause instanceof Error ? cause.message : "当前实例无效，无法执行行为");
   }
 }
 
-/** @description 当前实例或空间改变时关闭测试并清理前一次行为选择。 */
+/**
+ * @description 打开行为只读详情抽屉。
+ * @param record 行为列表记录。
+ */
+function openEntityBehaviorDetail(record: ListOntologyActionRecord): void {
+  try {
+    if (!props.spaceId.trim() || !record.actionApi.trim()) throw new Error("缺少空间或行为标识，无法查看详情");
+    behaviorTestVisible.value = false;
+    behaviorTreeTestVisible.value = false;
+    assignActiveBehaviorFromRecord(record);
+    behaviorDetailVisible.value = true;
+  } catch (cause) {
+    ElMessage.error(cause instanceof Error ? cause.message : "当前行为无效，无法查看详情");
+  }
+}
+
+/** @description 当前实例或空间改变时关闭测试与详情并清理前一次行为选择。 */
 function clearEntityBehaviorTest(): void {
+  behaviorDetailVisible.value = false;
   behaviorTestVisible.value = false;
   behaviorTreeTestVisible.value = false;
   activeBehavior.value = null;
   initialBehaviorEntity.value = undefined;
+  clearEntityBehaviorCallLogs();
 }
+
+/**
+ * @description 打开行为调用日志弹框并加载第一页。
+ * @param record 行为列表记录。
+ */
+function openEntityBehaviorCallLogs(record: ListOntologyActionRecord): void {
+  const actionApi = record.actionApi.trim();
+  const behaviorName = (record.displayName || record.actionApi).trim();
+  if (!actionApi) {
+    ElMessage.error("缺少行为 API，无法查询调用日志");
+    return;
+  }
+  if (actionCallLogVisible.value && actionCallLogActionApi.value === actionApi && actionCallLogLoading.value) return;
+  actionCallLogRequest += 1;
+  actionCallLogLoading.value = false;
+  actionCallLogBehaviorName.value = behaviorName || actionApi;
+  actionCallLogActionApi.value = actionApi;
+  actionCallLogPage.value = 1;
+  actionCallLogPageSize.value = 10;
+  actionCallLogTotal.value = 0;
+  actionCallLogBeginTime.value = "";
+  actionCallLogEndTime.value = "";
+  actionCallLogs.value = [];
+  actionCallLogError.value = "";
+  actionCallLogVisible.value = true;
+  void fetchEntityBehaviorCallLogs(true);
+}
+
+/** @description 关闭调用日志时清理状态并作废进行中的请求。 */
+function clearEntityBehaviorCallLogs(): void {
+  actionCallLogRequest += 1;
+  actionCallLogVisible.value = false;
+  actionCallLogLoading.value = false;
+  actionCallLogError.value = "";
+  actionCallLogBehaviorName.value = "";
+  actionCallLogActionApi.value = "";
+  actionCallLogBeginTime.value = "";
+  actionCallLogEndTime.value = "";
+  actionCallLogs.value = [];
+  actionCallLogTotal.value = 0;
+}
+
+/**
+ * @description 校验调用日志时间筛选；合法时返回可提交的起止时间。
+ * @returns 规范化后的起止时间；非法时返回 null。
+ */
+function resolveEntityBehaviorCallLogTimeRange(): { beginTime?: string; endTime?: string } | null {
+  const beginTime = actionCallLogBeginTime.value.trim();
+  const endTime = actionCallLogEndTime.value.trim();
+  if (beginTime && endTime && beginTime > endTime) {
+    ElMessage.error("开始时间不能晚于结束时间");
+    return null;
+  }
+  return {
+    ...(beginTime ? { beginTime } : {}),
+    ...(endTime ? { endTime } : {}),
+  };
+}
+
+/**
+ * @description 按当前时间筛选查询调用日志并回到第一页。
+ */
+function searchEntityBehaviorCallLogs(): void {
+  if (!resolveEntityBehaviorCallLogTimeRange()) return;
+  actionCallLogPage.value = 1;
+  void fetchEntityBehaviorCallLogs(true);
+}
+
+/**
+ * @description 清空调用日志时间筛选并重新查询第一页。
+ */
+function resetEntityBehaviorCallLogFilters(): void {
+  actionCallLogBeginTime.value = "";
+  actionCallLogEndTime.value = "";
+  actionCallLogPage.value = 1;
+  void fetchEntityBehaviorCallLogs(true);
+}
+
+/**
+ * @description 查询当前行为调用日志页，防止重复请求与过期响应覆盖。
+ * @param force 是否强制替换旧查询。
+ */
+async function fetchEntityBehaviorCallLogs(force = false): Promise<void> {
+  if (!actionCallLogVisible.value || (actionCallLogLoading.value && !force)) return;
+  const timeRange = resolveEntityBehaviorCallLogTimeRange();
+  if (!timeRange) return;
+  const requestId = ++actionCallLogRequest;
+  const spaceId = Number(props.spaceId);
+  const actionApi = actionCallLogActionApi.value.trim();
+  actionCallLogs.value = [];
+  actionCallLogError.value = "";
+  if (!Number.isSafeInteger(spaceId) || spaceId <= 0 || !actionApi) {
+    actionCallLogError.value = "空间或行为标识无效，无法查询调用日志";
+    actionCallLogLoading.value = false;
+    return;
+  }
+  actionCallLogLoading.value = true;
+  const page = actionCallLogPage.value;
+  try {
+    const response = await getOntologyActionLogListInterface({
+      ontologySpaceId: spaceId,
+      actionApi,
+      pageNum: page,
+      pageSize: actionCallLogPageSize.value,
+      ...timeRange,
+    });
+    if (requestId !== actionCallLogRequest || !actionCallLogVisible.value) return;
+    if ((response.code !== 200 && response.code !== 0) || response.success === false || !response.data) {
+      throw new Error(response.message?.trim() || "调用日志查询失败");
+    }
+    const data = response.data;
+    const records = Array.isArray(data.records) ? data.records : [];
+    const total = typeof data.total === "number" && Number.isFinite(data.total) ? data.total : 0;
+    actionCallLogs.value = records;
+    actionCallLogTotal.value = total < 0 ? 0 : total;
+  } catch (cause) {
+    if (requestId === actionCallLogRequest && actionCallLogVisible.value) {
+      actionCallLogError.value = cause instanceof Error && cause.message.trim() ? cause.message : "调用日志查询失败，请重试";
+    }
+  } finally {
+    if (requestId === actionCallLogRequest) actionCallLogLoading.value = false;
+  }
+}
+
+/**
+ * @description 调用日志翻页。
+ * @param page 页码。
+ */
+function changeEntityBehaviorCallLogPage(page: number): void {
+  if (!Number.isSafeInteger(page) || page < 1 || page === actionCallLogPage.value) return;
+  actionCallLogPage.value = page;
+  void fetchEntityBehaviorCallLogs(true);
+}
+
+/**
+ * @description 修改调用日志每页条数并回到第一页。
+ * @param size 每页条数。
+ */
+function changeEntityBehaviorCallLogPageSize(size: number): void {
+  if (!Number.isSafeInteger(size) || size <= 0 || size === actionCallLogPageSize.value) return;
+  actionCallLogPageSize.value = size;
+  actionCallLogPage.value = 1;
+  void fetchEntityBehaviorCallLogs(true);
+}
+
+watch(
+  actionCallLogVisible,
+  (visible) => {
+    if (!visible) {
+      actionCallLogRequest += 1;
+      actionCallLogLoading.value = false;
+      actionCallLogs.value = [];
+      actionCallLogError.value = "";
+      actionCallLogTotal.value = 0;
+      actionCallLogBeginTime.value = "";
+      actionCallLogEndTime.value = "";
+    }
+  },
+  { flush: "sync" },
+);
+
 watch(() => [props.objectId, props.instanceId, props.spaceId, JSON.stringify(props.entityPrimaryKey)] as const, clearEntityBehaviorTest);
 
 const identity = computed(() => ({

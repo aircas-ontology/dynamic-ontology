@@ -28,6 +28,8 @@ export interface SubspaceCreateRequestMappingInput {
   selectedFunctionApis: string[];
   /** 已选行为 id。 */
   selectedActionIds: number[];
+  /** 已选行为树 id；与行为 id 一并写入 selectedActionIds。 */
+  selectedActionTreeIds?: number[];
 }
 
 /**
@@ -37,6 +39,13 @@ export interface SubspaceCreateRequestMappingInput {
  */
 export function mapSubspaceCreateRequest(input: SubspaceCreateRequestMappingInput): CreateOntologySubspaceParams {
   const parentSpaceId = Number(input.parentSpaceId);
+  const selectedActionIds = [
+    ...new Set(
+      [...input.selectedActionIds, ...(Array.isArray(input.selectedActionTreeIds) ? input.selectedActionTreeIds : [])].filter(
+        (id) => typeof id === "number" && Number.isFinite(id),
+      ),
+    ),
+  ];
   return {
     parentSpaceId,
     displayName: input.displayName.trim(),
@@ -68,9 +77,7 @@ export function mapSubspaceCreateRequest(input: SubspaceCreateRequestMappingInpu
         description: row.description ?? "",
       })),
     ...(input.selectedFunctionApis.length ? { selectedFunctionApis: [...new Set(input.selectedFunctionApis.map((item) => item.trim()).filter(Boolean))] } : {}),
-    ...(input.selectedActionIds.length
-      ? { selectedActionIds: [...new Set(input.selectedActionIds.filter((id) => typeof id === "number" && Number.isFinite(id)))] }
-      : {}),
+    ...(selectedActionIds.length ? { selectedActionIds } : {}),
   };
 }
 

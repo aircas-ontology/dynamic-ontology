@@ -4,6 +4,7 @@ import {
   getOntologyActionInfoInterface,
   getOntologyEntitiesInterface,
   getOntologyLinkByUniqueIdentifierInterface,
+  getOntologyPropertyByOntologyIdInterface,
   postGetOntologyEntityRowDetailPageInterface,
 } from "@/apis";
 import type { RuleFlowThenAction, ScheduleBehaviorOption } from "@/types";
@@ -45,6 +46,7 @@ export function useRuleActionParameters(
       getOntologyEntitiesInterface,
       getOntologyLinkByUniqueIdentifierInterface,
       postGetOntologyEntityRowDetailPageInterface,
+      getOntologyPropertyByOntologyIdInterface,
     },
     { allowEmptyDataRow: true },
   );

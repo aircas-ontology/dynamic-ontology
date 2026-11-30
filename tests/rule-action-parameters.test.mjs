@@ -307,6 +307,7 @@ test("rule action adds, captures and restores non-main bindings without selectin
     getOntologyEntitiesInterface: async () => ({ code: 200, data: { records: [{ entityPrimaryKey: 1, displayName: "one" }], total: 1 } }),
     getOntologyLinkByUniqueIdentifierInterface: async () => ({ code: 500 }),
     postGetOntologyEntityRowDetailPageInterface: async () => ({ code: 200, data: { records: [{ dataPrimaryKey: 10, props: [] }], total: 1 } }),
+    getOntologyPropertyByOntologyIdInterface: async () => ({ code: 200, data: [] }),
   };
   new Function("require", "exports", outputText)((id) => {
     if (id === "vue") return Vue;
@@ -335,7 +336,7 @@ test("rule action adds, captures and restores non-main bindings without selectin
     state.parameterConfig.addApplicationInputBindingRecords("ships");
     assert.equal(state.parameterConfig.listApplicationInputBindingRecords("ships").length, 1);
     assert.equal(state.captureActionParameters(), true);
-    assert.deepEqual(action.value.behaviorParameters.request.inputParams.ships, [{ entityPrimaryKey: 1 }]);
+    assert.deepEqual(action.value.behaviorParameters.request.inputParams.ships, [[{ entityPrimaryKey: 1 }]]);
     await state.initializeActionParameters();
     assert.equal(state.parameterConfig.listApplicationInputBindingRecords("ships")[0].dataPrimaryKey, undefined);
     assert.equal(state.captureActionParameters(), true);

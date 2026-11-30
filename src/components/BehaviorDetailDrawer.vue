@@ -34,35 +34,50 @@
         </el-descriptions-item>
         <el-descriptions-item v-if="viewState.functionApi" label="算子 api">{{ viewState.functionApi }}</el-descriptions-item>
         <el-descriptions-item v-if="viewState.outputMode" label="输出方式">{{ viewState.outputMode }}</el-descriptions-item>
+        <el-descriptions-item v-if="viewState.linkRelationId" label="关系名称">
+          {{ viewState.linkRelationName || viewState.linkRelationApiName || viewState.linkRelationId }}
+        </el-descriptions-item>
+        <el-descriptions-item v-if="viewState.linkRelationApiName" label="关系 API">{{ viewState.linkRelationApiName }}</el-descriptions-item>
+        <el-descriptions-item v-if="viewState.linkOntologyNameFrom || viewState.linkOntologyNameTo" label="关系两端">
+          {{ viewState.linkOntologyNameFrom || "—" }} → {{ viewState.linkOntologyNameTo || "—" }}
+        </el-descriptions-item>
         <el-descriptions-item v-if="viewState.linkTargetStatus" label="关系状态">{{ viewState.linkTargetStatus }}</el-descriptions-item>
       </el-descriptions>
 
       <section class="behavior-detail-drawer__section">
         <h4>输入参数</h4>
-        <el-table v-if="viewState.inputRows.length" :data="viewState.inputRows" row-key="rowKey" class="aircas-table--accent-header" size="small">
-          <el-table-column label="参数" min-width="110" show-overflow-tooltip>
-            <template #default="{ row }">{{ formatParamLabel(asParamRow(row)) }}</template>
+        <el-table
+          v-if="viewState.inputRows.length"
+          class="behavior-detail-drawer__param-table aircas-table--accent-header"
+          :data="viewState.inputRows"
+          row-key="rowKey"
+          empty-text="暂无输入参数"
+        >
+          <el-table-column prop="paramName" label="参数" min-width="100" show-overflow-tooltip />
+          <el-table-column prop="paramType" label="类型" min-width="120" show-overflow-tooltip />
+          <el-table-column prop="bindSummary" label="绑定" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="description" label="描述" min-width="120" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.description || "—" }}</template>
           </el-table-column>
-          <el-table-column prop="paramType" label="类型" min-width="180" show-overflow-tooltip />
-          <el-table-column prop="sourceType" label="来源" width="90" show-overflow-tooltip />
-          <el-table-column prop="bindSummary" label="绑定" min-width="180" show-overflow-tooltip />
-          <el-table-column prop="description" label="描述" min-width="120" show-overflow-tooltip />
         </el-table>
         <p v-else class="behavior-detail-drawer__empty">暂无输入参数</p>
       </section>
 
       <section class="behavior-detail-drawer__section">
         <h4>输出参数</h4>
-        <el-table v-if="viewState.outputRows.length" :data="viewState.outputRows" row-key="rowKey" class="aircas-table--accent-header" size="small">
-          <el-table-column label="参数" min-width="110" show-overflow-tooltip>
-            <template #default="{ row }">{{ formatParamLabel(asParamRow(row)) }}</template>
+        <el-table
+          v-if="viewState.outputRows.length"
+          class="behavior-detail-drawer__param-table aircas-table--accent-header"
+          :data="viewState.outputRows"
+          row-key="rowKey"
+          empty-text="暂无输出参数"
+        >
+          <el-table-column prop="paramName" label="参数" min-width="100" show-overflow-tooltip />
+          <el-table-column prop="paramType" label="类型" min-width="120" show-overflow-tooltip />
+          <el-table-column prop="bindSummary" label="绑定" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="description" label="描述" min-width="120" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.description || "—" }}</template>
           </el-table-column>
-          <el-table-column prop="paramType" label="类型" min-width="180" show-overflow-tooltip />
-          <el-table-column prop="outputMode" label="输出方式" width="110" show-overflow-tooltip>
-            <template #default="{ row }">{{ asParamRow(row).outputMode || "—" }}</template>
-          </el-table-column>
-          <el-table-column prop="bindSummary" label="绑定" min-width="200" show-overflow-tooltip />
-          <el-table-column prop="description" label="描述" min-width="140" show-overflow-tooltip />
         </el-table>
         <p v-else class="behavior-detail-drawer__empty">暂无输出参数</p>
       </section>
@@ -76,11 +91,7 @@ import { computed, ref, watch } from "vue";
 import { getOntologyActionInfoInterface } from "@/apis";
 import type { SpaceBehaviorItem, SpaceBehaviorStatus } from "@/types";
 import { SPACE_BEHAVIOR_STATUS_LABELS } from "@/types";
-import {
-  mapOntologyActionInfoToViewState,
-  type SpaceBehaviorActionInfoViewParamRow,
-  type SpaceBehaviorActionInfoViewState,
-} from "../utils/mapOntologyActionInfoToViewState";
+import { mapOntologyActionInfoToViewState, type SpaceBehaviorActionInfoViewState } from "@/utils/behaviorParameters/mapOntologyActionInfoToViewState";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -105,25 +116,6 @@ function statusTagType(status: SpaceBehaviorStatus): "success" | "info" | "warni
   if (status === "published") return "success";
   if (status === "disabled") return "info";
   return "warning";
-}
-
-/**
- * @description 将表格行收窄为详情参数行类型。
- * @param row 表格行。
- * @returns 参数行。
- */
-function asParamRow(row: unknown): SpaceBehaviorActionInfoViewParamRow {
-  return row as SpaceBehaviorActionInfoViewParamRow;
-}
-
-/**
- * @description 格式化参数名与路径展示。
- * @param row 入出参行。
- * @returns 展示文案。
- */
-function formatParamLabel(row: SpaceBehaviorActionInfoViewParamRow): string {
-  if (row.paramPath) return `${row.paramName}.${row.paramPath}`;
-  return row.paramName || "—";
 }
 
 /**
@@ -213,6 +205,9 @@ watch(
   margin: 0 0 10px;
   color: var(--aircas-color-text-primary);
   font-size: 14px;
+}
+.behavior-detail-drawer__param-table {
+  width: 100%;
 }
 .behavior-detail-drawer__empty,
 .behavior-detail-drawer__state {

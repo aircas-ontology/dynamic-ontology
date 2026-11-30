@@ -42,6 +42,10 @@
       :action-rows="actionRows"
       :action-load-status="actionLoadStatus"
       :action-load-error="actionLoadError"
+      v-model:selected-action-tree-ids="selectedActionTreeIds"
+      :action-tree-rows="actionTreeRows"
+      :action-tree-load-status="actionTreeLoadStatus"
+      :action-tree-load-error="actionTreeLoadError"
       :creating="creating"
       @back="goBackToSpaceList"
       @previous="retreatSubspaceCreateStep"
@@ -60,6 +64,7 @@
       @function-page-size-change="loadSelectedSpaceFunctionPageSize"
       @function-retry="retrySelectedSpaceFunctions"
       @action-retry="retrySelectedSpaceActions"
+      @action-tree-retry="retrySelectedSpaceActionTrees"
       @update:property-filters="propertyFilters = $event"
     />
     <OnboardingGuideOverlay
@@ -85,6 +90,7 @@ import { useRoute, useRouter } from "vue-router";
 import {
   createOntologySubspaceInterface,
   getOntologyActionSelectableInterface,
+  getOntologyActionTreesReferencingInterface,
   getOntologyEntitiesInterface,
   getOntologyFunctionListInterface,
   getOntologyPropertyByOntologyIdInterface,
@@ -102,7 +108,13 @@ import {
 } from "@/mocks/ontologySubspaceCreateGuideMock/ontologySubspaceCreateGuideMock";
 import { ONBOARDING_GUIDE_ENTRY_IDS, THEME_ONBOARDING_GUIDE_STEPS } from "@/views/onboardingGuideSteps";
 import { QuestionFilled } from "@element-plus/icons-vue";
-import type { ApiResponse, GetOntologyActionSelectableItem, GetOntologyFunctionListItem, OntologyRelationCategoryTreeData } from "@/types";
+import type {
+  ApiResponse,
+  GetOntologyActionSelectableItem,
+  GetOntologyActionTreesReferencingItem,
+  GetOntologyFunctionListItem,
+  OntologyRelationCategoryTreeData,
+} from "@/types";
 import { listSubspaceCreateObjectsMissingProperties, mapSubspaceCreateObjectPropertyGroup } from "./utils/mapSubspaceCreateObjectProperty";
 import type { SubspaceCreateObjectPropertyGroup } from "./utils/mapSubspaceCreateObjectProperty";
 import { mapSubspaceCreateSelectedInstances, SUBSPACE_CREATE_INSTANCE_PAGE_SIZE } from "./utils/mapSubspaceCreateSelectedInstance";
@@ -149,6 +161,11 @@ const actionRows = ref<GetOntologyActionSelectableItem[]>([]);
 const actionLoadStatus = ref<"idle" | "loading" | "success" | "empty" | "error">("idle");
 const actionLoadError = ref("");
 let actionRequestGeneration = 0;
+const selectedActionTreeIds = ref<number[]>([]);
+const actionTreeRows = ref<GetOntologyActionTreesReferencingItem[]>([]);
+const actionTreeLoadStatus = ref<"idle" | "loading" | "success" | "empty" | "error">("idle");
+const actionTreeLoadError = ref("");
+let actionTreeRequestGeneration = 0;
 const creating = ref(false);
 const createProgress = ref(0);
 let createProgressTimer: number | null = null;
@@ -357,6 +374,13 @@ async function advanceSubspaceCreateStep() {
     await loadSelectedSpaceActions();
     if (actionLoadStatus.value === "error") return;
     currentStepIndex.value = 5;
+    return;
+  }
+  if (currentStepIndex.value === 5) {
+    if (actionTreeLoadStatus.value === "loading") return;
+    await loadSelectedSpaceActionTrees();
+    if (actionTreeLoadStatus.value === "error") return;
+    currentStepIndex.value = 6;
   }
 }
 
@@ -494,7 +518,7 @@ async function retrySelectedSpaceFunctions(): Promise<void> {
 }
 
 /**
- * @description 按已选对象与已选函数查询可选已发布行为列表。
+ * @description 按已选对象、属性、关系与函数查询可选已发布行为列表。
  */
 async function loadSelectedSpaceActions(): Promise<void> {
   const requestGeneration = ++actionRequestGeneration;
@@ -508,11 +532,15 @@ async function loadSelectedSpaceActions(): Promise<void> {
   }
   const ontologyIdentifiers = selectedObjects.value.map((object) => object.id.trim()).filter(Boolean);
   const functionApis = selectedFunctionApis.value.map((api) => api.trim()).filter(Boolean);
+  const propertyIdentifiers = selectedPropertyIds.value.map((id) => id.trim()).filter(Boolean);
+  const linkIdentifiers = selectedRelationIds.value.map((id) => id.trim()).filter(Boolean);
   try {
     const response = await getOntologyActionSelectableInterface({
       ontologySpaceId: spaceId,
       ...(ontologyIdentifiers.length ? { ontologyIdentifiers } : {}),
       ...(functionApis.length ? { functionApis } : {}),
+      ...(propertyIdentifiers.length ? { propertyIdentifiers } : {}),
+      ...(linkIdentifiers.length ? { linkIdentifiers } : {}),
     });
     if (requestGeneration !== actionRequestGeneration) return;
     if (response.code !== 200 && response.code !== 0) throw new Error(response.message || "行为列表查询失败");
@@ -534,6 +562,51 @@ async function loadSelectedSpaceActions(): Promise<void> {
 async function retrySelectedSpaceActions(): Promise<void> {
   await loadSelectedSpaceActions();
   if (actionLoadStatus.value !== "error") currentStepIndex.value = 5;
+}
+
+/**
+ * @description 按已选行为 api 查询引用它们的行为树列表。
+ */
+async function loadSelectedSpaceActionTrees(): Promise<void> {
+  const requestGeneration = ++actionTreeRequestGeneration;
+  const spaceId = Number(parentSpaceId.value);
+  actionTreeLoadStatus.value = "loading";
+  actionTreeLoadError.value = "";
+  actionTreeRows.value = [];
+  if (!Number.isFinite(spaceId) || spaceId <= 0) {
+    actionTreeLoadStatus.value = "empty";
+    return;
+  }
+  const selectedIdSet = new Set(selectedActionIds.value);
+  const actionApis = actionRows.value
+    .filter((row) => typeof row.id === "number" && selectedIdSet.has(row.id))
+    .map((row) => (row.actionApi ?? "").trim())
+    .filter(Boolean);
+  try {
+    const response = await getOntologyActionTreesReferencingInterface({
+      ontologySpaceId: spaceId,
+      ...(actionApis.length ? { actionApis } : {}),
+    });
+    if (requestGeneration !== actionTreeRequestGeneration) return;
+    if (response.code !== 200 && response.code !== 0) throw new Error(response.message || "行为树列表查询失败");
+    const rows = Array.isArray(response.data) ? response.data.filter((row) => typeof row.id === "number" && Number.isFinite(row.id)) : [];
+    actionTreeRows.value = rows;
+    const validIds = new Set(rows.filter((row) => row.status === 1).map((row) => row.id as number));
+    selectedActionTreeIds.value = selectedActionTreeIds.value.filter((id) => validIds.has(id));
+    actionTreeLoadStatus.value = rows.length ? "success" : "empty";
+  } catch (cause) {
+    if (requestGeneration !== actionTreeRequestGeneration) return;
+    actionTreeLoadStatus.value = "error";
+    actionTreeLoadError.value = cause instanceof Error && cause.message.trim() ? cause.message : "行为树列表查询失败，请重试。";
+  }
+}
+
+/**
+ * @description 重试行为树列表查询。
+ */
+async function retrySelectedSpaceActionTrees(): Promise<void> {
+  await loadSelectedSpaceActionTrees();
+  if (actionTreeLoadStatus.value !== "error") currentStepIndex.value = 6;
 }
 
 /** @description 按选中对象逐个查询对象属性列表。 */
@@ -726,6 +799,7 @@ async function createSubspace() {
         relationRows: relationRows.value,
         selectedFunctionApis: selectedFunctionApis.value,
         selectedActionIds: selectedActionIds.value,
+        selectedActionTreeIds: selectedActionTreeIds.value,
       }),
     );
     if (response.code !== 200) throw new Error(response.message || "子空间创建失败");
