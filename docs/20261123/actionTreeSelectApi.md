@@ -28,7 +28,7 @@ apis 与 types 文件名自行语义化命名
 
 ## 请求方式
 
-- GET
+- POST
 
 ## 输入参数
 
@@ -43,11 +43,11 @@ apis 与 types 文件名自行语义化命名
 请求示例：
 
 ```http
-GET /ontology/action/trees/referencing?ontologySpaceId=120&actionIds=10,20&actionApis=guijiyuce,act.ap.demo
+POST /ontology/action/trees/referencing?ontologySpaceId=120&actionIds=10,20&actionApis=guijiyuce,act.ap.demo
 ```
 
 ```http
-GET /ontology/action/trees/referencing?ontologySpaceId=120&actionIds=10&actionIds=20&actionApis=guijiyuce&actionApis=act.ap.demo
+POST /ontology/action/trees/referencing?ontologySpaceId=120&actionIds=10&actionIds=20&actionApis=guijiyuce&actionApis=act.ap.demo
 ```
 
 ## 输出参数
@@ -153,7 +153,7 @@ import { request } from "@/utils/request";
 /**
  * @description 反查询引用了给定行为的行为树（主题创建用：按已选行为带出依赖它的树）。
  *
- * 请求方式：GET `/ontology/action/trees/referencing`
+ * 请求方式：POST `/ontology/action/trees/referencing`（参数走 query）。
  *
  * @param params 查询参数。
  * @param params.ontologySpaceId 对象空间 id，必填。
@@ -166,7 +166,7 @@ export function getOntologyActionTreesReferencingInterface(
 ): Promise<ApiResponse<GetOntologyActionTreesReferencingData>> {
   return request<GetOntologyActionTreesReferencingData>({
     url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/action/trees/referencing",
-    method: "get",
+    method: "post",
     params,
   });
 }

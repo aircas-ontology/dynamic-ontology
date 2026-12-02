@@ -20,6 +20,8 @@
           :ariaLabel="`${label} ${value.objectName} ${value.propertyName}实例`"
           placeholder="请选择实例"
           filterable
+          remote
+          :remote-method="(query: string) => fetchVariableInstances(value.objectId, String(query ?? ''))"
           clearable
           :loading="instanceLoading"
           @update:model-value="changeConditionInstance"

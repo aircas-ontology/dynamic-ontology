@@ -5,7 +5,10 @@ export const SUBSPACE_CREATE_INSTANCE_PAGE_SIZE = 10;
 export const SUBSPACE_CREATE_INSTANCE_SAMPLE_COUNT = 12;
 
 export interface SubspaceCreateSelectedInstance {
+  /** 跨对象唯一的选择键：`${objectId}::${primaryKey}`。 */
   id: string;
+  /** 接口提交用的原始实例主键。 */
+  primaryKey: string;
   name: string;
   objectId: string;
   objectLabel: string;
@@ -18,6 +21,10 @@ export interface SubspaceCreateInstanceGroup {
   total: number;
   page: number;
   pageSize: number;
+  /** 当前已应用到实例查询的关键字。 */
+  keyword: string;
+  /** 搜索框草稿值，查询前可与 keyword 不同。 */
+  keywordDraft: string;
   status: "idle" | "loading" | "success" | "empty" | "error";
   error: string;
 }
@@ -36,20 +43,40 @@ export function mapSubspaceCreateSelectedInstances(
 ): SubspaceCreateSelectedInstance[] {
   if (!object) {
     return (recordsOrObjects as SubspaceCreateSelectedObject[]).flatMap((item) =>
-      Array.from({ length: SUBSPACE_CREATE_INSTANCE_SAMPLE_COUNT }, (_, index) => ({
-        id: `${item.id}-${index + 1}`,
-        name: `${item.label}实例${index + 1}`,
-        objectId: item.id,
-        objectLabel: item.label,
-      })),
+      Array.from({ length: SUBSPACE_CREATE_INSTANCE_SAMPLE_COUNT }, (_, index) => {
+        const primaryKey = String(index + 1);
+        return {
+          id: buildSubspaceCreateInstanceSelectionId(item.id, primaryKey),
+          primaryKey,
+          name: `${item.label}实例${index + 1}`,
+          objectId: item.id,
+          objectLabel: item.label,
+        };
+      }),
     );
   }
   const records = recordsOrObjects as Record<string, unknown>[];
   return records.map((record, index) => {
-    const primaryKey = readEntityValue(record, ["entityPrimaryKey", "id", "primaryKey"]) ?? `${object.id}-${index + 1}`;
+    const primaryKey = readEntityValue(record, ["entityPrimaryKey", "id", "primaryKey"]) ?? `${index + 1}`;
     const displayValue = readEntityValue(record, ["name", "displayName", "entityName"]) ?? String(primaryKey);
-    return { id: String(primaryKey), name: displayValue, objectId: object.id, objectLabel: object.label };
+    return {
+      id: buildSubspaceCreateInstanceSelectionId(object.id, primaryKey),
+      primaryKey,
+      name: displayValue,
+      objectId: object.id,
+      objectLabel: object.label,
+    };
   });
+}
+
+/**
+ * @description 组装跨对象唯一的实例选择 id，避免不同对象主键冲突导致串勾选。
+ * @param objectId 对象标识。
+ * @param primaryKey 实例主键。
+ * @returns 选择 id。
+ */
+export function buildSubspaceCreateInstanceSelectionId(objectId: string, primaryKey: string): string {
+  return `${objectId}::${primaryKey}`;
 }
 
 /**

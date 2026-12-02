@@ -103,9 +103,15 @@ export function useRuleVariablePicker(getSpaceId: () => string) {
     }
   }
 
-  /** @description 分页加载选中对象实例，替换过期对象查询。 @param objectId 对象标识。 @returns 查询结束。 */
-  async function fetchVariableInstances(objectId: string): Promise<void> {
-    if (instanceLoading.value && pendingObject === objectId) return;
+  /**
+   * @description 分页加载选中对象实例；有关键字时按服务端结果填充首屏，不再翻完全部分页。
+   * @param objectId 对象标识。
+   * @param keyword 可选搜索关键字。
+   * @returns 查询结束。
+   */
+  async function fetchVariableInstances(objectId: string, keyword?: string): Promise<void> {
+    const trimmedKeyword = keyword?.trim() ?? "";
+    if (instanceLoading.value && pendingObject === objectId && !trimmedKeyword) return;
     const session = ++instanceSession;
     pendingObject = objectId;
     instances.value = [];
@@ -113,17 +119,35 @@ export function useRuleVariablePicker(getSpaceId: () => string) {
     instanceLoading.value = true;
     try {
       const result = new Map<string, { id: string; label: string }>();
-      for (let pageNum = 1; ; pageNum++) {
-        const page = requireVariableData(await getOntologyEntitiesInterface({ ontologyUniqueIdentifier: objectId, pageNum, pageSize: 100 }));
-        if (session !== instanceSession) return;
-        if (!Array.isArray(page.records) || !Number.isSafeInteger(page.total) || page.total < 0) throw new Error("实例分页数据无效");
-        for (const record of page.records) {
+      /**
+       * @description 将一页实体记录写入结果 Map。
+       * @param records 实体记录列表。
+       */
+      function appendInstanceRecords(records: unknown[]) {
+        for (const item of records) {
+          if (!item || typeof item !== "object") continue;
+          const record = item as { primaryKey?: unknown; displayName?: unknown };
           const key = record.primaryKey;
           if (typeof key !== "string" && typeof key !== "number") continue;
           result.set(String(key), { id: String(key), label: typeof record.displayName === "string" ? record.displayName : String(key) });
         }
-        if (pageNum * 100 >= page.total) break;
-        if (!page.records.length) throw new Error("实例分页数据不完整");
+      }
+      if (trimmedKeyword) {
+        const page = requireVariableData(
+          await getOntologyEntitiesInterface({ ontologyUniqueIdentifier: objectId, pageNum: 1, pageSize: 100, keyword: trimmedKeyword }),
+        );
+        if (session !== instanceSession) return;
+        if (!Array.isArray(page.records) || !Number.isSafeInteger(page.total) || page.total < 0) throw new Error("实例分页数据无效");
+        appendInstanceRecords(page.records);
+      } else {
+        for (let pageNum = 1; ; pageNum++) {
+          const page = requireVariableData(await getOntologyEntitiesInterface({ ontologyUniqueIdentifier: objectId, pageNum, pageSize: 100 }));
+          if (session !== instanceSession) return;
+          if (!Array.isArray(page.records) || !Number.isSafeInteger(page.total) || page.total < 0) throw new Error("实例分页数据无效");
+          appendInstanceRecords(page.records);
+          if (pageNum * 100 >= page.total) break;
+          if (!page.records.length) throw new Error("实例分页数据不完整");
+        }
       }
       if (session === instanceSession) instances.value = [...result.values()];
     } catch (cause) {

@@ -3,6 +3,8 @@ export interface GetOntologyEntitiesParams {
   ontologyUniqueIdentifier: string;
   pageNum?: number;
   pageSize?: number;
+  /** 搜索关键字；不传或空字符串表示不按关键字过滤。 */
+  keyword?: string;
 }
 
 /** 实体实例的主属性信息；动态属性字段由后端按对象定义返回。 */

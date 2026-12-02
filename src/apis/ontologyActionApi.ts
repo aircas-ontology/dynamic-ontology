@@ -245,7 +245,7 @@ export function getOntologyActionLogListInterface(params: GetOntologyActionLogLi
 /**
  * @description 主题新建：按属性、关系、对象和函数查询已发布行为（同编号去重）。
  *
- * 请求方式：GET `/ontology/action/selectable`
+ * 请求方式：POST `/ontology/action/selectable`（参数走 query）。
  *
  * @param params 查询参数。
  * @param params.ontologySpaceId 对象空间 id，必填。
@@ -262,7 +262,7 @@ export function getOntologyActionSelectableInterface(params: GetOntologyActionSe
   const linkIdentifiers = normalizeSelectableQueryList(params.linkIdentifiers);
   return request<GetOntologyActionSelectableData>({
     url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/action/selectable",
-    method: "get",
+    method: "post",
     params: {
       ontologySpaceId: params.ontologySpaceId,
       ...(ontologyIdentifiers ? { ontologyIdentifiers } : {}),
@@ -276,7 +276,7 @@ export function getOntologyActionSelectableInterface(params: GetOntologyActionSe
 /**
  * @description 反查询引用了给定行为的行为树（主题创建用：按已选行为带出依赖它的树）。
  *
- * 请求方式：GET `/ontology/action/trees/referencing`
+ * 请求方式：POST `/ontology/action/trees/referencing`（参数走 query）。
  *
  * @param params 查询参数。
  * @param params.ontologySpaceId 对象空间 id，必填。
@@ -297,7 +297,7 @@ export function getOntologyActionTreesReferencingInterface(
   );
   return request<GetOntologyActionTreesReferencingData>({
     url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/action/trees/referencing",
-    method: "get",
+    method: "post",
     params: {
       ontologySpaceId: params.ontologySpaceId,
       ...(actionIds ? { actionIds } : {}),

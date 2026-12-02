@@ -239,12 +239,16 @@ export function useBehaviorTreeExecution(options: {
   }
 
   /**
-   * @description 加载指定对象的实例列表（首屏 50 条）。
+   * @description 加载指定对象的实例列表（首屏 50 条）；可按关键字重新查询。
    * @param objectId 对象 uniqueIdentifier。
+   * @param keyword 可选搜索关键字；有值时强制重新请求。
    */
-  async function loadBehaviorTreeEntityOptions(objectId: string): Promise<void> {
+  async function loadBehaviorTreeEntityOptions(objectId: string, keyword?: string): Promise<void> {
     const id = objectId.trim();
-    if (!id || instanceOptions[id] || instanceLoadingIds[id]) return;
+    const trimmedKeyword = keyword?.trim() ?? "";
+    if (!id || instanceLoadingIds[id]) return;
+    /** 仅 visible-change 首次预拉可命中缓存；remote 搜索（含空关键字）始终重新请求。 */
+    if (keyword === undefined && instanceOptions[id]) return;
     const requestToken = instanceToken;
     instanceLoadingIds[id] = true;
     try {
@@ -252,6 +256,7 @@ export function useBehaviorTreeExecution(options: {
         ontologyUniqueIdentifier: id,
         pageNum: 1,
         pageSize: 50,
+        ...(trimmedKeyword ? { keyword: trimmedKeyword } : {}),
       });
       if (requestToken !== instanceToken) return;
       if (response.code !== 200 || !response.data) {

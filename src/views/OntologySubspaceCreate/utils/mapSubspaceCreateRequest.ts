@@ -57,7 +57,7 @@ export function mapSubspaceCreateRequest(input: SubspaceCreateRequestMappingInpu
         input.instanceGroups
           .find((group) => group.objectId === object.id)
           ?.instances.filter((instance) => input.selectedInstanceIds.includes(instance.id))
-          .map((instance) => readPrimaryKey(instance.id)) ?? [],
+          .map((instance) => readPrimaryKey(instance.primaryKey)) ?? [],
       selectedProperties:
         input.propertyGroups
           .find((group) => group.objectId === object.id)

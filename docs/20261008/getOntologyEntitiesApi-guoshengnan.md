@@ -26,16 +26,17 @@
 
 GET 请求通过 `query` 传递参数。
 
-| 参数                       | 类型            | 必填 | 默认值 | 说明                        |
-| -------------------------- | --------------- | ---- | ------ | --------------------------- |
+| 参数                       | 类型            | 必填 | 默认值 | 说明                    |
+| -------------------------- | --------------- | ---- | ------ | ----------------------- |
 | `ontologyUniqueIdentifier` | string          | 是   | -      | 对象唯一标识（对象 id） |
-| `pageNum`                  | integer / int32 | 否   | `1`    | 页码，从 1 开始             |
-| `pageSize`                 | integer / int32 | 否   | `10`   | 每页条数                    |
+| `pageNum`                  | integer / int32 | 否   | `1`    | 页码，从 1 开始         |
+| `pageSize`                 | integer / int32 | 否   | `10`   | 每页条数                |
+| `keyword`                  | string          | 否   | -      | 搜索关键字              |
 
 ### 请求示例
 
 ```text
-GET /ontology/entity/list?ontologyUniqueIdentifier=space_a.airplane&​pageNum=1&pageSize=10
+GET /ontology/entity/list?ontologyUniqueIdentifier=space_a.airplane&​pageNum=1&pageSize=10&keyword=小明
 ```
 
 ```ts
@@ -43,6 +44,7 @@ interface GetOntologyEntitiesParams {
   ontologyUniqueIdentifier: string;
   pageNum?: number;
   pageSize?: number;
+  keyword?: string;
 }
 ```
 
@@ -98,6 +100,7 @@ export interface GetOntologyEntitiesParams {
   ontologyUniqueIdentifier: string;
   pageNum?: number;
   pageSize?: number;
+  keyword?: string;
 }
 
 export interface OntologyEntityInfo {
@@ -126,13 +129,13 @@ export interface GetOntologyEntitiesResponse {
 
 ## 错误码
 
-| code  | 说明                       |
-| ----- | -------------------------- |
-| `200` | 查询成功                   |
-| `400` | 请求参数错误               |
-| `401` | 权限不足，请重新登录       |
+| code  | 说明                   |
+| ----- | ---------------------- |
+| `200` | 查询成功               |
+| `400` | 请求参数错误           |
+| `401` | 权限不足，请重新登录   |
 | `404` | 对象不存在或无可用实例 |
-| `500` | 服务器内部错误             |
+| `500` | 服务器内部错误         |
 
 ## 前端处理约定
 

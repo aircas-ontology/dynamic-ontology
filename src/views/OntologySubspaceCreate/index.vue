@@ -59,6 +59,9 @@
       @instance-page-change="loadObjectInstancePage"
       @instance-page-size-change="loadObjectInstancePageSize"
       @instance-retry="retryObjectInstancePage"
+      @instance-keyword-draft="updateObjectInstanceKeywordDraft"
+      @instance-search="searchObjectInstancePage"
+      @instance-reset-search="resetObjectInstanceSearch"
       @relation-retry="retryParentSpaceRelations"
       @function-page-change="loadSelectedSpaceFunctionPage"
       @function-page-size-change="loadSelectedSpaceFunctionPageSize"
@@ -464,17 +467,21 @@ async function loadSelectedSpaceFunctions(): Promise<void> {
 }
 
 /**
- * @description 按页码加载父空间函数列表。
+ * @description 按页码加载父空间函数列表；已有成功数据时静默翻页，避免清空表格导致勾选丢失。
  * @param page 目标页码。
  */
 async function loadSelectedSpaceFunctionPage(page: number): Promise<void> {
   const requestGeneration = ++functionRequestGeneration;
   const spaceId = Number(parentSpaceId.value);
   functionPage.value = Math.max(1, page);
-  functionLoadStatus.value = "loading";
+  const keepPreviousFunctionRows = functionLoadStatus.value === "success" && functionRows.value.length > 0;
   functionLoadError.value = "";
-  functionRows.value = [];
+  if (!keepPreviousFunctionRows) {
+    functionLoadStatus.value = "loading";
+    functionRows.value = [];
+  }
   if (!Number.isFinite(spaceId) || spaceId <= 0) {
+    functionRows.value = [];
     functionLoadStatus.value = "empty";
     functionTotal.value = 0;
     return;
@@ -494,9 +501,10 @@ async function loadSelectedSpaceFunctionPage(page: number): Promise<void> {
     functionLoadStatus.value = records.length ? "success" : "empty";
   } catch (cause) {
     if (requestGeneration !== functionRequestGeneration) return;
+    if (!keepPreviousFunctionRows) functionRows.value = [];
     functionLoadStatus.value = "error";
     functionLoadError.value = cause instanceof Error && cause.message.trim() ? cause.message : "函数列表查询失败，请重试。";
-    functionTotal.value = 0;
+    if (!keepPreviousFunctionRows) functionTotal.value = 0;
   }
 }
 
@@ -565,7 +573,7 @@ async function retrySelectedSpaceActions(): Promise<void> {
 }
 
 /**
- * @description 按已选行为 api 查询引用它们的行为树列表。
+ * @description 按已选行为 api 查询引用它们的行为树列表；无已选行为时不请求接口。
  */
 async function loadSelectedSpaceActionTrees(): Promise<void> {
   const requestGeneration = ++actionTreeRequestGeneration;
@@ -574,6 +582,7 @@ async function loadSelectedSpaceActionTrees(): Promise<void> {
   actionTreeLoadError.value = "";
   actionTreeRows.value = [];
   if (!Number.isFinite(spaceId) || spaceId <= 0) {
+    selectedActionTreeIds.value = [];
     actionTreeLoadStatus.value = "empty";
     return;
   }
@@ -582,10 +591,15 @@ async function loadSelectedSpaceActionTrees(): Promise<void> {
     .filter((row) => typeof row.id === "number" && selectedIdSet.has(row.id))
     .map((row) => (row.actionApi ?? "").trim())
     .filter(Boolean);
+  if (!actionApis.length) {
+    selectedActionTreeIds.value = [];
+    actionTreeLoadStatus.value = "empty";
+    return;
+  }
   try {
     const response = await getOntologyActionTreesReferencingInterface({
       ontologySpaceId: spaceId,
-      ...(actionApis.length ? { actionApis } : {}),
+      actionApis,
     });
     if (requestGeneration !== actionTreeRequestGeneration) return;
     if (response.code !== 200 && response.code !== 0) throw new Error(response.message || "行为树列表查询失败");
@@ -687,10 +701,15 @@ async function loadSelectedObjectInstances() {
 }
 
 /** @description 查询指定对象的一页实体实例并映射为页面分组；演示模式返回演示实例数据。 */
-async function queryObjectInstances(objectId: string, objectLabel: string, page: number, pageSize: number): Promise<SubspaceCreateInstanceGroup> {
-  const response = isGuideDemoMode.value
-    ? queryGuideOntologyEntities({ ontologyUniqueIdentifier: objectId, pageNum: page, pageSize })
-    : await getOntologyEntitiesInterface({ ontologyUniqueIdentifier: objectId, pageNum: page, pageSize });
+async function queryObjectInstances(objectId: string, objectLabel: string, page: number, pageSize: number, keyword = ""): Promise<SubspaceCreateInstanceGroup> {
+  const trimmedKeyword = keyword.trim();
+  const request = {
+    ontologyUniqueIdentifier: objectId,
+    pageNum: page,
+    pageSize,
+    ...(trimmedKeyword ? { keyword: trimmedKeyword } : {}),
+  };
+  const response = isGuideDemoMode.value ? queryGuideOntologyEntities(request) : await getOntologyEntitiesInterface(request);
   if (response.code !== 200) throw new Error(response.message || "实例查询失败");
   const data = response.data;
   const records = Array.isArray(data.records) ? data.records : [];
@@ -701,6 +720,8 @@ async function queryObjectInstances(objectId: string, objectLabel: string, page:
     total: Number(data.total) || records.length,
     page: Number(data.current) || page,
     pageSize: Number(data.size) || pageSize,
+    keyword: trimmedKeyword,
+    keywordDraft: trimmedKeyword,
     status: records.length ? "success" : "empty",
     error: "",
   };
@@ -708,25 +729,38 @@ async function queryObjectInstances(objectId: string, objectLabel: string, page:
 
 /** @description 创建对象实例分组的加载占位数据。 */
 function createInstanceGroup(objectId: string, objectLabel: string): SubspaceCreateInstanceGroup {
-  return { objectId, objectLabel, instances: [], total: 0, page: 1, pageSize: SUBSPACE_CREATE_INSTANCE_PAGE_SIZE, status: "loading", error: "" };
+  return {
+    objectId,
+    objectLabel,
+    instances: [],
+    total: 0,
+    page: 1,
+    pageSize: SUBSPACE_CREATE_INSTANCE_PAGE_SIZE,
+    keyword: "",
+    keywordDraft: "",
+    status: "loading",
+    error: "",
+  };
 }
 
 /** @description 查询对象指定页的实例。 */
-async function loadObjectInstancePage(objectId: string, page: number, requestedPageSize?: number) {
+async function loadObjectInstancePage(objectId: string, page: number, requestedPageSize?: number, requestedKeyword?: string) {
   const object = selectedObjects.value.find((item) => item.id === objectId);
   if (!object) return;
   const current = instanceGroups.value.find((group) => group.objectId === objectId);
   const pageSize = requestedPageSize ?? current?.pageSize ?? SUBSPACE_CREATE_INSTANCE_PAGE_SIZE;
+  const keyword = requestedKeyword ?? current?.keyword ?? "";
+  const keywordDraft = requestedKeyword !== undefined ? requestedKeyword : (current?.keywordDraft ?? "");
   const loadGeneration = instanceRequestGeneration;
   const requestGeneration = (instancePageRequestGenerations.get(objectId) ?? 0) + 1;
   instancePageRequestGenerations.set(objectId, requestGeneration);
   instanceGroups.value = instanceGroups.value.map((group) =>
-    group.objectId === objectId ? { ...group, page, pageSize, status: "loading", error: "" } : group,
+    group.objectId === objectId ? { ...group, page, pageSize, keyword, keywordDraft, status: "loading", error: "" } : group,
   );
   try {
-    const next = await queryObjectInstances(object.id, object.label, page, pageSize);
+    const next = await queryObjectInstances(object.id, object.label, page, pageSize, keyword);
     if (instancePageRequestGenerations.get(objectId) !== requestGeneration || instanceRequestGeneration !== loadGeneration) return;
-    instanceGroups.value = instanceGroups.value.map((group) => (group.objectId === objectId ? next : group));
+    instanceGroups.value = instanceGroups.value.map((group) => (group.objectId === objectId ? { ...next, keywordDraft: group.keywordDraft } : group));
   } catch (cause) {
     if (instancePageRequestGenerations.get(objectId) !== requestGeneration || instanceRequestGeneration !== loadGeneration) return;
     instanceGroups.value = instanceGroups.value.map((group) =>
@@ -734,6 +768,33 @@ async function loadObjectInstancePage(objectId: string, page: number, requestedP
     );
     instanceLoadError.value = "实例查询失败，请重试。";
   }
+}
+
+/**
+ * @description 更新对象实例搜索框草稿，不立即请求。
+ * @param objectId 对象标识。
+ * @param keywordDraft 搜索草稿。
+ */
+function updateObjectInstanceKeywordDraft(objectId: string, keywordDraft: string) {
+  instanceGroups.value = instanceGroups.value.map((group) => (group.objectId === objectId ? { ...group, keywordDraft } : group));
+}
+
+/**
+ * @description 按草稿关键字从第 1 页重新查询对象实例。
+ * @param objectId 对象标识。
+ */
+function searchObjectInstancePage(objectId: string) {
+  const current = instanceGroups.value.find((group) => group.objectId === objectId);
+  void loadObjectInstancePage(objectId, 1, current?.pageSize, current?.keywordDraft.trim() ?? "");
+}
+
+/**
+ * @description 清空对象实例关键字并从第 1 页重新查询。
+ * @param objectId 对象标识。
+ */
+function resetObjectInstanceSearch(objectId: string) {
+  const current = instanceGroups.value.find((group) => group.objectId === objectId);
+  void loadObjectInstancePage(objectId, 1, current?.pageSize, "");
 }
 
 /**

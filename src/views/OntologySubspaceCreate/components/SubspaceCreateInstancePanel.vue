@@ -6,8 +6,23 @@
       :class="['subspace-create-instance-panel__group', canFillInstanceGroup(group) ? 'is-filled' : 'is-compact']"
     >
       <header class="subspace-create-instance-panel__header">
-        <strong>{{ group.objectLabel }}</strong
-        ><span>{{ countSelectedGroupInstances(group) }} / {{ group.total }} 个实例</span>
+        <div class="subspace-create-instance-panel__header-main">
+          <strong>{{ group.objectLabel }}</strong
+          ><span>{{ countSelectedGroupInstances(group) }} / {{ group.total }} 个实例</span>
+        </div>
+        <div class="subspace-create-instance-panel__search">
+          <el-input
+            class="aircas-input"
+            :model-value="group.keywordDraft"
+            clearable
+            placeholder="搜索实例"
+            aria-label="搜索实例"
+            @update:model-value="emit('update:keyword-draft', group.objectId, String($event ?? ''))"
+            @keyup.enter="emit('search', group.objectId)"
+          />
+          <el-button class="aircas-button" @click="emit('reset-search', group.objectId)">重置</el-button>
+          <el-button class="aircas-button" type="primary" @click="emit('search', group.objectId)">查询</el-button>
+        </div>
       </header>
       <div v-if="group.status === 'loading'" class="subspace-create-instance-panel__state">正在加载实例…</div>
       <div v-else-if="group.status === 'error'" class="subspace-create-instance-panel__state" role="alert">
@@ -46,7 +61,7 @@
         popper-class="aircas-pagination-popper"
         layout="total, sizes, prev, pager, next"
         :total="group.total"
-        :page-sizes="[10, 20, 50]"
+        :page-sizes="[5, 10, 20, 50]"
         @current-change="emit('page-change', group.objectId, $event)"
         @size-change="emit('page-size-change', group.objectId, $event)"
       />
@@ -65,6 +80,9 @@ const INSTANCE_TABLE_MAX_HEIGHT = 320;
 const props = defineProps<{ instanceGroups: SubspaceCreateInstanceGroup[]; selectedInstanceIds: string[] }>();
 const emit = defineEmits<{
   "update:selectedInstanceIds": [value: string[]];
+  "update:keyword-draft": [objectId: string, keywordDraft: string];
+  search: [objectId: string];
+  "reset-search": [objectId: string];
   "page-change": [objectId: string, page: number];
   "page-size-change": [objectId: string, pageSize: number];
   retry: [objectId: string];
@@ -141,18 +159,36 @@ function toggleInstance(row: unknown, checked: CheckboxValueType) {
 .subspace-create-instance-panel__header {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
   background: var(--aircas-color-card-background-active);
 }
-.subspace-create-instance-panel__header strong {
+.subspace-create-instance-panel__header-main {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.subspace-create-instance-panel__header-main strong {
   color: var(--aircas-color-text-primary);
   font-size: 14px;
 }
-.subspace-create-instance-panel__header span {
+.subspace-create-instance-panel__header-main span {
   color: var(--aircas-color-text-muted);
   font-size: 12px;
+}
+.subspace-create-instance-panel__search {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.subspace-create-instance-panel__search .aircas-input {
+  width: min(240px, 100%);
 }
 .subspace-create-instance-panel__table {
   width: 100%;

@@ -77,6 +77,14 @@ test("object attribute panel exposes category tree, property columns, and local 
   assert.match(tableSource, /关联数据源/);
   assert.match(tableSource, /数据类型/);
   assert.match(tableSource, /storageGroup/);
+  assert.match(tableSource, /showStandardNameColumn/);
+  assert.match(tableSource, /v-if="showStandardNameColumn"/);
+  assert.match(tableSource, /label="标准名称"/);
+  assert.match(tableSource, /prop="apiName"[\s\S]*label="标准名称"[\s\S]*prop="storageGroup"/);
+  assert.match(tableSource, /#default>--<\/template>/);
+  assert.match(panelSource, /objectSource/);
+  assert.match(panelSource, /ASSET_BUILD/);
+  assert.match(panelSource, /:show-standard-name-column="showStandardNameColumn"/);
   assert.match(formSource, /属性描述/);
   assert.match(formSource, /prop="displayName"/);
   assert.match(formSource, /placeholder="例如：任务优先级"/);
@@ -646,4 +654,17 @@ test("attribute layout uses a 360px tree, zebra rows, and prototype detail tabs"
   assert.doesNotMatch(tabsSource, /object-detail-tabs__separator/);
   assert.match(tabsSource, /linear-gradient\(135deg, var\(--aircas-color-panel-background\), var\(--aircas-color-panel-background-deep\)\)/);
   assert.match(tabsSource, /box-shadow: inset 0 0 20px var\(--aircas-color-effect-page-glow\)/);
+});
+
+test("object detail navigation keeps objectSource for ASSET_BUILD standard name column", () => {
+  const workspaceSource = readSource("../src/views/ObjectWorkspacePanel/index.vue");
+  const detailSource = readSource("../src/views/OntologyObjectDetail/index.vue");
+  const typeSource = readSource("../src/types/apis/ontologyCategoryTreeType.ts");
+  const itemTypeSource = readSource("../src/types/pages/ontologySpaceManagementDetailType.ts");
+
+  assert.match(typeSource, /source\?: string/);
+  assert.match(itemTypeSource, /source\?: string/);
+  assert.match(workspaceSource, /query\.objectSource\s*=\s*item\.source/);
+  assert.match(detailSource, /objectSource/);
+  assert.match(detailSource, /query\.objectSource\s*=/);
 });

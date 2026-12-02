@@ -20,7 +20,8 @@
         "entityCount": 0,
         "relationCount": 1,
         "propertyCount": 4,
-        "actionCount": 0
+        "actionCount": 0,
+        "source": "ASSET_BUILD"
       }
     ],
     "children": [

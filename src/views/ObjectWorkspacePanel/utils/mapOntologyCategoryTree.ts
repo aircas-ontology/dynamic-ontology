@@ -62,6 +62,7 @@ export function mapOntologyCategorySections(data: OntologyCategoryTreeData): Ont
       createdAt: meta.createTime,
       iconUrl: meta.icon ?? "",
       metrics: { attribute: meta.propertyCount, relation: meta.relationCount, behavior: meta.actionCount },
+      ...(meta.source ? { source: meta.source } : {}),
     }));
     if (items.length > 0) {
       sections.push({ categoryId: String(node.categoryId), name: node.name ?? `分类 ${node.categoryId}`, items });
@@ -107,6 +108,7 @@ export function mapOntologyObjectSections(items: OntologyObjectQueryItem[], tree
         relation: meta.relationCount ?? 0,
         behavior: meta.actionCount ?? 0,
       },
+      ...(meta.source ? { source: meta.source } : {}),
     };
     const currentItems = sectionItems.get(categoryId) ?? [];
     currentItems.push(item);

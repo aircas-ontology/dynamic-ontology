@@ -231,6 +231,12 @@ test("space behavior workspace uses shared tree and relation table surfaces", ()
     readSource("../src/composables/behavior/useBehaviorParameters.ts"),
   ].join("\n");
   assert.match(testDialogSource, /getOntologyEntitiesInterface/);
+  assert.match(testDialogSource, /keyword/);
+  assert.match(testDialogSource, /searchEntityList|remote-method/);
+  assert.match(readSource("../src/composables/behavior/useBehaviorParameters.ts"), /searchApplicationOntologyEntities/);
+  assert.match(readSource("../src/composables/behaviorTree/useBehaviorTreeExecution.ts"), /keyword/);
+  assert.match(readSource("../src/components/BehaviorTreeExecPanel.vue"), /remote-method/);
+  assert.match(readSource("../src/views/SpaceBehaviorScheduleWorkspace/ruleConfig/ScheduleRuleConditionInstanceRow.vue"), /remote-method/);
   assert.match(testDialogSource, /getOntologyActionInfoInterface/);
   assert.match(testDialogSource, /getOntologyLinkByUniqueIdentifierInterface/);
   assert.match(testDialogSource, /postTestOntologyActionInterface/);
@@ -1006,6 +1012,10 @@ test("space behavior crud dialogs follow prototype create view edit and delete s
   assert.doesNotMatch(formSource, /updatePropertyInputValue/);
   assert.match(formSource, /sortPropertyInfosByStorageGroup/);
   assert.match(formSource, /关联函数算子/);
+  assert.match(formSource, /label="关联函数算子"/);
+  assert.doesNotMatch(formSource, /label="关联函数算子" required/);
+  assert.doesNotMatch(formSource, /请选择关联函数算子/);
+  assert.match(formSource, /kind\.value === "application" && functionOperatorId\.value/);
   assert.match(formSource, /behavior-form-dialog__operator-option/);
   assert.match(formSource, /popper-class="behavior-form-dialog__operator-popper"/);
   assert.match(formSource, /behavior-form-dialog__operator-popper[\s\S]*el-select-dropdown__item[\s\S]*height:\s*auto/);
@@ -4022,6 +4032,14 @@ test("space behavior maps category tree objects and enforces same-category multi
   assert.equal(airNode?.disabled, false);
 });
 
+test("application behavior form treats function operator as optional", () => {
+  const formSource = readSource("../src/views/SpaceBehaviorWorkspace/components/BehaviorFormDialog.vue");
+  assert.match(formSource, /label="关联函数算子"/);
+  assert.doesNotMatch(formSource, /label="关联函数算子" required/);
+  assert.doesNotMatch(formSource, /请选择关联函数算子/);
+  assert.match(formSource, /kind\.value === "application" && functionOperatorId\.value/);
+});
+
 test("space behavior builds application createAction params with linkMapping and mixed mappingIns", () => {
   const baseDraft = {
     displayName: "飞机问候语行为",
@@ -4206,7 +4224,11 @@ test("space behavior builds application createAction params with linkMapping and
   if (!("error" in withoutRelation)) {
     assert.equal("linkMapping" in withoutRelation, false);
   }
-  assert.equal("error" in buildApplicationCreateActionParams({ ...baseDraft, functionOperatorId: "" }), true);
+  const withoutOperator = buildApplicationCreateActionParams({ ...baseDraft, functionOperatorId: "" });
+  assert.equal("error" in withoutOperator, false);
+  if (!("error" in withoutOperator)) {
+    assert.equal("functionApi" in withoutOperator, false);
+  }
   assert.equal(
     "error" in
       buildApplicationCreateActionParams({

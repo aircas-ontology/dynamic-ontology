@@ -39,123 +39,157 @@
 ```JSON
 {
     "code": 200,
-    "message": "SUCCESS",
     "data": {
-        "categoryId": 1,
-        "name": "全部属性",
+        "categoryId": 80,
         "children": [
             {
-                "categoryId": 3,
+                "categoryId": 81,
                 "name": "标识信息",
                 "propertyInfos": [
                     {
-                        "displayName": "飞机名称",
-                        "description": "飞机名称",
-                        "isPrimaryKey": false,
-                        "isTitleKey": true,
-                        "uniqueIdentifier": "602cc68cc3cb46daa47626516848ffad",
-                        "ontologyUniqueIdentifier": "d58eecff239c4c7f908d9c640a95d68e",
-                        "defaultValue": "ceshi",
-                        "storageGroup": "main",
-                        "categoryId": 3,
-                        "propertyType": "String",
-                        "apiName": "name"
-                    },
-                    {
-                        "displayName": "飞机id",
-                        "description": "飞机id",
-                        "isPrimaryKey": false,
-                        "isTitleKey": false,
-                        "uniqueIdentifier": "f793530eba5e4feb8ac9545d5a899f6d",
-                        "ontologyUniqueIdentifier": "d58eecff239c4c7f908d9c640a95d68e",
-                        "defaultValue": "ceshi",
-                        "storageGroup": "main",
-                        "categoryId": 3,
-                        "propertyType": "String",
-                        "apiName": "planeid"
-                    },
-                    {
-                        "displayName": "id",
+                        "apiName": "id",
+                        "categoryId": 81,
+                        "defaultValue": "",
                         "description": "主键id",
+                        "displayName": "id",
                         "isPrimaryKey": true,
                         "isTitleKey": false,
-                        "uniqueIdentifier": "d00474647dfd4e6ca402bea7638c053f",
-                        "ontologyUniqueIdentifier": "d58eecff239c4c7f908d9c640a95d68e",
-                        "storageGroup": "main",
-                        "categoryId": 3,
+                        "ontologyUniqueIdentifier": "246ef68e87524c33911b92af900700f9",
                         "propertyType": "String",
-                        "apiName": "id"
+                        "storageGroup": "main",
+                        "uniqueIdentifier": "2a45395449ce466591ac88a558446930"
                     },
                     {
-                        "displayName": "飞机制造商",
-                        "description": "飞机制造商名称",
+                        "apiName": "name",
+                        "categoryId": 81,
+                        "defaultValue": "ceshi",
+                        "description": "飞机名称",
+                        "displayName": "飞机名称",
+                        "isPrimaryKey": false,
+                        "isTitleKey": true,
+                        "metadata": "{\"元数据\":{\"型号\":{\"型号2\":\"k1,k2,k3\"}}}",
+                        "ontologyUniqueIdentifier": "246ef68e87524c33911b92af900700f9",
+                        "propertyType": "String",
+                        "storageGroup": "main",
+                        "uniqueIdentifier": "d047ae5497134363a034fc609ab0f41a"
+                    },
+                    {
+                        "apiName": "planeid",
+                        "categoryId": 81,
+                        "defaultValue": "ceshi",
+                        "description": "飞机id",
+                        "displayName": "飞机id",
                         "isPrimaryKey": false,
                         "isTitleKey": false,
-                        "uniqueIdentifier": "5d54a3cd2c5b43479ada9f75f89e8a1a",
-                        "ontologyUniqueIdentifier": "d58eecff239c4c7f908d9c640a95d68e",
-                        "defaultValue": "",
-                        "storageGroup": "main",
-                        "categoryId": 3,
+                        "ontologyUniqueIdentifier": "246ef68e87524c33911b92af900700f9",
                         "propertyType": "String",
-                        "apiName": "fjzzs"
+                        "storageGroup": "test",
+                        "uniqueIdentifier": "bf170d23c7fa4c138d7668dca107fd8b"
                     }
                 ]
             },
             {
-                "categoryId": 2,
+                "categoryId": 82,
+                "children": [
+                    {
+                        "categoryId": 83,
+                        "name": "尺度",
+                        "propertyInfos": [
+                            {
+                                "apiName": "jj",
+                                "categoryId": 83,
+                                "defaultValue": "1",
+                                "description": "",
+                                "displayName": "jj",
+                                "isPrimaryKey": false,
+                                "isTitleKey": false,
+                                "ontologyUniqueIdentifier": "246ef68e87524c33911b92af900700f9",
+                                "propertyType": "String",
+                                "storageGroup": "type",
+                                "uniqueIdentifier": "d56c7fe43e64485ea9a8f055a51baeb9"
+                            }
+                        ]
+                    },
+                    {
+                        "categoryId": 84,
+                        "name": "重量排水"
+                    }
+                ],
                 "name": "物理特征",
                 "propertyInfos": [
                     {
-                        "displayName": "舰船123456",
-                        "description": "舰船重量",
-                        "isPrimaryKey": false,
-                        "isTitleKey": false,
-                        "uniqueIdentifier": "dbe01dbc49cd461d8b5a8b10f847e482",
-                        "ontologyUniqueIdentifier": "d58eecff239c4c7f908d9c640a95d68e",
-                        "defaultValue": "",
-                        "storageGroup": "main",
-                        "categoryId": 2,
-                        "propertyType": "Double",
-                        "apiName": "zhongliang"
-                    },
-                    {
-                        "displayName": "发动机编号",
-                        "description": "发动机的出厂编号",
-                        "isPrimaryKey": false,
-                        "isTitleKey": false,
-                        "uniqueIdentifier": "c49f6a7b22a24b45976ddb3707434348",
-                        "ontologyUniqueIdentifier": "d58eecff239c4c7f908d9c640a95d68e",
-                        "storageGroup": "main",
-                        "categoryId": 2,
-                        "propertyType": "String",
-                        "apiName": "engineNumber"
-                    },
-                    {
-                        "displayName": "发动机名称",
+                        "apiName": "enginename",
+                        "categoryId": 82,
                         "description": "发动机的名称",
+                        "displayName": "发动机名称",
                         "isPrimaryKey": false,
                         "isTitleKey": false,
-                        "uniqueIdentifier": "51ef71aa4938489e9e22531462d59a57",
-                        "ontologyUniqueIdentifier": "d58eecff239c4c7f908d9c640a95d68e",
-                        "storageGroup": "main",
-                        "categoryId": 2,
+                        "ontologyUniqueIdentifier": "246ef68e87524c33911b92af900700f9",
                         "propertyType": "String",
-                        "apiName": "enginename"
-                    }
-                ],
-                "children": [
-                    {
-                        "categoryId": 5,
-                        "name": "重量排水"
+                        "storageGroup": "main",
+                        "uniqueIdentifier": "522032654850421b96b76210d7a36886"
                     },
                     {
-                        "categoryId": 4,
-                        "name": "尺度"
+                        "apiName": "engineNumber",
+                        "categoryId": 82,
+                        "description": "发动机的出厂编号",
+                        "displayName": "发动机编号",
+                        "isPrimaryKey": false,
+                        "isTitleKey": false,
+                        "ontologyUniqueIdentifier": "246ef68e87524c33911b92af900700f9",
+                        "propertyType": "String",
+                        "storageGroup": "main",
+                        "uniqueIdentifier": "0b4d68446af14ee8a9d659fa12b1f1f1"
                     }
                 ]
             }
+        ],
+        "metadataSchema": {
+            "children": [
+                {
+                    "name": "型号2",
+                    "parentId": 381,
+                    "schemaId": 382,
+                    "value": "k1,k2,k3",
+                    "valueType": "ENUM"
+                }
+            ],
+            "name": "型号",
+            "parentId": 0,
+            "schemaId": 381,
+            "valueType": "INPUT"
+        },
+        "name": "全部属性",
+        "propertyInfos": [
+            {
+                "apiName": "fjsynx",
+                "categoryId": 80,
+                "defaultValue": "",
+                "description": "飞机使用年限miaosh",
+                "displayName": "飞机使用年限",
+                "isPrimaryKey": false,
+                "isTitleKey": false,
+                "ontologyUniqueIdentifier": "246ef68e87524c33911b92af900700f9",
+                "propertyType": "String",
+                "storageGroup": "main",
+                "uniqueIdentifier": "0b7845a5ac8f4784a937efa9230b3b56"
+            },
+            {
+                "apiName": "as",
+                "categoryId": 80,
+                "defaultValue": "",
+                "description": "",
+                "displayName": "ss",
+                "isPrimaryKey": false,
+                "isTitleKey": false,
+                "ontologyUniqueIdentifier": "246ef68e87524c33911b92af900700f9",
+                "propertyType": "String",
+                "storageGroup": "type",
+                "uniqueIdentifier": "d91e2b85c135448b8591a7f2a1ab98dd"
+            }
         ]
-    }
+    },
+    "message": "SUCCESS"
 }
 ```
 

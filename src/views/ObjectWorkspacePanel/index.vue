@@ -279,6 +279,7 @@ function handleAction(action: string, item?: OntologyObjectItem) {
     if (spaceDisplayName.value.trim()) query.spaceName = spaceDisplayName.value.trim();
     if (route.query.from === "theme-space-management") query.from = "theme-space-management";
     if (item.displayName.trim()) query.objectName = item.displayName.trim();
+    if (item.source?.trim()) query.objectSource = item.source.trim();
     if (browseOnly.value) {
       void router.push({ name: "EntityBrowsingObjectProfile", params: { spaceId: spaceId.value, objectId: item.id }, query: { ...route.query, ...query } });
       return;

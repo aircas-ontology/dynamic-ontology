@@ -37,6 +37,8 @@
             <el-select
               :model-value="blackboardObjectKeys[group.objectId] ?? ''"
               filterable
+              remote
+              :remote-method="(query: string) => emit('ensure-instances', group.objectId, String(query ?? ''))"
               clearable
               allow-create
               default-first-option
@@ -108,6 +110,8 @@
                   <el-select
                     :model-value="nodeDrafts[block.nodeId]?.inputParams[param.key]?.entityPrimaryKey ?? ''"
                     filterable
+                    remote
+                    :remote-method="(query: string) => emit('ensure-instances', param.objectIdentifier, String(query ?? ''))"
                     clearable
                     allow-create
                     default-first-option
@@ -152,6 +156,8 @@
                   v-else
                   :model-value="nodeDrafts[block.nodeId]?.inputParams[param.key]?.entityPrimaryKey ?? ''"
                   filterable
+                  remote
+                  :remote-method="(query: string) => emit('ensure-instances', param.objectIdentifier, String(query ?? ''))"
                   clearable
                   allow-create
                   default-first-option
@@ -179,6 +185,8 @@
                 <el-select
                   :model-value="nodeDrafts[block.nodeId]?.entityPrimaryKeys.from ?? ''"
                   filterable
+                  remote
+                  :remote-method="(query: string) => emit('ensure-instances', block.ends!.from, String(query ?? ''))"
                   clearable
                   allow-create
                   default-first-option
@@ -201,6 +209,8 @@
                 <el-select
                   :model-value="nodeDrafts[block.nodeId]?.entityPrimaryKeys.to ?? ''"
                   filterable
+                  remote
+                  :remote-method="(query: string) => emit('ensure-instances', block.ends!.to, String(query ?? ''))"
                   clearable
                   allow-create
                   default-first-option
@@ -226,6 +236,8 @@
                       : nodeDrafts[block.nodeId]?.entityPrimaryKeys[objectId] || ''
                   "
                   filterable
+                  remote
+                  :remote-method="(query: string) => emit('ensure-instances', objectId, String(query ?? ''))"
                   clearable
                   allow-create
                   default-first-option
@@ -267,6 +279,8 @@
                     <el-select
                       :model-value="nodeDrafts[block.nodeId]?.outputParams[outputMapKey(target)]?.entityPrimaryKey ?? ''"
                       filterable
+                      remote
+                      :remote-method="(query: string) => emit('ensure-instances', target.objectIdentifier || '', String(query ?? ''))"
                       clearable
                       allow-create
                       default-first-option
@@ -381,7 +395,7 @@ const emit = defineEmits<{
   "load-plan": [];
   "run-test": [];
   "clear-logs": [];
-  "ensure-instances": [objectId: string];
+  "ensure-instances": [objectId: string, keyword?: string];
   "ensure-group-rows": [objectId: string, storageGroup: string, entityPrimaryKey?: string];
   "update-blackboard-instance": [objectId: string, value: string];
   "update-blackboard-group-row": [objectId: string, storageGroup: string, value: string];

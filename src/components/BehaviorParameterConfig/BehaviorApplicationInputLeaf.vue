@@ -39,6 +39,11 @@
                     ''
               "
               filterable
+              remote
+              :remote-method="
+                (query: string) =>
+                  controller.searchApplicationOntologyEntities(controller.resolveApplicationRequestParamKey(leafRow), String(query ?? ''), 'input')
+              "
               clearable
               :loading="controller.findApplicationOntologyPicker(controller.resolveApplicationRequestParamKey(leafRow), 'input')?.loading"
               :placeholder="`请选择 ${leafRow.propertyDisplayName || leafRow.paramName || '实例'}`"

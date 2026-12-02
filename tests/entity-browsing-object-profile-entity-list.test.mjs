@@ -231,6 +231,8 @@ test("object profile entity list tab mounts API list component", () => {
 
 test("object profile standard usage loads space-management attribute tree readonly", () => {
   const source = readSource("../src/views/EntityBrowsingObjectProfile/components/ObjectProfileStandardUsage.vue");
+  const dialogSource = readSource("../src/views/EntityBrowsingObjectProfile/components/ObjectProfilePropertyMetadataViewDialog.vue");
+  const typeSource = readSource("../src/types/apis/getOntologyObjectArrTypeTreeType.ts");
   assert.match(source, /getOntologyObjectArrTypeTreeInterface/);
   assert.match(source, /mapCategoryTreeNode/);
   assert.match(source, /collectPropertyItemsFromTree/);
@@ -244,14 +246,36 @@ test("object profile standard usage loads space-management attribute tree readon
   assert.match(source, /label="是否引用标准"/);
   assert.match(source, /label="标准名称"/);
   assert.match(source, /label="标准符合度"/);
+  assert.match(source, /label="操作"/);
+  assert.match(source, /查看元数据/);
+  assert.match(source, /ObjectProfilePropertyMetadataViewDialog/);
+  assert.match(source, /metadataSchema/);
   assert.match(source, /referencesStandard: false/);
   assert.match(source, /complianceLabel: "—"/);
   assert.match(source, /正在加载属性分类/);
   assert.match(source, /暂无匹配属性/);
+  assert.match(typeSource, /metadataSchema/);
+  assert.match(typeSource, /OntologyObjectArrTypeMetadataSchemaNode/);
+  assert.match(dialogSource, /查看元数据/);
+  assert.match(dialogSource, /parseMetadataSchema/);
+  assert.match(dialogSource, /resolveAttributeMetadataSelectionEcho/);
+  assert.match(dialogSource, /@\/utils\/metadata\//);
+  assert.doesNotMatch(dialogSource, /collapse-tags/);
   assert.doesNotMatch(source, /resolveEntityBrowsingObjectProfileStandardUsage/);
   assert.doesNotMatch(source, /label="主键"|label="API"|label="存储分组"|label="默认值"|label="名称键"/);
-  assert.doesNotMatch(source, /创建分类|添加子分类|关联数据源|元数据管理|编辑属性|删除属性|label="操作"/);
+  assert.doesNotMatch(source, /创建分类|添加子分类|关联数据源|元数据管理|编辑属性|删除属性/);
   assert.doesNotMatch(source, /\$emit\('create-attribute'|\$emit\('edit-attribute'|\$emit\('remove-attribute'/);
+});
+
+test("metadata utils are promoted under src/utils/metadata", () => {
+  const adapter = readSource("../src/utils/metadata/metadataSchemaAdapter.ts");
+  const operations = readSource("../src/utils/metadata/metadataOperations.ts");
+  const selection = readSource("../src/utils/metadata/attributeMetadataSelection.ts");
+  const panelAdapter = readSource("../src/views/OntologyObjectAttributePanel/utils/metadataSchemaAdapter.ts");
+  assert.match(adapter, /export function parseMetadataSchema/);
+  assert.match(operations, /export function buildMetadataTree/);
+  assert.match(selection, /export function resolveAttributeMetadataSelectionEcho/);
+  assert.match(panelAdapter, /\.\.\/\.\.\/\.\.\/utils\/metadata\/metadataSchemaAdapter\.ts/);
 });
 
 test("entity list mock fixture exposes Chinese property columns", () => {

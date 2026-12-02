@@ -35,6 +35,9 @@
           <template #default="{ row }">{{ row.isPrimary ? "是" : "否" }}</template>
         </el-table-column>
         <el-table-column prop="apiName" label="API" min-width="150" show-overflow-tooltip />
+        <el-table-column v-if="showStandardNameColumn" label="标准名称" min-width="120">
+          <template #default>--</template>
+        </el-table-column>
         <el-table-column prop="storageGroup" label="存储分组" width="120" />
         <el-table-column label="默认值" min-width="110" show-overflow-tooltip>
           <template #default="{ row }">{{ row.defaultValue || "—" }}</template>
@@ -68,6 +71,8 @@ defineProps<{
   attributeError: string;
   dataSourceOpening: boolean;
   visibleAttributes: OntologyAttributeItem[];
+  /** 资产构建来源对象时展示「标准名称」列。 */
+  showStandardNameColumn?: boolean;
 }>();
 
 defineEmits<{

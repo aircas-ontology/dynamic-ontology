@@ -35,6 +35,8 @@ export interface OntologyObjectItem {
   createdAt: string;
   iconUrl: string;
   metrics: OntologyObjectMetrics;
+  /** 对象来源，例如资产构建 ASSET_BUILD。 */
+  source?: string;
 }
 
 export interface OntologyObjectCreateDraft {

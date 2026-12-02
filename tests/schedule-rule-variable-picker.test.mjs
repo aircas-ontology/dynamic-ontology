@@ -113,6 +113,21 @@ test("variable picker queries current-space properties and preserves selected in
   assert.deepEqual(state.instances.value, [{ id: "12", label: "12" }]);
 });
 
+test("variable picker instance search passes keyword to entity list api", async () => {
+  const queries = [];
+  const { state } = createPickerHarness({
+    ...apis,
+    getOntologyEntitiesInterface: async (query) => {
+      queries.push(query);
+      return { code: 200, data: { records: [{ primaryKey: 7, displayName: "命中" }], total: 1, size: 100, current: 1 } };
+    },
+  });
+  await state.fetchVariableInstances("ship", "命中");
+  assert.equal(queries.length, 1);
+  assert.equal(queries[0].keyword, "命中");
+  assert.deepEqual(state.instances.value, [{ id: "7", label: "命中" }]);
+});
+
 test("non-main storage group loads data rows and clears them when cancelled", async () => {
   const queries = [];
   const { state } = createPickerHarness({

@@ -73,6 +73,9 @@
         :instance-groups="instanceGroups"
         :selected-instance-ids="selectedInstanceIds"
         @update:selected-instance-ids="emit('update:selectedInstanceIds', $event)"
+        @update:keyword-draft="handleInstanceKeywordDraft"
+        @search="handleInstanceSearch"
+        @reset-search="handleInstanceResetSearch"
         @page-change="handleInstancePageChange"
         @page-size-change="handleInstancePageSizeChange"
         @retry="handleInstanceRetry"
@@ -331,6 +334,9 @@ const emit = defineEmits<{
   "instance-page-change": [objectId: string, page: number];
   "instance-page-size-change": [objectId: string, pageSize: number];
   "instance-retry": [objectId: string];
+  "instance-keyword-draft": [objectId: string, keywordDraft: string];
+  "instance-search": [objectId: string];
+  "instance-reset-search": [objectId: string];
   selectObjectProperties: [objectId: string];
   selectAllProperties: [];
   clearProperties: [];
@@ -403,6 +409,21 @@ function handleInstancePageSizeChange(objectId: string, pageSize: number) {
 /** @description 转发对象实例重试操作。 @param objectId 对象标识。 */
 function handleInstanceRetry(objectId: string) {
   emit("instance-retry", objectId);
+}
+
+/** @description 转发对象实例搜索草稿。 @param objectId 对象标识。 @param keywordDraft 搜索草稿。 */
+function handleInstanceKeywordDraft(objectId: string, keywordDraft: string) {
+  emit("instance-keyword-draft", objectId, keywordDraft);
+}
+
+/** @description 转发对象实例关键字查询。 @param objectId 对象标识。 */
+function handleInstanceSearch(objectId: string) {
+  emit("instance-search", objectId);
+}
+
+/** @description 转发对象实例搜索重置。 @param objectId 对象标识。 */
+function handleInstanceResetSearch(objectId: string) {
+  emit("instance-reset-search", objectId);
 }
 
 /**

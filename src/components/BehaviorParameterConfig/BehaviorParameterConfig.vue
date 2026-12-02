@@ -55,6 +55,8 @@
                     class="behavior-test-dialog__entity-select"
                     :model-value="group.selectedFromRowKey"
                     filterable
+                    remote
+                    :remote-method="searchFromEntities"
                     clearable
                     :loading="fromEntityLoading"
                     :placeholder="`请选择 ${ontologyNameFrom || 'From'} 实例`"
@@ -84,6 +86,8 @@
                     class="behavior-test-dialog__entity-select"
                     :model-value="group.selectedToRowKey"
                     filterable
+                    remote
+                    :remote-method="searchToEntities"
                     clearable
                     :loading="toEntityLoading"
                     :placeholder="`请选择 ${ontologyNameTo || 'To'} 实例`"
@@ -159,6 +163,8 @@
                   :model-value="selectedFromEntityRowKeys"
                   multiple
                   filterable
+                  remote
+                  :remote-method="searchFromEntities"
                   clearable
                   :loading="fromEntityLoading"
                   :placeholder="`请选择 ${ontologyNameFrom || 'From'} 实例`"
@@ -184,6 +190,8 @@
                   :model-value="selectedToEntityRowKeys"
                   multiple
                   filterable
+                  remote
+                  :remote-method="searchToEntities"
                   clearable
                   :loading="toEntityLoading"
                   :placeholder="`请选择 ${ontologyNameTo || 'To'} 实例`"
@@ -249,6 +257,10 @@
                   class="behavior-test-dialog__entity-select"
                   :model-value="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.selectedRowKeys[0] || ''"
                   filterable
+                  remote
+                  :remote-method="
+                    (query: string) => searchApplicationOntologyEntities(resolveApplicationRequestParamKey(leafRow), String(query ?? ''), 'output')
+                  "
                   clearable
                   :loading="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.loading"
                   :placeholder="`请选择 ${leafRow.propertyDisplayName || leafRow.paramName || '实例'}`"
@@ -307,6 +319,17 @@
 
       <section v-if="!relationContextLoading && !relationContextError" class="behavior-test-dialog__section">
         <h4 class="behavior-test-dialog__section-title">选择 {{ ontologyNameFrom || "From" }} 实例</h4>
+        <div class="behavior-test-dialog__entity-search">
+          <el-input
+            v-model="fromEntityKeywordDraft"
+            clearable
+            placeholder="搜索实例"
+            aria-label="搜索 From 实例"
+            @keyup.enter="searchFromEntities(fromEntityKeywordDraft)"
+          />
+          <el-button @click="searchFromEntities('')">重置</el-button>
+          <el-button type="primary" @click="searchFromEntities(fromEntityKeywordDraft)">查询</el-button>
+        </div>
         <p v-if="fromEntityLoading" class="behavior-test-dialog__state" role="status">正在加载实体列表…</p>
         <p v-else-if="fromEntityError" class="behavior-test-dialog__state" role="alert">{{ fromEntityError }}</p>
         <template v-else>
@@ -349,6 +372,17 @@
 
       <section v-if="!relationContextLoading && !relationContextError" class="behavior-test-dialog__section">
         <h4 class="behavior-test-dialog__section-title">选择 {{ ontologyNameTo || "To" }} 实例</h4>
+        <div class="behavior-test-dialog__entity-search">
+          <el-input
+            v-model="toEntityKeywordDraft"
+            clearable
+            placeholder="搜索实例"
+            aria-label="搜索 To 实例"
+            @keyup.enter="searchToEntities(toEntityKeywordDraft)"
+          />
+          <el-button @click="searchToEntities('')">重置</el-button>
+          <el-button type="primary" @click="searchToEntities(toEntityKeywordDraft)">查询</el-button>
+        </div>
         <p v-if="toEntityLoading" class="behavior-test-dialog__state" role="status">正在加载实体列表…</p>
         <p v-else-if="toEntityError" class="behavior-test-dialog__state" role="alert">{{ toEntityError }}</p>
         <template v-else>
@@ -389,13 +423,15 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, reactive, toRefs } from "vue";
+import { computed, reactive, ref, toRefs } from "vue";
 import type { useBehaviorParameters } from "@/composables/behavior/useBehaviorParameters";
 import type { SpaceBehaviorActionInfoViewParamRow } from "@/types";
 import BehaviorApplicationInputLeaf from "./BehaviorApplicationInputLeaf.vue";
 import BehaviorApplicationParamTree from "./BehaviorApplicationParamTree.vue";
 
 const props = defineProps<{ controller: ReturnType<typeof useBehaviorParameters>; readonly?: boolean }>();
+const fromEntityKeywordDraft = ref("");
+const toEntityKeywordDraft = ref("");
 
 /**
  * @description 将可空叶子行包装为单元素数组，便于模板 v-for 绑定。
@@ -459,6 +495,9 @@ const {
   listApplicationOntologySelectOptions,
   formatApplicationEntityOptionLabel,
   changeApplicationOntologyEntityPage,
+  searchApplicationOntologyEntities,
+  searchFromEntities,
+  searchToEntities,
   applicationInputMode,
   applicationTestGroups,
   addApplicationTestGroup,
@@ -625,6 +664,16 @@ function retryParameterConfig(): void {
 }
 .behavior-test-dialog__table {
   width: 100%;
+}
+.behavior-test-dialog__entity-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.behavior-test-dialog__entity-search .el-input {
+  width: min(240px, 100%);
 }
 .behavior-test-dialog__pagination {
   display: flex;

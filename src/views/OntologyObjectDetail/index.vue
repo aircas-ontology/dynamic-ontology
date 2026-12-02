@@ -78,6 +78,8 @@ function openTab(tab: OntologyObjectDetailTab) {
   query.spaceType = spaceType.value;
   if (route.query.from === "theme-space-management") query.from = "theme-space-management";
   if (objectName.value && !objectName.value.startsWith("对象 ")) query.objectName = objectName.value;
+  const objectSource = route.query.objectSource;
+  if (typeof objectSource === "string" && objectSource.trim()) query.objectSource = objectSource.trim();
   void router.push({
     name: routeNameForObjectDetailTab(tab),
     params: { objectId: objectId.value },

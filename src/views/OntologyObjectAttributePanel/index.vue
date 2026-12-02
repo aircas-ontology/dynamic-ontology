@@ -24,6 +24,7 @@
       :attribute-error="attributeError"
       :data-source-opening="dataSourceOpening"
       :visible-attributes="visibleAttributes"
+      :show-standard-name-column="showStandardNameColumn"
       @update:attribute-search="attributeSearch = $event"
       @open-metadata-manage="metadataDialogVisible = true"
       @open-data-source="openDataSource"
@@ -177,6 +178,11 @@ interface PropertyBindPayload {
 }
 
 const route = useRoute();
+/** @description 资产构建来源对象时在属性表展示「标准名称」列。 */
+const showStandardNameColumn = computed(() => {
+  const objectSource = route.query.objectSource;
+  return typeof objectSource === "string" && objectSource.trim() === "ASSET_BUILD";
+});
 const selectedCategoryId = ref("all");
 const metadataDialogVisible = ref(false);
 let categoryApi: ReturnType<typeof useAttributeCategoryTree>;

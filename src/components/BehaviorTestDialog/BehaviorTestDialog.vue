@@ -111,6 +111,8 @@
                 class="behavior-test-dialog__entity-select"
                 :model-value="selectedEntityRowKey"
                 filterable
+                remote
+                :remote-method="searchEntityList"
                 clearable
                 :loading="entityLoading"
                 placeholder="不选则查询全部实例"
@@ -149,6 +151,8 @@
                   class="behavior-test-dialog__entity-select"
                   :model-value="picker.selectedRowKey"
                   filterable
+                  remote
+                  :remote-method="(query: string) => searchBasicFunctionMultiEntityList(picker.ontologyUniqueIdentifier, String(query ?? ''))"
                   clearable
                   :loading="picker.loading"
                   placeholder="不选则查询全部实例"
@@ -189,6 +193,8 @@
                 class="behavior-test-dialog__entity-select"
                 :model-value="selectedWriteBackEntityRowKey"
                 filterable
+                remote
+                :remote-method="searchWriteBackEntityList"
                 clearable
                 :loading="writeBackEntityLoading"
                 placeholder="请选择回写目标实例"
@@ -273,6 +279,17 @@
 
         <section v-if="isAttributeValueTest" class="behavior-test-dialog__section">
           <h4 class="behavior-test-dialog__section-title">选择实体实例</h4>
+          <div class="behavior-test-dialog__entity-search">
+            <el-input
+              v-model="entityKeywordDraft"
+              clearable
+              placeholder="搜索实例"
+              aria-label="搜索实体实例"
+              @keyup.enter="searchEntityList(entityKeywordDraft)"
+            />
+            <el-button @click="searchEntityList('')">重置</el-button>
+            <el-button type="primary" @click="searchEntityList(entityKeywordDraft)">查询</el-button>
+          </div>
           <p v-if="entityLoading" class="behavior-test-dialog__state" role="status">正在加载实体列表…</p>
           <p v-else-if="entityError" class="behavior-test-dialog__state" role="alert">{{ entityError }}</p>
           <template v-else>
@@ -441,6 +458,7 @@ interface BasicFunctionMultiEntityPickerState {
   total: number;
   page: number;
   pageSize: number;
+  keyword: string;
   loading: boolean;
   error: string;
   selectedRowKey: string;
@@ -549,6 +567,8 @@ const entityRows = ref<BehaviorTestEntityRow[]>([]);
 const entityTotal = ref(0);
 const entityPage = ref(1);
 const entityPageSize = ref(10);
+const entityKeyword = ref("");
+const entityKeywordDraft = ref("");
 const selectedEntityRowKey = ref("");
 let entityLoadToken = 0;
 /** 应用行为测试成功后展示的接口 data 文本。 */
@@ -574,6 +594,7 @@ const writeBackEntityRows = ref<BehaviorTestEntityRow[]>([]);
 const writeBackEntityTotal = ref(0);
 const writeBackEntityPage = ref(1);
 const writeBackEntityPageSize = ref(10);
+const writeBackEntityKeyword = ref("");
 const selectedWriteBackEntityRowKey = ref("");
 const selectedWriteBackEntitySnapshot = ref<BehaviorTestEntityRow | null>(null);
 let writeBackEntityLoadToken = 0;
@@ -891,6 +912,8 @@ function clearEntityListState(): void {
   entityTotal.value = 0;
   entityError.value = "";
   entityLoading.value = false;
+  entityKeyword.value = "";
+  entityKeywordDraft.value = "";
   selectedEntityRowKey.value = "";
   selectedEntitySnapshot.value = null;
 }
@@ -966,6 +989,7 @@ function clearBasicFunctionWriteBackEntityState(): void {
   writeBackEntityError.value = "";
   writeBackEntityLoading.value = false;
   writeBackEntityPage.value = 1;
+  writeBackEntityKeyword.value = "";
   selectedWriteBackEntityRowKey.value = "";
   selectedWriteBackEntitySnapshot.value = null;
 }
@@ -1214,6 +1238,7 @@ function createBasicFunctionMultiEntityPickerState(ontologyUniqueIdentifier: str
     total: 0,
     page: 1,
     pageSize: 10,
+    keyword: "",
     loading: false,
     error: "",
     selectedRowKey: "",
@@ -1283,10 +1308,12 @@ async function loadBasicFunctionMultiEntityList(ontologyUniqueIdentifier: string
   picker.loading = true;
   picker.error = "";
   try {
+    const keyword = picker.keyword.trim();
     const response = await getOntologyEntitiesInterface({
       ontologyUniqueIdentifier: ontologyId,
       pageNum: picker.page,
       pageSize: picker.pageSize,
+      ...(keyword ? { keyword } : {}),
     });
     if (picker.loadToken !== requestToken) return;
     if (response.code !== 200 || !response.data) throw new Error(response.message || "实体列表加载失败");
@@ -1362,10 +1389,12 @@ async function loadBasicFunctionWriteBackEntityList(): Promise<void> {
   writeBackEntityLoading.value = true;
   writeBackEntityError.value = "";
   try {
+    const keyword = writeBackEntityKeyword.value.trim();
     const response = await getOntologyEntitiesInterface({
       ontologyUniqueIdentifier,
       pageNum: writeBackEntityPage.value,
       pageSize: writeBackEntityPageSize.value,
+      ...(keyword ? { keyword } : {}),
     });
     if (requestToken !== writeBackEntityLoadToken) return;
     if (response.code !== 200 || !response.data) throw new Error(response.message || "回写实体列表加载失败");
@@ -1625,10 +1654,12 @@ async function loadEntityList(): Promise<void> {
   entityLoading.value = true;
   entityError.value = "";
   try {
+    const keyword = entityKeyword.value.trim();
     const response = await getOntologyEntitiesInterface({
       ontologyUniqueIdentifier,
       pageNum: entityPage.value,
       pageSize: entityPageSize.value,
+      ...(keyword ? { keyword } : {}),
     });
     if (requestToken !== entityLoadToken) return;
     if (response.code !== 200 || !response.data) throw new Error(response.message || "实体列表加载失败");
@@ -1718,6 +1749,41 @@ function changeEntityPageSize(size: number): void {
   entityPageSize.value = size;
   entityPage.value = 1;
   void loadEntityList();
+}
+
+/**
+ * @description 按关键字从第 1 页重新加载实体列表（下拉 remote 与表格查询共用）。
+ * @param keyword 搜索关键字。
+ */
+function searchEntityList(keyword: string): void {
+  entityKeyword.value = keyword.trim();
+  entityKeywordDraft.value = entityKeyword.value;
+  entityPage.value = 1;
+  void loadEntityList();
+}
+
+/**
+ * @description 按关键字从第 1 页重新加载多对象实体下拉列表。
+ * @param ontologyUniqueIdentifier 对象唯一标识。
+ * @param keyword 搜索关键字。
+ */
+function searchBasicFunctionMultiEntityList(ontologyUniqueIdentifier: string, keyword: string): void {
+  const ontologyId = ontologyUniqueIdentifier.trim();
+  const picker = basicFunctionMultiEntityPickers.value.find((item) => item.ontologyUniqueIdentifier === ontologyId);
+  if (!picker) return;
+  picker.keyword = keyword.trim();
+  picker.page = 1;
+  void loadBasicFunctionMultiEntityList(ontologyId);
+}
+
+/**
+ * @description 按关键字从第 1 页重新加载回写目标实体列表。
+ * @param keyword 搜索关键字。
+ */
+function searchWriteBackEntityList(keyword: string): void {
+  writeBackEntityKeyword.value = keyword.trim();
+  writeBackEntityPage.value = 1;
+  void loadBasicFunctionWriteBackEntityList();
 }
 
 /**
@@ -2340,6 +2406,16 @@ watch(
 }
 .behavior-test-dialog__table {
   width: 100%;
+}
+.behavior-test-dialog__entity-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.behavior-test-dialog__entity-search .el-input {
+  width: min(240px, 100%);
 }
 .behavior-test-dialog__pagination {
   display: flex;

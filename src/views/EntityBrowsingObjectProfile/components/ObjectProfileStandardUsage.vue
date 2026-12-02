@@ -88,9 +88,16 @@
           <el-table-column label="标准符合度" width="120">
             <template #default="{ row }">{{ formatCompliance(row.compliancePercent) }}</template>
           </el-table-column>
+          <el-table-column label="操作" width="120" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="openPropertyMetadataView(asStandardDisplayRow(row))">查看元数据</el-button>
+            </template>
+          </el-table-column>
         </el-table>
       </div>
     </div>
+
+    <ObjectProfilePropertyMetadataViewDialog v-model="metadataViewVisible" :metadata-schema="cachedMetadataSchema" :metadata="metadataViewSource" />
   </section>
 </template>
 
@@ -100,7 +107,7 @@ import { FolderOpened } from "@element-plus/icons-vue";
 import type { ElTree } from "element-plus";
 import { getOntologyObjectArrTypeTreeInterface } from "@/apis";
 import AircasLoading from "@/components/AircasLoading.vue";
-import type { OntologyAttributeCategoryNode, OntologyAttributeItem, OntologyAttributeTreeNode } from "@/types";
+import type { OntologyAttributeCategoryNode, OntologyAttributeItem, OntologyAttributeTreeNode, OntologyObjectArrTypeMetadataSchemaNode } from "@/types";
 import {
   collectPropertyItemsFromTree,
   filterCategoryNode,
@@ -108,6 +115,7 @@ import {
   isCategoryNode,
   mapCategoryTreeNode,
 } from "@/views/OntologyObjectAttributePanel/utils/attributePanelHelpers";
+import ObjectProfilePropertyMetadataViewDialog from "./ObjectProfilePropertyMetadataViewDialog.vue";
 
 const props = defineProps<{
   objectId: string;
@@ -122,6 +130,9 @@ const selectedCategoryId = ref("all");
 const treeLoading = ref(false);
 const treeError = ref("");
 const treeEmpty = ref(false);
+const cachedMetadataSchema = ref<OntologyObjectArrTypeMetadataSchemaNode | OntologyObjectArrTypeMetadataSchemaNode[] | null>(null);
+const metadataViewVisible = ref(false);
+const metadataViewSource = ref<Record<string, unknown>>({});
 let loadGeneration = 0;
 
 const selectedCategoryName = computed(() => {
@@ -154,6 +165,7 @@ interface StandardDisplayRow {
   referencesStandard: boolean;
   standardName: string;
   compliancePercent: number | null;
+  metadata: Record<string, unknown>;
 }
 
 const displayRows = computed<StandardDisplayRow[]>(() =>
@@ -165,6 +177,7 @@ const displayRows = computed<StandardDisplayRow[]>(() =>
     referencesStandard: false,
     standardName: "",
     compliancePercent: null,
+    metadata: item.metadata ?? {},
   })),
 );
 
@@ -184,6 +197,48 @@ function formatCompliance(value: number | null): string {
 }
 
 /**
+ * @description 将 el-table 行收窄为标准应用表格行。
+ * @param row 表格行。
+ * @returns 标准应用行。
+ */
+function asStandardDisplayRow(row: unknown): StandardDisplayRow {
+  if (!row || typeof row !== "object") {
+    return {
+      id: "",
+      name: "—",
+      dataType: "—",
+      description: "",
+      referencesStandard: false,
+      standardName: "",
+      compliancePercent: null,
+      metadata: {},
+    };
+  }
+  const source = row as Record<string, unknown>;
+  const metadata =
+    source.metadata && typeof source.metadata === "object" && !Array.isArray(source.metadata) ? (source.metadata as Record<string, unknown>) : {};
+  return {
+    id: typeof source.id === "string" ? source.id : "",
+    name: typeof source.name === "string" ? source.name : "—",
+    dataType: typeof source.dataType === "string" ? source.dataType : "—",
+    description: typeof source.description === "string" ? source.description : "",
+    referencesStandard: source.referencesStandard === true,
+    standardName: typeof source.standardName === "string" ? source.standardName : "",
+    compliancePercent: typeof source.compliancePercent === "number" ? source.compliancePercent : null,
+    metadata,
+  };
+}
+
+/**
+ * @description 打开属性元数据只读查看弹框。
+ * @param row 当前属性行。
+ */
+function openPropertyMetadataView(row: StandardDisplayRow) {
+  metadataViewSource.value = row.metadata ?? {};
+  metadataViewVisible.value = true;
+}
+
+/**
  * @description 查询当前对象的属性分类树并更新左侧分类与右侧属性列表。
  */
 async function loadAttributeCategoryTree() {
@@ -191,6 +246,7 @@ async function loadAttributeCategoryTree() {
   const current = ++loadGeneration;
   if (!ontologyUniqueIdentifier) {
     categories.value = [];
+    cachedMetadataSchema.value = null;
     selectedCategoryId.value = "all";
     treeEmpty.value = true;
     treeError.value = "缺少对象标识，无法加载属性分类。";
@@ -206,10 +262,12 @@ async function loadAttributeCategoryTree() {
     if (response.code !== 200) throw new Error(response.message || "属性分类查询失败");
     if (!response.data) {
       categories.value = [];
+      cachedMetadataSchema.value = null;
       selectedCategoryId.value = "all";
       treeEmpty.value = true;
       return;
     }
+    cachedMetadataSchema.value = response.data.metadataSchema ?? null;
     const root = mapCategoryTreeNode(response.data);
     categories.value = [root];
     selectedCategoryId.value = root.isRoot ? "all" : root.id;
@@ -217,6 +275,7 @@ async function loadAttributeCategoryTree() {
   } catch (cause) {
     if (current !== loadGeneration) return;
     categories.value = [];
+    cachedMetadataSchema.value = null;
     selectedCategoryId.value = "all";
     treeEmpty.value = false;
     treeError.value = cause instanceof Error && cause.message.trim() ? cause.message : "属性分类查询失败，请重试。";
@@ -244,6 +303,8 @@ watch(
     categorySearch.value = "";
     attributeSearch.value = "";
     selectedCategoryId.value = "all";
+    metadataViewVisible.value = false;
+    metadataViewSource.value = {};
     await loadAttributeCategoryTree();
     await nextTick();
     treeRef.value?.filter("");

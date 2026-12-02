@@ -243,7 +243,11 @@ export type { GetOntologyLinkByUniqueIdentifierData, GetOntologyLinkByUniqueIden
 export type { GetOntologyLinkListData, GetOntologyLinkListObject, GetOntologyLinkListParams, GetOntologyLinkListRecord } from "./apis/getOntologyLinkListType";
 export type { GetOntologyMetaByObjectIdData, GetOntologyMetaByObjectIdParams } from "./apis/getOntologyMetaByObjectIdType";
 export type { GetOntologyMetaStatisticData, GetOntologyMetaStatisticParams, OntologyMetaStatisticVO } from "./apis/getOntologyMetaStatisticType";
-export type { GetOntologyObjectArrTypeTreeData, GetOntologyObjectArrTypeTreeParams } from "./apis/getOntologyObjectArrTypeTreeType";
+export type {
+  GetOntologyObjectArrTypeTreeData,
+  GetOntologyObjectArrTypeTreeParams,
+  OntologyObjectArrTypeMetadataSchemaNode,
+} from "./apis/getOntologyObjectArrTypeTreeType";
 export type { GetOntologyObjectByCategoryIdData, GetOntologyObjectByCategoryIdParams, OntologyObjectQueryItem } from "./apis/getOntologyObjectByCategoryIdType";
 export type { GetOntologyOverviewCountData, OverviewCountVO } from "./apis/getOntologyOverviewCountType";
 export type { GetOntologyPropertyByCategoryIdData, GetOntologyPropertyByCategoryIdParams } from "./apis/getOntologyPropertyByCategoryIdType";

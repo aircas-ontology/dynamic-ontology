@@ -199,7 +199,19 @@ const GUIDE_RELATION_LINKS: readonly OntologyRelationCategoryLink[] = createGuid
  * @returns 演示实例分页响应。
  */
 export function queryGuideOntologyEntities(params: GetOntologyEntitiesParams): ApiResponse<GetOntologyEntitiesData> {
-  const records = GUIDE_ENTITY_RECORDS_BY_OBJECT_ID.get(params.ontologyUniqueIdentifier) ?? [];
+  const keyword = params.keyword?.trim().toLowerCase() ?? "";
+  const allRecords = GUIDE_ENTITY_RECORDS_BY_OBJECT_ID.get(params.ontologyUniqueIdentifier) ?? [];
+  const records = keyword
+    ? allRecords.filter((record) => {
+        const name = String(
+          (record as { name?: unknown; displayName?: unknown }).name ?? (record as { displayName?: unknown }).displayName ?? "",
+        ).toLowerCase();
+        const primaryKey = String(
+          (record as { entityPrimaryKey?: unknown; id?: unknown }).entityPrimaryKey ?? (record as { id?: unknown }).id ?? "",
+        ).toLowerCase();
+        return name.includes(keyword) || primaryKey.includes(keyword);
+      })
+    : allRecords;
   const pageSize = params.pageSize && params.pageSize > 0 ? params.pageSize : 10;
   const pageNum = params.pageNum && params.pageNum > 0 ? params.pageNum : 1;
   const start = (pageNum - 1) * pageSize;
@@ -212,7 +224,7 @@ export function queryGuideOntologyEntities(params: GetOntologyEntitiesParams): A
       total: records.length,
       size: pageSize,
       current: pageNum,
-      pages: Math.max(1, Math.ceil(records.length / pageSize)),
+      pages: Math.max(1, Math.ceil(records.length / pageSize) || 1),
     },
   };
 }

@@ -114,6 +114,17 @@ test("category tree mapper shows objects attached to the all-categories root", a
   );
 });
 
+test("category tree mapper passes ontologyMetaInfos source onto object items", async () => {
+  const mapperUrl = new URL("../src/views/ObjectWorkspacePanel/utils/mapOntologyCategoryTree.ts", import.meta.url);
+  const { mapOntologyCategorySections } = await import(mapperUrl.href);
+  const sections = mapOntologyCategorySections({
+    categoryId: 2,
+    name: "分类1",
+    ontologyMetaInfos: [{ uniqueIdentifier: "object-1", displayName: "对象1", source: "ASSET_BUILD" }],
+  });
+  assert.equal(sections[0]?.items[0]?.source, "ASSET_BUILD");
+});
+
 test("object workspace loads category tree api into the left tree and maps metadata sections", () => {
   const workspaceSource = readSource("../src/views/ObjectWorkspacePanel/composables/useOntologyObjectWorkspace.ts");
   assert.match(workspaceSource, /getOntologyCategoryTreeInterface/);

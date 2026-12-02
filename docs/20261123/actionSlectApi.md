@@ -30,7 +30,7 @@ apis 与 types 文件名自行语义化命名
 
 ## 请求方式
 
-- GET
+- POST
 
 ## 输入参数
 
@@ -47,11 +47,11 @@ apis 与 types 文件名自行语义化命名
 请求示例：
 
 ```http
-GET /ontology/action/selectable?ontologySpaceId=120&ontologyIdentifiers=obj.a,obj.b&functionApis=switch_test,fn.demo&propertyIdentifiers=prop.a,prop.b&linkIdentifiers=link.a,link.b
+POST /ontology/action/selectable?ontologySpaceId=120&ontologyIdentifiers=obj.a,obj.b&functionApis=switch_test,fn.demo&propertyIdentifiers=prop.a,prop.b&linkIdentifiers=link.a,link.b
 ```
 
 ```http
-GET /ontology/action/selectable?ontologySpaceId=120&ontologyIdentifiers=obj.a&ontologyIdentifiers=obj.b&functionApis=switch_test&functionApis=fn.demo&propertyIdentifiers=prop.a&propertyIdentifiers=prop.b&linkIdentifiers=link.a&linkIdentifiers=link.b
+POST /ontology/action/selectable?ontologySpaceId=120&ontologyIdentifiers=obj.a&ontologyIdentifiers=obj.b&functionApis=switch_test&functionApis=fn.demo&propertyIdentifiers=prop.a&propertyIdentifiers=prop.b&linkIdentifiers=link.a&linkIdentifiers=link.b
 ```
 
 ## 输出参数
@@ -215,7 +215,7 @@ import { request } from "@/utils/request";
 /**
  * @description 主题新建：按属性、关系、对象和函数查询已发布行为（同编号去重）。
  *
- * 请求方式：GET `/ontology/action/selectable`
+ * 请求方式：POST `/ontology/action/selectable`（参数走 query）。
  *
  * @param params 查询参数。
  * @param params.ontologySpaceId 对象空间 id，必填。
@@ -228,7 +228,7 @@ import { request } from "@/utils/request";
 export function getOntologyActionSelectableInterface(params: GetOntologyActionSelectableParams): Promise<ApiResponse<GetOntologyActionSelectableData>> {
   return request<GetOntologyActionSelectableData>({
     url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/action/selectable",
-    method: "get",
+    method: "post",
     params,
   });
 }

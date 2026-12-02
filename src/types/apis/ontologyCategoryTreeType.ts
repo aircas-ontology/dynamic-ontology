@@ -22,6 +22,8 @@ export interface OntologyCategoryMetaInfo {
   icon?: string;
   parentOntologyUniqueIdentifier?: string;
   parentOntologyDisplayName?: string;
+  /** 对象来源，例如资产构建 ASSET_BUILD。 */
+  source?: string;
 }
 
 /** 对象分类体系树节点；叶子可仅含 categoryId。 */

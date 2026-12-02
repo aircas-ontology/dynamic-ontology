@@ -207,6 +207,8 @@ export function useBehaviorParameters(
 
   const fromEntityPageSize = ref(10);
 
+  const fromEntityKeyword = ref("");
+
   const selectedFromEntityRowKeys = ref<string[]>([]);
 
   const selectedFromEntities = ref<BehaviorTestEntityRow[]>([]);
@@ -224,6 +226,8 @@ export function useBehaviorParameters(
   const toEntityPage = ref(1);
 
   const toEntityPageSize = ref(10);
+
+  const toEntityKeyword = ref("");
 
   const selectedToEntityRowKeys = ref<string[]>([]);
 
@@ -406,6 +410,7 @@ export function useBehaviorParameters(
     fromEntityLoading.value = false;
     fromEntityPage.value = 1;
     fromEntityPageSize.value = 10;
+    fromEntityKeyword.value = "";
     selectedFromEntityRowKeys.value = [];
     selectedFromEntities.value = [];
     toEntityRows.value = [];
@@ -414,6 +419,7 @@ export function useBehaviorParameters(
     toEntityLoading.value = false;
     toEntityPage.value = 1;
     toEntityPageSize.value = 10;
+    toEntityKeyword.value = "";
     selectedToEntityRowKeys.value = [];
     selectedToEntities.value = [];
   }
@@ -1748,10 +1754,12 @@ export function useBehaviorParameters(
     applicationOntologyLoadTokens[tokenKey] = requestToken;
     patchApplicationOntologyPicker(tokenKey, { loading: true, error: "" });
     try {
+      const keyword = picker.keyword?.trim() ?? "";
       const response = await getOntologyEntitiesInterface({
         ontologyUniqueIdentifier: ontologyId,
         pageNum: picker.page,
         pageSize: picker.pageSize,
+        ...(keyword ? { keyword } : {}),
       });
       if (applicationOntologyLoadTokens[tokenKey] !== requestToken) return;
       if (response.code !== 200 || !response.data) throw new Error(response.message || "实体列表加载失败");
@@ -1788,6 +1796,17 @@ export function useBehaviorParameters(
    */
   function changeApplicationOntologyEntityPage(paramName: string, page: number, side?: ApplicationOntologyPickerSide): void {
     patchApplicationOntologyPicker(paramName, { page }, side);
+    void loadApplicationOntologyEntityList(paramName, side);
+  }
+
+  /**
+   * @description 按关键字从第 1 页重新加载应用行为参数实例列表。
+   * @param paramName 参数名或完整 pickerKey。
+   * @param keyword 搜索关键字。
+   * @param side 侧别。
+   */
+  function searchApplicationOntologyEntities(paramName: string, keyword: string, side?: ApplicationOntologyPickerSide): void {
+    patchApplicationOntologyPicker(paramName, { keyword: keyword.trim(), page: 1 }, side);
     void loadApplicationOntologyEntityList(paramName, side);
   }
 
@@ -1949,6 +1968,7 @@ export function useBehaviorParameters(
         total: 0,
         page: 1,
         pageSize: 10,
+        keyword: "",
         selectedRowKeys: [],
         selectedEntities: [],
       }));
@@ -2124,10 +2144,12 @@ export function useBehaviorParameters(
     fromEntityLoading.value = true;
     fromEntityError.value = "";
     try {
+      const keyword = fromEntityKeyword.value.trim();
       const response = await getOntologyEntitiesInterface({
         ontologyUniqueIdentifier,
         pageNum: fromEntityPage.value,
         pageSize: fromEntityPageSize.value,
+        ...(keyword ? { keyword } : {}),
       });
       if (requestToken !== fromEntityLoadToken.value) return;
       if (response.code !== 200 || !response.data) throw new Error(response.message || "实体列表加载失败");
@@ -2160,10 +2182,12 @@ export function useBehaviorParameters(
     toEntityLoading.value = true;
     toEntityError.value = "";
     try {
+      const keyword = toEntityKeyword.value.trim();
       const response = await getOntologyEntitiesInterface({
         ontologyUniqueIdentifier,
         pageNum: toEntityPage.value,
         pageSize: toEntityPageSize.value,
+        ...(keyword ? { keyword } : {}),
       });
       if (requestToken !== toEntityLoadToken.value) return;
       if (response.code !== 200 || !response.data) throw new Error(response.message || "实体列表加载失败");
@@ -2201,6 +2225,16 @@ export function useBehaviorParameters(
   }
 
   /**
+   * @description 按关键字从第 1 页重新加载 From 实体列表。
+   * @param keyword 搜索关键字。
+   */
+  function searchFromEntities(keyword: string): void {
+    fromEntityKeyword.value = keyword.trim();
+    fromEntityPage.value = 1;
+    void loadFromEntityList();
+  }
+
+  /**
    * @description 切换 To 实体列表页码。
    * @param page 页码。
    */
@@ -2215,6 +2249,16 @@ export function useBehaviorParameters(
    */
   function changeToEntityPageSize(size: number): void {
     toEntityPageSize.value = size;
+    toEntityPage.value = 1;
+    void loadToEntityList();
+  }
+
+  /**
+   * @description 按关键字从第 1 页重新加载 To 实体列表。
+   * @param keyword 搜索关键字。
+   */
+  function searchToEntities(keyword: string): void {
+    toEntityKeyword.value = keyword.trim();
     toEntityPage.value = 1;
     void loadToEntityList();
   }
@@ -2708,6 +2752,7 @@ export function useBehaviorParameters(
     listApplicationOntologySelectOptions,
     formatApplicationEntityOptionLabel,
     changeApplicationOntologyEntityPage,
+    searchApplicationOntologyEntities,
     findApplicationStorageGroupPickerForRow,
     updateApplicationStorageGroupRowSelection,
     listApplicationStorageGroupSlotOptions,
@@ -2762,6 +2807,7 @@ export function useBehaviorParameters(
     fromEntityPageSize,
     changeFromEntityPage,
     changeFromEntityPageSize,
+    searchFromEntities,
     toEntityLoading,
     toEntityError,
     toEntityRows,
@@ -2773,6 +2819,7 @@ export function useBehaviorParameters(
     toEntityPageSize,
     changeToEntityPage,
     changeToEntityPageSize,
+    searchToEntities,
     clearDetailParamState,
     detailLoadToken,
     applicationOntologyPickers,

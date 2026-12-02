@@ -104,6 +104,8 @@ export interface ApplicationOntologyEntityPicker {
   total: number;
   page: number;
   pageSize: number;
+  /** 实例列表服务端搜索关键字。 */
+  keyword?: string;
   /** 已选行键（跨页保留）。 */
   selectedRowKeys: string[];
   /** 已选实体（跨页保留）。 */

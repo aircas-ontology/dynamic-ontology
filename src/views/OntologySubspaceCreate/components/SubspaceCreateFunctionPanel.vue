@@ -44,6 +44,7 @@
 import { nextTick, ref, watch } from "vue";
 import type { TableInstance } from "element-plus";
 import type { GetOntologyFunctionListItem } from "@/types";
+import { mergeSubspaceCreateFunctionPageSelection } from "../utils/mergeSubspaceCreateFunctionPageSelection";
 
 const props = defineProps<{
   rows: GetOntologyFunctionListItem[];
@@ -64,6 +65,7 @@ const emit = defineEmits<{
 
 const tableRef = ref<TableInstance>();
 let isApplyingSelection = false;
+let applySelectionGeneration = 0;
 
 /**
  * @description 将表格勾选同步为已选函数 api（保留跨页已选）。
@@ -71,24 +73,31 @@ let isApplyingSelection = false;
  */
 function syncSelectedFunctionRows(selection: GetOntologyFunctionListItem[]): void {
   if (isApplyingSelection) return;
-  const pageApis = new Set(props.rows.map((row) => row.functionApi));
-  const kept = props.selectedFunctionApis.filter((api) => !pageApis.has(api));
-  const selected = selection.map((row) => row.functionApi).filter(Boolean);
-  emit("update:selectedFunctionApis", [...new Set([...kept, ...selected])]);
+  emit(
+    "update:selectedFunctionApis",
+    mergeSubspaceCreateFunctionPageSelection(
+      props.selectedFunctionApis,
+      props.rows.map((row) => row.functionApi ?? ""),
+      selection.map((row) => row.functionApi ?? ""),
+    ),
+  );
 }
 
 /**
- * @description 按已选 api 回显当前页表格勾选。
+ * @description 按已选 api 回显当前页表格勾选，并用世代号避免延迟 selection-change 误清跨页已选。
  */
 async function applyFunctionTableSelection(): Promise<void> {
   const table = tableRef.value;
   if (!table) return;
+  const generation = ++applySelectionGeneration;
   isApplyingSelection = true;
   table.clearSelection();
   for (const row of props.rows) {
     if (props.selectedFunctionApis.includes(row.functionApi)) table.toggleRowSelection(row, true);
   }
   await nextTick();
+  await nextTick();
+  if (generation !== applySelectionGeneration) return;
   isApplyingSelection = false;
 }
 

@@ -18,6 +18,7 @@ import {
 } from "../src/views/OntologySubspaceCreate/utils/mapSubspaceCreateObjectProperty.ts";
 import { mapSubspaceCreateRelationsFromTree } from "../src/views/OntologySubspaceCreate/utils/mapSubspaceCreateSelectedRelation.ts";
 import { mapSubspaceCreateRequest } from "../src/views/OntologySubspaceCreate/utils/mapSubspaceCreateRequest.ts";
+import { mergeSubspaceCreateFunctionPageSelection } from "../src/views/OntologySubspaceCreate/utils/mergeSubspaceCreateFunctionPageSelection.ts";
 import { resolveSubspaceCreatePropertyFilterKind } from "../src/views/OntologySubspaceCreate/utils/resolveSubspaceCreatePropertyFilterKind.ts";
 
 /**
@@ -201,6 +202,8 @@ test("subspace create workspace panel uses public form empty and actions", () =>
   assert.match(functionPanelSource, /subspace-create-function-panel/);
   assert.match(functionPanelSource, /functionApi/);
   assert.match(functionPanelSource, /reserve-selection/);
+  assert.match(functionPanelSource, /mergeSubspaceCreateFunctionPageSelection/);
+  assert.match(functionPanelSource, /applySelectionGeneration/);
   const actionPanelSource = readSource("../src/views/OntologySubspaceCreate/components/SubspaceCreateActionPanel.vue");
   assert.match(actionPanelSource, /subspace-create-action-panel/);
   assert.match(actionPanelSource, /actionApi/);
@@ -352,15 +355,17 @@ test("subspace create maps selected page state to the create request", () => {
       {
         objectId: "carrier",
         objectLabel: "航空母舰",
-        instances: [{ id: "101", name: "实体一", objectId: "carrier", objectLabel: "航空母舰" }],
+        instances: [{ id: "carrier::101", primaryKey: "101", name: "实体一", objectId: "carrier", objectLabel: "航空母舰" }],
         total: 1,
         page: 1,
         pageSize: 10,
+        keyword: "",
+        keywordDraft: "",
         status: "success",
         error: "",
       },
     ],
-    selectedInstanceIds: ["101"],
+    selectedInstanceIds: ["carrier::101"],
     selectedPropertyIds: ["property-1", "property-2"],
     propertyGroups: [
       {
@@ -488,7 +493,7 @@ test("subspace create exposes selectable action API types and path", () => {
   assert.match(typeSource, /GetOntologyActionSelectableItem/);
   assert.match(apiSource, /getOntologyActionSelectableInterface/);
   assert.match(apiSource, /\/ontology\/action\/selectable/);
-  assert.match(apiSource, /method: "get"/);
+  assert.match(apiSource, /getOntologyActionSelectableInterface[\s\S]*?method: "post"/);
   assert.match(apiSource, /propertyIdentifiers/);
   assert.match(apiSource, /linkIdentifiers/);
   assert.match(typesIndex, /getOntologyActionSelectableType/);
@@ -506,6 +511,7 @@ test("subspace create exposes action tree referencing API types and path", () =>
   assert.match(typeSource, /referencedActionApis/);
   assert.match(apiSource, /getOntologyActionTreesReferencingInterface/);
   assert.match(apiSource, /\/ontology\/action\/trees\/referencing/);
+  assert.match(apiSource, /getOntologyActionTreesReferencingInterface[\s\S]*?method: "post"/);
   assert.match(mockSource, /getOntologyActionTreesReferencingMock/);
   assert.match(mockSource, /guijiyuce/);
   assert.match(typesIndex, /getOntologyActionTreesReferencingType/);
@@ -538,6 +544,8 @@ test("subspace create exposes the create API path and submit wiring", () => {
   assert.match(pageSource, /loadSelectedSpaceFunctions/);
   assert.match(pageSource, /loadSelectedSpaceActions/);
   assert.match(pageSource, /loadSelectedSpaceActionTrees/);
+  assert.match(pageSource, /keepPreviousFunctionRows/);
+  assert.match(pageSource, /functionLoadStatus\.value === "success"/);
   assert.match(pageSource, /ontologyIdentifiers/);
   assert.match(pageSource, /functionApis/);
   assert.match(pageSource, /propertyIdentifiers/);
@@ -545,6 +553,12 @@ test("subspace create exposes the create API path and submit wiring", () => {
   assert.match(pageSource, /selectedPropertyIds/);
   assert.match(pageSource, /selectedRelationIds/);
   assert.match(pageSource, /actionApis/);
+  assert.match(pageSource, /if \(!actionApis\.length\)/);
+  assert.match(pageSource, /selectedActionTreeIds\.value = \[\]/);
+  assert.match(
+    pageSource,
+    /if \(!actionApis\.length\) \{[\s\S]*actionTreeLoadStatus\.value = "empty";[\s\S]*return;[\s\S]*\}[\s\S]*getOntologyActionTreesReferencingInterface/,
+  );
   assert.match(pageSource, /createProgress/);
   assert.match(pageSource, /function startCreateProgress/);
   assert.match(pageSource, /function stopCreateProgressTimer/);
@@ -596,7 +610,7 @@ test("subspace create instance panel groups rows by object and paginates", () =>
   assert.match(source, /class="aircas-pagination/);
   assert.match(source, /popper-class="aircas-pagination-popper"/);
   assert.match(source, /layout="total, sizes, prev, pager, next"/);
-  assert.match(source, /:page-sizes="\[10, 20, 50\]"/);
+  assert.match(source, /:page-sizes="\[5, 10, 20, 50\]"/);
   assert.doesNotMatch(source, /所属对象/);
   assert.doesNotMatch(source, /type="selection"/);
   assert.doesNotMatch(source, /rgb[a]?\(/);
@@ -646,6 +660,8 @@ test("subspace create page orchestrates names and next-step validation", () => {
   assert.match(source, /请填写主题名称和 API 名称/);
   assert.match(source, /请至少选择一个对象/);
   assert.match(source, /getOntologyEntitiesInterface/);
+  assert.match(source, /keyword/);
+  assert.match(source, /searchObjectInstancePage|instance-search/);
   assert.match(source, /:property-load-status="propertyLoadStatus"/);
   assert.match(source, /:property-load-error="propertyLoadError"/);
   assert.match(source, /ontologyUniqueIdentifier: objectId/);
@@ -707,11 +723,11 @@ test("subspace create instance pagination slices and clamps page state", () => {
   );
   assert.deepEqual(
     secondPage.map((row) => row.id),
-    ["carrier-11", "carrier-12"],
+    ["carrier::11", "carrier::12"],
   );
   assert.deepEqual(
     overflowPage.map((row) => row.id),
-    ["carrier-11", "carrier-12"],
+    ["carrier::11", "carrier::12"],
   );
   assert.equal(invalidSize.length, 10);
   assert.equal(resolveSubspaceCreateInstancePage(12, 9, 10), 2);
@@ -724,21 +740,21 @@ test("subspace create instance selection keeps other objects across pages", () =
   const rows = mapSubspaceCreateSelectedInstances(sampleObjects);
   const carrierRows = rows.filter((row) => row.objectId === "carrier");
   const destroyerRows = rows.filter((row) => row.objectId === "destroyer");
-  const selectedAfterToggle = toggleSubspaceCreateInstanceSelection(["destroyer-1"], "carrier-11", true);
-  assert.deepEqual(selectedAfterToggle, ["destroyer-1", "carrier-11"]);
+  const selectedAfterToggle = toggleSubspaceCreateInstanceSelection(["destroyer::1"], "carrier::11", true);
+  assert.deepEqual(selectedAfterToggle, ["destroyer::1", "carrier::11"]);
 
-  const selectedAfterUncheck = toggleSubspaceCreateInstanceSelection(selectedAfterToggle, "carrier-11", false);
-  assert.deepEqual(selectedAfterUncheck, ["destroyer-1"]);
+  const selectedAfterUncheck = toggleSubspaceCreateInstanceSelection(selectedAfterToggle, "carrier::11", false);
+  assert.deepEqual(selectedAfterUncheck, ["destroyer::1"]);
 
-  const selectedGroup = selectAllSubspaceCreateInstances(["destroyer-1"], carrierRows, true);
-  assert.equal(selectedGroup.includes("destroyer-1"), true);
-  assert.equal(selectedGroup.filter((id) => id.startsWith("carrier-")).length, 12);
+  const selectedGroup = selectAllSubspaceCreateInstances(["destroyer::1"], carrierRows, true);
+  assert.equal(selectedGroup.includes("destroyer::1"), true);
+  assert.equal(selectedGroup.filter((id) => id.startsWith("carrier::")).length, 12);
 
   const clearedGroup = selectAllSubspaceCreateInstances(selectedGroup, carrierRows, false);
-  assert.deepEqual(clearedGroup, ["destroyer-1"]);
+  assert.deepEqual(clearedGroup, ["destroyer::1"]);
 
-  const duplicateToggle = toggleSubspaceCreateInstanceSelection(["carrier-1"], "carrier-1", true);
-  assert.deepEqual(duplicateToggle, ["carrier-1"]);
+  const duplicateToggle = toggleSubspaceCreateInstanceSelection(["carrier::1"], "carrier::1", true);
+  assert.deepEqual(duplicateToggle, ["carrier::1"]);
   assert.equal(destroyerRows.length, 12);
 });
 
@@ -751,6 +767,10 @@ test("subspace create maps API entity records and nested properties", () => {
   const rows = mapSubspaceCreateSelectedInstances(records, sampleObjects[0]);
   assert.deepEqual(
     rows.map((row) => row.id),
+    ["carrier::101", "carrier::entity-102", "carrier::103"],
+  );
+  assert.deepEqual(
+    rows.map((row) => row.primaryKey),
     ["101", "entity-102", "103"],
   );
   assert.deepEqual(
@@ -763,6 +783,37 @@ test("subspace create maps API entity records and nested properties", () => {
   );
 });
 
+test("subspace create instance selection stays independent across objects with same primary key", () => {
+  const missileRows = mapSubspaceCreateSelectedInstances([{ entityPrimaryKey: 1, properties: { name: "AIM-9X" } }], {
+    id: "missile",
+    label: "导弹",
+    apiName: "missile",
+  });
+  const radarRows = mapSubspaceCreateSelectedInstances([{ entityPrimaryKey: 1, properties: { name: "AN/APG-81" } }], {
+    id: "radar",
+    label: "雷达",
+    apiName: "radar",
+  });
+  assert.equal(missileRows[0]?.id, "missile::1");
+  assert.equal(radarRows[0]?.id, "radar::1");
+  assert.notEqual(missileRows[0]?.id, radarRows[0]?.id);
+
+  const selected = toggleSubspaceCreateInstanceSelection([], missileRows[0].id, true);
+  assert.deepEqual(selected, ["missile::1"]);
+  assert.equal(selected.includes(radarRows[0].id), false);
+
+  const selectedBoth = selectAllSubspaceCreateInstances(selected, radarRows, true);
+  assert.deepEqual(selectedBoth, ["missile::1", "radar::1"]);
+  assert.deepEqual(selectAllSubspaceCreateInstances(selectedBoth, missileRows, false), ["radar::1"]);
+});
+
+test("subspace create function page selection keeps off-page apis", () => {
+  const merged = mergeSubspaceCreateFunctionPageSelection(["page1_api", "page2_api"], ["page2_api", "page2_other"], ["page2_other"]);
+  assert.deepEqual(merged, ["page1_api", "page2_other"]);
+  assert.deepEqual(mergeSubspaceCreateFunctionPageSelection(["a"], ["a", "b"], []), []);
+  assert.deepEqual(mergeSubspaceCreateFunctionPageSelection([], ["a"], ["a", "a", ""]), ["a"]);
+});
+
 test("subspace create exposes entity API contract and type fields", () => {
   const apiSource = readSource("../src/apis/ontologyEntityApi.ts");
   const typeSource = readSource("../src/types/apis/getOntologyEntitiesType.ts");
@@ -770,6 +821,7 @@ test("subspace create exposes entity API contract and type fields", () => {
   assert.match(apiSource, /method: "get"/);
   assert.match(apiSource, /params/);
   assert.match(typeSource, /ontologyUniqueIdentifier: string/);
+  assert.match(typeSource, /keyword\?: string/);
   assert.match(typeSource, /records: OntologyEntityInfo\[\]/);
   assert.match(typeSource, /properties\?: Record<string, unknown>/);
 });

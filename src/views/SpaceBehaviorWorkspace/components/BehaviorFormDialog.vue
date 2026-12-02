@@ -390,7 +390,7 @@
 
           <template v-else-if="kind === 'application'">
             <div data-onboarding="behavior-application-config">
-              <el-form-item label="关联函数算子" required>
+              <el-form-item label="关联函数算子">
                 <el-select
                   :model-value="functionOperatorId"
                   filterable
@@ -2626,11 +2626,7 @@ function submitBehaviorForm(action: "save" | "copy"): void {
       return;
     }
   }
-  if (kind.value === "application") {
-    if (!functionOperatorId.value) {
-      ElMessage.warning("请选择关联函数算子");
-      return;
-    }
+  if (kind.value === "application" && functionOperatorId.value) {
     if (applicationDetailLoading.value) {
       ElMessage.warning("正在加载函数详情，请稍后再试");
       return;

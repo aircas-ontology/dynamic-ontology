@@ -143,9 +143,6 @@ export function buildApplicationCreateActionParams(draft: SpaceBehaviorDraft): B
     return { error: "请填写行为名称" };
   }
   const functionApi = draft.functionOperatorId.trim();
-  if (!functionApi) {
-    return { error: "请选择关联函数算子" };
-  }
   const ontologyLinkUniqIdentifier = draft.selectedRelationId.trim();
 
   const mappingIns: CreateOntologyActionMappingIn[] = [];
@@ -174,7 +171,7 @@ export function buildApplicationCreateActionParams(draft: SpaceBehaviorDraft): B
     ...(description ? { description } : {}),
     categoryId,
     actionKind: "APPLICATION",
-    functionApi,
+    ...(functionApi ? { functionApi } : {}),
     ...(ontologyLinkUniqIdentifier ? { linkMapping: { ontologyLinkUniqIdentifier } } : {}),
     mappingIns,
   };
