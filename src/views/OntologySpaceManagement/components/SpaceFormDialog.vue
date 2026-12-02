@@ -13,13 +13,13 @@
       <el-radio-button value="import" data-onboarding="space-create-import-mode">导入创建</el-radio-button>
     </el-radio-group>
     <el-form v-if="mode === 'manual'" class="space-form" data-onboarding="space-create-manual-form" label-position="top" :disabled="busy">
-      <el-form-item label="API 名称（必填）" :error="apiNameError">
-        <el-input v-model="draft.apiName" ariaLabel="API 名称" :disabled="!!space" maxlength="63" placeholder="例如 example_space" />
-        <ApiNameSuggestHint v-if="!space" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
-      </el-form-item>
       <el-form-item label="空间名称（必填）" :error="displayNameError"
         ><el-input v-model="draft.displayName" ariaLabel="空间名称" maxlength="64"
       /></el-form-item>
+      <el-form-item label="API 名称（必填）" :error="apiNameError">
+        <el-input v-model="draft.apiName" ariaLabel="API 名称" :disabled="!!space" maxlength="63" placeholder="例如 example_space" />
+        <ApiNameSuggestHint v-if="!space" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" :interactive="false" />
+      </el-form-item>
       <el-form-item label="空间描述"
         ><el-input v-model="draft.description" ariaLabel="空间描述" type="textarea" :rows="3" maxlength="256" show-word-limit
       /></el-form-item>
@@ -90,14 +90,10 @@ const {
 } = useApiNameSuggest({
   kind: "SPACE",
   enabled: apiNameSuggestEnabled,
+  onSuggestSuccess: (value) => {
+    draft.apiName = value;
+  },
 });
-/**
- * @description 将建议的 apiName 写入表单。
- * @param value 建议值。
- */
-function applySuggestedApiName(value: string): void {
-  draft.apiName = value;
-}
 let generation = 0;
 onScopeDispose(() => {
   generation++;

@@ -4,6 +4,11 @@ import { test } from "node:test";
 
 const readSource = (relativePath) => readFileSync(new URL(relativePath, import.meta.url), "utf8");
 
+test("space form places display name above api name", () => {
+  const dialog = readSource("../src/views/OntologySpaceManagement/components/SpaceFormDialog.vue");
+  assert.match(dialog, /label="空间名称（必填）"[\s\S]*label="API 名称（必填）"/);
+});
+
 test("space form uploads selected icon then stores the returned thumbnail url", () => {
   const dialog = readSource("../src/views/OntologySpaceManagement/components/SpaceFormDialog.vue");
   assert.match(dialog, /postUploadOntologyThumbnailInterface/);

@@ -70,12 +70,12 @@
             </header>
             <el-form label-position="top" class="asset-build__object-form">
               <div class="asset-build__form">
-                <el-form-item label="API 名称" required>
-                  <el-input v-model="objectDraft.apiName" maxlength="63" ariaLabel="API 名称" placeholder="如 airplane" :disabled="submitting" />
-                  <ApiNameSuggestHint :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
-                </el-form-item>
                 <el-form-item label="显示名称" required>
                   <el-input v-model="objectDraft.displayName" maxlength="64" ariaLabel="显示名称" placeholder="请输入对象显示名称" :disabled="submitting" />
+                </el-form-item>
+                <el-form-item label="API 名称" required>
+                  <el-input v-model="objectDraft.apiName" maxlength="63" ariaLabel="API 名称" placeholder="如 airplane" :disabled="submitting" />
+                  <ApiNameSuggestHint :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" :interactive="false" />
                 </el-form-item>
                 <el-form-item label="分类" required>
                   <el-tree-select
@@ -215,15 +215,10 @@ const {
   kind: "META",
   spaceId: () => props.spaceId,
   enabled: () => buildStep.value === 2 && !submitting.value,
+  onSuggestSuccess: (value) => {
+    objectDraft.apiName = value;
+  },
 });
-
-/**
- * @description 将建议的对象 apiName 写入资产构建草稿。
- * @param value 建议值。
- */
-function applySuggestedApiName(value: string): void {
-  objectDraft.apiName = value;
-}
 
 watch(
   () => objectDraft.displayName,

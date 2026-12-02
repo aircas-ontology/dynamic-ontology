@@ -25,7 +25,7 @@
       </el-form-item>
       <el-form-item label="API 名称">
         <el-input :model-value="apiName" class="aircas-input" ariaLabel="API 名称" @update:model-value="emit('update:apiName', String($event ?? ''))" />
-        <ApiNameSuggestHint :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
+        <ApiNameSuggestHint :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" :interactive="false" />
       </el-form-item>
     </el-form>
 
@@ -365,15 +365,10 @@ const {
   resetApiNameSuggest,
 } = useApiNameSuggest({
   kind: "SPACE",
+  onSuggestSuccess: (value) => {
+    emit("update:apiName", value);
+  },
 });
-
-/**
- * @description 将建议的 apiName 回写到父组件。
- * @param value 建议值。
- */
-function applySuggestedApiName(value: string): void {
-  emit("update:apiName", value);
-}
 
 watch(
   () => props.spaceName,

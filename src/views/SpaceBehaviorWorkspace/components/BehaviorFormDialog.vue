@@ -32,7 +32,7 @@
           </el-form-item>
           <el-form-item label="行为api名称" required>
             <el-input v-model="behaviorApiName" maxlength="64" show-word-limit placeholder="例如：act.pv.weapon.add" :disabled="mode === 'edit'" />
-            <ApiNameSuggestHint v-if="mode !== 'edit'" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
+            <ApiNameSuggestHint v-if="mode !== 'edit'" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" :interactive="false" />
           </el-form-item>
           <el-form-item label="行为分类" required>
             <el-tree-select
@@ -1336,15 +1336,10 @@ const {
   kind: "ACTION",
   spaceId: () => props.spaceId,
   enabled: apiNameSuggestEnabled,
+  onSuggestSuccess: (value) => {
+    behaviorApiName.value = value;
+  },
 });
-
-/**
- * @description 将建议的行为 apiName 写入表单。
- * @param value 建议值。
- */
-function applySuggestedApiName(value: string): void {
-  behaviorApiName.value = value;
-}
 
 watch(displayName, (value) => {
   scheduleApiNameSuggest(value);

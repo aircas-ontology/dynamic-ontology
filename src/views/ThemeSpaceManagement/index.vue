@@ -197,8 +197,8 @@
     </el-dialog>
     <el-dialog v-if="!browseOnly" v-model="editDialogVisible" title="编辑主题" width="min(640px, 94vw)"
       ><el-form label-position="top"
-        ><el-form-item label="API 名称（必填）" :error="editApiNameError"><el-input v-model="editDraft.apiName" disabled /></el-form-item
         ><el-form-item label="空间名称（必填）" :error="editDisplayNameError"><el-input v-model="editDraft.displayName" maxlength="64" /></el-form-item
+        ><el-form-item label="API 名称（必填）" :error="editApiNameError"><el-input v-model="editDraft.apiName" disabled /></el-form-item
         ><el-form-item label="空间描述"><el-input v-model="editDraft.description" type="textarea" :rows="3" maxlength="256" show-word-limit /></el-form-item
         ><el-form-item label="空间图标"
           ><div class="theme-edit-upload">

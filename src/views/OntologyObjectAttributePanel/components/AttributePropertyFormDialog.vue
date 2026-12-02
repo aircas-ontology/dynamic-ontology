@@ -20,6 +20,7 @@
             v-if="!(datasourceLocked || draft.isPrimary)"
             :api-name="suggestedApiName"
             :truncated="apiNameSuggestTruncated"
+            :interactive="editingAttributeId !== null"
             @apply="applySuggestedApiName"
           />
         </el-form-item>
@@ -152,10 +153,13 @@ const {
   kind: "PROPERTY",
   ontologyId: () => props.ontologyIdentifier,
   enabled: apiNameSuggestEnabled,
+  onSuggestSuccess: (value) => {
+    if (props.editingAttributeId === null) props.draft.apiName = value;
+  },
 });
 
 /**
- * @description 将建议的属性 apiName 写入草稿。
+ * @description 将建议的属性 apiName 写入草稿（编辑且可改时点选填入）。
  * @param value 建议值。
  */
 function applySuggestedApiName(value: string): void {

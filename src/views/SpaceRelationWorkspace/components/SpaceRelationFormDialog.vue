@@ -14,7 +14,7 @@
       </el-form-item>
       <el-form-item label="API 名称" required>
         <el-input v-model="apiName" maxlength="64" placeholder="请输入 API 名称" :disabled="mode === 'edit'" />
-        <ApiNameSuggestHint v-if="mode !== 'edit'" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
+        <ApiNameSuggestHint v-if="mode !== 'edit'" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" :interactive="false" />
       </el-form-item>
       <el-form-item v-if="categoryOptions.length" label="分类" required>
         <el-tree-select
@@ -99,15 +99,10 @@ const {
   kind: "LINK_GROUP",
   spaceId: () => props.spaceId,
   enabled: apiNameSuggestEnabled,
+  onSuggestSuccess: (value) => {
+    apiName.value = value;
+  },
 });
-
-/**
- * @description 将建议的关系 apiName 写入表单。
- * @param value 建议值。
- */
-function applySuggestedApiName(value: string): void {
-  apiName.value = value;
-}
 
 /**
  * @description 创建模式下解析默认分类：仅当 defaultCategoryId 存在于完整分类树（含根）中时预填，不在选项中则留空以展示占位符。

@@ -131,31 +131,47 @@ describe("api name suggest shared ui and wiring", () => {
     assert.match(composable, /export function useApiNameSuggest/);
     assert.match(composable, /postApiNameSuggestInterface/);
     assert.match(composable, /buildApiNameSuggestParam/);
+    assert.match(composable, /onSuggestSuccess/);
     assert.match(composable, /onScopeDispose/);
     assert.match(hint, /defineEmits/);
     assert.match(hint, /apply/);
     assert.match(hint, /truncated/);
+    assert.match(hint, /interactive/);
     assert.match(register, /ApiNameSuggestHint/);
   });
 
-  test("editable name+apiName forms schedule suggest and render hint", () => {
-    const targets = [
+  test("create flows auto-apply suggest and edit-locked flows disable requests", () => {
+    const createTargets = [
       "../src/views/OntologySpaceManagement/components/SpaceFormDialog.vue",
       "../src/views/OntologySubspaceCreate/components/SubspaceCreateWorkspacePanel.vue",
-      "../src/views/ObjectWorkspacePanel/components/OntologyObjectCreateDialog.vue",
       "../src/views/ObjectWorkspacePanel/components/AssetModelBuildDialog.vue",
-      "../src/views/OntologyObjectAttributePanel/components/AttributePropertyFormDialog.vue",
       "../src/views/SpaceRelationWorkspace/components/SpaceRelationFormDialog.vue",
       "../src/views/FunctionOperatorPanel/components/FunctionOperatorFormDialog.vue",
       "../src/views/SpaceBehaviorWorkspace/components/BehaviorFormDialog.vue",
-      "../src/views/OntologyConceptualModelCreate/index.vue",
     ];
-    for (const relativePath of targets) {
+    for (const relativePath of createTargets) {
       const source = readSource(relativePath);
       assert.match(source, /useApiNameSuggest/, relativePath);
-      assert.match(source, /ApiNameSuggestHint/, relativePath);
+      assert.match(source, /onSuggestSuccess/, relativePath);
       assert.match(source, /scheduleApiNameSuggest|scheduleSuggest/, relativePath);
     }
+
+    const objectDialog = readSource("../src/views/ObjectWorkspacePanel/components/OntologyObjectCreateDialog.vue");
+    assert.match(objectDialog, /onSuggestSuccess/);
+    assert.match(objectDialog, /!props\.editingItem|!editingItem/);
+    assert.match(objectDialog, /apiNameSuggestEnabled/);
+    assert.match(objectDialog, /apiNameLocked/);
+
+    const attributeDialog = readSource("../src/views/OntologyObjectAttributePanel/components/AttributePropertyFormDialog.vue");
+    assert.match(attributeDialog, /onSuggestSuccess/);
+    assert.match(attributeDialog, /editingAttributeId === null/);
+    assert.match(attributeDialog, /datasourceLocked/);
+
+    const conceptual = readSource("../src/views/OntologyConceptualModelCreate/index.vue");
+    assert.match(conceptual, /onSuggestSuccess/);
+    assert.match(conceptual, /useApiNameSuggest/);
+    assert.match(conceptual, /scheduleSpaceApiNameSuggest|scheduleObjectApiNameSuggest/);
+
     const relationWorkspace = readSource("../src/views/SpaceRelationWorkspace/index.vue");
     assert.match(relationWorkspace, /:space-id="spaceId"|:spaceId=/);
   });

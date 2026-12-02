@@ -48,7 +48,7 @@ test("object form puts category beside both names and omits icon and inheritance
   const labels = row.children
     .filter((item) => item.type === 1 && item.tag === "el-form-item")
     .map((item) => item.props.find((prop) => prop.name === "label")?.value?.content);
-  assert.deepEqual(labels, ["API 名称", "显示名称", "分类"]);
+  assert.deepEqual(labels, ["显示名称", "API 名称", "分类"]);
   assert.doesNotMatch(form.loc.source, /对象图标|继承对象/);
 });
 
@@ -197,6 +197,12 @@ test("wizard restores distinct selected rows and edited properties when moving b
     defineModel: () => ref(true),
     defineProps: () => ({ spaceId: "8", categoryTree: [], parentOptions: [], initialCategoryId: "1" }),
     defineEmits: () => () => {},
+    useApiNameSuggest: () => ({
+      suggestedApiName: ref(""),
+      truncated: ref(false),
+      scheduleApiNameSuggest: () => {},
+      resetApiNameSuggest: () => {},
+    }),
     assetModelDetailMock: [model],
   };
   const wizard = new Function(...Object.keys(deps), code)(...Object.values(deps));

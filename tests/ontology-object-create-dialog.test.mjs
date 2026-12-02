@@ -12,6 +12,7 @@ test("ontology object create dialog exposes prototype creation modes and require
   assert.match(source, /class="ontology-object-create-dialog__upload"/);
   assert.match(source, /<el-upload[\s\S]*drag/);
   assert.match(source, /大模型构建/);
+  assert.match(source, /label="显示名称"[\s\S]*label="API 名称"/);
   assert.match(source, /API 名称/);
   assert.match(source, /显示名称/);
   assert.match(source, /继承对象/);

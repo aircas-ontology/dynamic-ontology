@@ -15,12 +15,7 @@
         <label class="conceptual-model-create__space-field">
           <span>API 名称</span>
           <el-input v-model="spaceApiName" ariaLabel="空间 API 名称" placeholder="空间 API 名称" :readonly="hasRouteSpaceContext" />
-          <ApiNameSuggestHint
-            v-if="!hasRouteSpaceContext"
-            :api-name="spaceSuggestedApiName"
-            :truncated="spaceApiNameSuggestTruncated"
-            @apply="applySpaceSuggestedApiName"
-          />
+          <ApiNameSuggestHint v-if="!hasRouteSpaceContext" :api-name="spaceSuggestedApiName" :truncated="spaceApiNameSuggestTruncated" :interactive="false" />
         </label>
       </div>
       <div class="conceptual-model-create__actions">
@@ -81,6 +76,8 @@
           ><h2>对象检查器</h2>
           <small>对齐对象创建表单的核心字段</small
           ><el-form label-position="top"
+            ><el-form-item label="显示名称" required :error="fieldError('object', selectedObject.id, 'displayName')"
+              ><el-input :model-value="selectedObject.displayName" maxlength="64" @update:model-value="updateObject('displayName', $event)" /></el-form-item
             ><el-form-item label="API 名称" required :error="fieldError('object', selectedObject.id, 'apiName')"
               ><el-input
                 :model-value="selectedObject.apiName"
@@ -91,9 +88,7 @@
                 v-if="!selectedObject.uniqueIdentifier"
                 :api-name="objectSuggestedApiName"
                 :truncated="objectApiNameSuggestTruncated"
-                @apply="applyObjectSuggestedApiName" /></el-form-item
-            ><el-form-item label="显示名称" required :error="fieldError('object', selectedObject.id, 'displayName')"
-              ><el-input :model-value="selectedObject.displayName" maxlength="64" @update:model-value="updateObject('displayName', $event)" /></el-form-item
+                :interactive="false" /></el-form-item
             ><el-form-item label="描述" :error="fieldError('object', selectedObject.id, 'description')"
               ><el-input
                 type="textarea"
@@ -124,6 +119,7 @@
                 v-if="!(selectedAttribute.isPrimary || bindingStatus !== 'unbound')"
                 :api-name="attributeSuggestedApiName"
                 :truncated="attributeApiNameSuggestTruncated"
+                :interactive="Boolean(selectedAttribute.uniqueIdentifier)"
                 @apply="applyAttributeSuggestedApiName" /></el-form-item
             ><el-form-item label="数据类型" required :error="fieldError('attribute', selectedAttribute.id, 'dataType')"
               ><el-select
@@ -183,6 +179,7 @@
               <ApiNameSuggestHint
                 :api-name="relationSuggestedApiName"
                 :truncated="relationApiNameSuggestTruncated"
+                :interactive="Boolean(selectedRelation.uniqueIdentifier)"
                 @apply="applyRelationSuggestedApiName" /></el-form-item
             ><el-form-item label="源对象" required :error="fieldError('relation', selectedRelation.id, 'sourceId')"
               ><el-select clearable :model-value="selectedRelation.sourceId" @update:model-value="updateRelation('sourceId', $event)"
@@ -332,6 +329,9 @@ const {
 } = useApiNameSuggest({
   kind: "SPACE",
   enabled: () => !hasRouteSpaceContext.value,
+  onSuggestSuccess: (value) => {
+    spaceApiName.value = value;
+  },
 });
 const {
   suggestedApiName: objectSuggestedApiName,
@@ -342,6 +342,9 @@ const {
   kind: "META",
   spaceId: () => routeSpaceId.value,
   enabled: () => Boolean(selectedObject.value) && !selectedObject.value?.uniqueIdentifier,
+  onSuggestSuccess: (value) => {
+    updateObject("apiName", value);
+  },
 });
 const {
   suggestedApiName: attributeSuggestedApiName,
@@ -356,6 +359,9 @@ const {
     !selectedAttribute.value?.isPrimary &&
     bindingStatus.value === "unbound" &&
     Boolean(selectedAttributeOwnerOntologyId.value),
+  onSuggestSuccess: (value) => {
+    if (!selectedAttribute.value?.uniqueIdentifier) updateAttribute("apiName", value);
+  },
 });
 const {
   suggestedApiName: relationSuggestedApiName,
@@ -366,26 +372,13 @@ const {
   kind: "LINK_GROUP",
   spaceId: () => routeSpaceId.value,
   enabled: () => Boolean(selectedRelation.value) && routeSpaceId.value !== undefined,
+  onSuggestSuccess: (value) => {
+    if (!selectedRelation.value?.uniqueIdentifier) updateRelation("apiName", value);
+  },
 });
 
 /**
- * @description 将空间 apiName 建议写入表单。
- * @param value 建议值。
- */
-function applySpaceSuggestedApiName(value: string): void {
-  spaceApiName.value = value;
-}
-
-/**
- * @description 将对象 apiName 建议写入当前选中对象。
- * @param value 建议值。
- */
-function applyObjectSuggestedApiName(value: string): void {
-  updateObject("apiName", value);
-}
-
-/**
- * @description 将属性 apiName 建议写入当前选中属性。
+ * @description 将属性 apiName 建议写入当前选中属性（已持久化属性点选填入）。
  * @param value 建议值。
  */
 function applyAttributeSuggestedApiName(value: string): void {
@@ -393,7 +386,7 @@ function applyAttributeSuggestedApiName(value: string): void {
 }
 
 /**
- * @description 将关系 apiName 建议写入当前选中关系。
+ * @description 将关系 apiName 建议写入当前选中关系（已持久化关系点选填入）。
  * @param value 建议值。
  */
 function applyRelationSuggestedApiName(value: string): void {

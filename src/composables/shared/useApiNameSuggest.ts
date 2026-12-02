@@ -6,6 +6,12 @@ import { buildApiNameSuggestParam } from "@/utils/apiNameSuggest/buildApiNameSug
 /** apiName 建议查询状态。 */
 export type ApiNameSuggestStatus = "idle" | "loading" | "success" | "empty" | "error";
 
+/** 建议成功回调元数据。 */
+export interface ApiNameSuggestSuccessMeta {
+  /** 是否因超长被截断。 */
+  truncated: boolean;
+}
+
 /** useApiNameSuggest 配置。 */
 export interface UseApiNameSuggestOptions {
   /** apiName 所属类型。 */
@@ -18,11 +24,16 @@ export interface UseApiNameSuggestOptions {
   enabled?: MaybeRefOrGetter<boolean>;
   /** 防抖毫秒数，默认 400。 */
   debounceMs?: number;
+  /**
+   * 建议成功且 apiName 非空时回调；调用方可在新建态直接写入表单。
+   * 过期响应不会触发。
+   */
+  onSuggestSuccess?: (apiName: string, meta: ApiNameSuggestSuccessMeta) => void;
 }
 
 /**
- * @description 根据显示名称防抖请求 apiName 建议；不自动覆盖表单值，由调用方点击后写入。
- * @param options kind 与可选的 spaceId / ontologyId / enabled。
+ * @description 根据显示名称防抖请求 apiName 建议；可选通过 onSuggestSuccess 自动写入，或由调用方点选 Hint 写入。
+ * @param options kind 与可选的 spaceId / ontologyId / enabled / onSuggestSuccess。
  * @returns 建议值、截断标记、状态，以及调度/重置方法。
  */
 export function useApiNameSuggest(options: UseApiNameSuggestOptions) {
@@ -112,9 +123,13 @@ export function useApiNameSuggest(options: UseApiNameSuggestOptions) {
         return;
       }
       const nextApiName = typeof response.data?.apiName === "string" ? response.data.apiName.trim() : "";
+      const nextTruncated = response.data?.truncated === true;
       suggestedApiName.value = nextApiName;
-      truncated.value = response.data?.truncated === true;
+      truncated.value = nextTruncated;
       status.value = nextApiName ? "success" : "empty";
+      if (nextApiName) {
+        options.onSuggestSuccess?.(nextApiName, { truncated: nextTruncated });
+      }
     } catch (cause) {
       if (token !== requestToken) return;
       suggestedApiName.value = "";

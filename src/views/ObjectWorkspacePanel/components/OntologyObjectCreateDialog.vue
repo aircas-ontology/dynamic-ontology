@@ -32,6 +32,9 @@
     <div v-if="createMode === 'manual'" class="ontology-object-create-dialog__panel" data-onboarding="object-create-required">
       <el-form label-position="top">
         <div class="ontology-object-create-dialog__grid">
+          <el-form-item label="显示名称" required :error="displayNameError">
+            <el-input v-model="draft.displayName" maxlength="64" ariaLabel="显示名称" placeholder="请输入对象显示名称" :disabled="submitting" />
+          </el-form-item>
           <el-form-item label="API 名称" required :error="apiNameError">
             <el-input
               v-model="draft.apiName"
@@ -44,11 +47,9 @@
               v-if="!(Boolean(editingItem) && apiNameLocked)"
               :api-name="suggestedApiName"
               :truncated="apiNameSuggestTruncated"
+              :interactive="Boolean(editingItem)"
               @apply="applySuggestedApiName"
             />
-          </el-form-item>
-          <el-form-item label="显示名称" required :error="displayNameError">
-            <el-input v-model="draft.displayName" maxlength="64" ariaLabel="显示名称" placeholder="请输入对象显示名称" :disabled="submitting" />
           </el-form-item>
         </div>
         <el-alert
@@ -274,10 +275,13 @@ const {
   kind: "META",
   spaceId: () => props.spaceId,
   enabled: apiNameSuggestEnabled,
+  onSuggestSuccess: (value) => {
+    if (!props.editingItem) draft.apiName = value;
+  },
 });
 
 /**
- * @description 将建议的对象 apiName 写入草稿。
+ * @description 将建议的对象 apiName 写入草稿（编辑且可改时点选填入）。
  * @param value 建议值。
  */
 function applySuggestedApiName(value: string): void {

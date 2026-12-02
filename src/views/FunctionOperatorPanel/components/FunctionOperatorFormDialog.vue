@@ -60,7 +60,7 @@
               v-if="!(Boolean(operator) || isSourceTemplateLocked)"
               :api-name="suggestedApiName"
               :truncated="apiNameSuggestTruncated"
-              @apply="applySuggestedApiName"
+              :interactive="false"
             />
           </el-form-item>
         </div>
@@ -124,7 +124,7 @@
               v-if="!(Boolean(operator) || isSourceTemplateLocked)"
               :api-name="suggestedApiName"
               :truncated="apiNameSuggestTruncated"
-              @apply="applySuggestedApiName"
+              :interactive="false"
             />
           </el-form-item>
           <el-form-item label="版本号" prop="version">
@@ -180,7 +180,7 @@
               v-if="!(Boolean(operator) || isSourceTemplateLocked)"
               :api-name="suggestedApiName"
               :truncated="apiNameSuggestTruncated"
-              @apply="applySuggestedApiName"
+              :interactive="false"
             />
           </el-form-item>
           <el-form-item label="版本号" prop="version">
@@ -440,7 +440,7 @@
         </el-form-item>
         <el-form-item label="API名称" prop="functionApi">
           <el-input v-model="form.functionApi" maxlength="64" placeholder="例如：TargetDetectFn" :disabled="Boolean(operator)" />
-          <ApiNameSuggestHint v-if="!operator" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
+          <ApiNameSuggestHint v-if="!operator" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" :interactive="false" />
         </el-form-item>
         <el-form-item label="调用协议" prop="protocol">
           <el-select v-model="form.protocol" placeholder="请选择调用协议" :disabled="Boolean(operator)">
@@ -1161,15 +1161,10 @@ const {
   kind: "FUNCTION",
   spaceId: () => props.spaceId,
   enabled: apiNameSuggestEnabled,
+  onSuggestSuccess: (value) => {
+    form.functionApi = value;
+  },
 });
-
-/**
- * @description 将建议的函数 apiName 写入表单。
- * @param value 建议值。
- */
-function applySuggestedApiName(value: string): void {
-  form.functionApi = value;
-}
 
 watch(
   () => form.name,
