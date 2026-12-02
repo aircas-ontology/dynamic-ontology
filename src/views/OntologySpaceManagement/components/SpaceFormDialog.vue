@@ -13,9 +13,10 @@
       <el-radio-button value="import" data-onboarding="space-create-import-mode">导入创建</el-radio-button>
     </el-radio-group>
     <el-form v-if="mode === 'manual'" class="space-form" data-onboarding="space-create-manual-form" label-position="top" :disabled="busy">
-      <el-form-item label="API 名称（必填）" :error="apiNameError"
-        ><el-input v-model="draft.apiName" ariaLabel="API 名称" :disabled="!!space" maxlength="63" placeholder="例如 example_space"
-      /></el-form-item>
+      <el-form-item label="API 名称（必填）" :error="apiNameError">
+        <el-input v-model="draft.apiName" ariaLabel="API 名称" :disabled="!!space" maxlength="63" placeholder="例如 example_space" />
+        <ApiNameSuggestHint v-if="!space" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
+      </el-form-item>
       <el-form-item label="空间名称（必填）" :error="displayNameError"
         ><el-input v-model="draft.displayName" ariaLabel="空间名称" maxlength="64"
       /></el-form-item>
@@ -63,9 +64,11 @@
 <script setup lang="ts">
 import { Plus } from "@element-plus/icons-vue";
 import type { UploadFile } from "element-plus";
-import { onScopeDispose, reactive, ref, watch } from "vue";
+import { computed, onScopeDispose, reactive, ref, watch } from "vue";
 import type { OntologySpaceDraft, OntologySpaceItem } from "@/types";
 import { postImportOntologySpaceInterface, postUploadOntologyThumbnailInterface } from "@/apis";
+import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
+import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 import spaceImportTemplate from "@/assets/pages/ontologySpaceManagement/spaceImportTemplate.json";
 import { downloadSpaceJson } from "../utils/downloadSpaceJson";
 const props = defineProps<{ space: OntologySpaceItem | null; externalError: string }>();
@@ -78,6 +81,23 @@ const busy = ref(false);
 const error = ref("");
 const apiNameError = ref("");
 const displayNameError = ref("");
+const apiNameSuggestEnabled = computed(() => !props.space && mode.value === "manual");
+const {
+  suggestedApiName,
+  truncated: apiNameSuggestTruncated,
+  scheduleApiNameSuggest,
+  resetApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "SPACE",
+  enabled: apiNameSuggestEnabled,
+});
+/**
+ * @description 将建议的 apiName 写入表单。
+ * @param value 建议值。
+ */
+function applySuggestedApiName(value: string): void {
+  draft.apiName = value;
+}
 let generation = 0;
 onScopeDispose(() => {
   generation++;
@@ -95,8 +115,18 @@ watch(visible, () => {
     importFile.value = null;
     error.value = "";
     busy.value = false;
+    resetApiNameSuggest();
+    if (apiNameSuggestEnabled.value) scheduleApiNameSuggest(draft.displayName);
+  } else {
+    resetApiNameSuggest();
   }
 });
+watch(
+  () => draft.displayName,
+  (displayName) => {
+    scheduleApiNameSuggest(displayName);
+  },
+);
 /**
  * @description 从文件选择事件中取出第一个文件。
  * @param event 文件选择事件。

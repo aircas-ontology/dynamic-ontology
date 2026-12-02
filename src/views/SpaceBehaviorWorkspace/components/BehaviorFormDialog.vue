@@ -32,6 +32,7 @@
           </el-form-item>
           <el-form-item label="行为api名称" required>
             <el-input v-model="behaviorApiName" maxlength="64" show-word-limit placeholder="例如：act.pv.weapon.add" :disabled="mode === 'edit'" />
+            <ApiNameSuggestHint v-if="mode !== 'edit'" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
           </el-form-item>
           <el-form-item label="行为分类" required>
             <el-tree-select
@@ -713,6 +714,8 @@ import {
   getOntologyPropertyByOntologyIdInterface,
   postOntologyActionBasicFunctionCommonPropertiesInterface,
 } from "@/apis";
+import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
+import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 import type {
   BehaviorTreeOrchestrationMeta,
   BehaviorTreePersistMode,
@@ -1323,6 +1326,30 @@ const kind = ref<SpaceBehaviorKind>("basic");
 const valueType = ref<SpaceBehaviorValueType>("attributeValue");
 const displayName = ref("");
 const behaviorApiName = ref("");
+const apiNameSuggestEnabled = computed(() => props.mode !== "edit");
+const {
+  suggestedApiName,
+  truncated: apiNameSuggestTruncated,
+  scheduleApiNameSuggest,
+  resetApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "ACTION",
+  spaceId: () => props.spaceId,
+  enabled: apiNameSuggestEnabled,
+});
+
+/**
+ * @description 将建议的行为 apiName 写入表单。
+ * @param value 建议值。
+ */
+function applySuggestedApiName(value: string): void {
+  behaviorApiName.value = value;
+}
+
+watch(displayName, (value) => {
+  scheduleApiNameSuggest(value);
+});
+
 const functionOperatorId = ref("");
 const functionOperatorName = ref("");
 const functionOperatorVersion = ref("");

@@ -1709,6 +1709,154 @@ test("space behavior builds application test request params from form selections
     });
   }
 
+  const objectModeWithFromOnly = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "OBJECT",
+    params: {},
+    inputParamSelections: [],
+    outputParamSelections: [],
+    linkEntitySelection: {
+      ontologyUniqueIdentifierFrom: "ont-from",
+      ontologyUniqueIdentifierTo: "ont-to",
+      primaryKeysFrom: [1],
+      primaryKeysTo: [],
+      mountSide: "from",
+    },
+  });
+  assert.equal(objectModeWithFromOnly.ok, true);
+  if (objectModeWithFromOnly.ok) {
+    assert.deepEqual(objectModeWithFromOnly.request.entityPrimaryKeys, { from: [1], to: [] });
+  }
+
+  const objectModeWithToOnly = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "OBJECT",
+    params: {},
+    inputParamSelections: [],
+    outputParamSelections: [],
+    linkEntitySelection: {
+      ontologyUniqueIdentifierFrom: "ont-from",
+      ontologyUniqueIdentifierTo: "ont-to",
+      primaryKeysFrom: [],
+      primaryKeysTo: [11],
+      mountSide: "to",
+    },
+  });
+  assert.equal(objectModeWithToOnly.ok, true);
+  if (objectModeWithToOnly.ok) {
+    assert.deepEqual(objectModeWithToOnly.request.entityPrimaryKeys, { from: [], to: [11] });
+  }
+
+  const objectModeMissingBothEnds = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "OBJECT",
+    params: {},
+    inputParamSelections: [],
+    outputParamSelections: [],
+    linkEntitySelection: {
+      ontologyUniqueIdentifierFrom: "ont-from",
+      ontologyUniqueIdentifierTo: "ont-to",
+      primaryKeysFrom: [],
+      primaryKeysTo: [],
+      mountSide: "",
+    },
+  });
+  assert.equal(objectModeMissingBothEnds.ok, false);
+
+  const groupModeFromOnly = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "GROUP",
+    params: [{}],
+    inputParamSelections: [],
+    groupInputs: [
+      {
+        inputParamSelections: [],
+        linkFromPrimaryKey: 1,
+        linkToPrimaryKey: null,
+      },
+    ],
+    outputParamSelections: [],
+    linkEntitySelection: null,
+  });
+  assert.equal(groupModeFromOnly.ok, true);
+  if (groupModeFromOnly.ok) {
+    assert.deepEqual(groupModeFromOnly.request.entityPrimaryKeys, { from: [1], to: [] });
+  }
+
+  const groupModeToOnly = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "GROUP",
+    params: [{}],
+    inputParamSelections: [],
+    groupInputs: [
+      {
+        inputParamSelections: [],
+        linkFromPrimaryKey: null,
+        linkToPrimaryKey: 10,
+      },
+    ],
+    outputParamSelections: [],
+    linkEntitySelection: null,
+  });
+  assert.equal(groupModeToOnly.ok, true);
+  if (groupModeToOnly.ok) {
+    assert.deepEqual(groupModeToOnly.request.entityPrimaryKeys, { from: [], to: [10] });
+  }
+
+  const cartesianFromOnly = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "CARTESIAN",
+    params: {},
+    inputParamSelections: [],
+    cartesianAxes: [
+      {
+        axisParamName: "amount",
+        candidates: [[{ paramName: "amount", ontologyUniqueIdentifier: "ont-a", entityPrimaryKey: 7, storageGroup: "main" }]],
+      },
+    ],
+    outputParamSelections: [],
+    linkEntitySelection: {
+      ontologyUniqueIdentifierFrom: "ont-from",
+      ontologyUniqueIdentifierTo: "ont-to",
+      primaryKeysFrom: [1, 2],
+      primaryKeysTo: [],
+      mountSide: "from",
+    },
+  });
+  assert.equal(cartesianFromOnly.ok, true);
+  if (cartesianFromOnly.ok) {
+    assert.deepEqual(cartesianFromOnly.request.entityPrimaryKeys, { from: [1, 2], to: [] });
+  }
+
+  const cartesianMissingBothEnds = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "CARTESIAN",
+    params: {},
+    inputParamSelections: [],
+    cartesianAxes: [
+      {
+        axisParamName: "amount",
+        candidates: [[{ paramName: "amount", ontologyUniqueIdentifier: "ont-a", entityPrimaryKey: 7, storageGroup: "main" }]],
+      },
+    ],
+    outputParamSelections: [],
+    linkEntitySelection: {
+      ontologyUniqueIdentifierFrom: "ont-from",
+      ontologyUniqueIdentifierTo: "ont-to",
+      primaryKeysFrom: [],
+      primaryKeysTo: [],
+      mountSide: "",
+    },
+  });
+  assert.equal(cartesianMissingBothEnds.ok, false);
+
   const groupWithListReadRules = buildApplicationTestRequestParams({
     ontologySpaceId: "156",
     actionApi: "1126test1",
@@ -2335,6 +2483,11 @@ test("application behavior parameter config exposes OBJECT mode and listReadRule
   assert.match(composableSource, /listReadRules/);
   assert.match(composableSource, /collectApplicationListReadRulesForRequest/);
   assert.match(composableSource, /draft\.sort === "DESC" \? "DESC" : "ASC"/);
+  assert.doesNotMatch(configSource, /对象模式将自动遍历关系两端全部实例，无需手动选择/);
+  assert.match(configSource, /applicationInputMode === 'OBJECT'[\s\S]*updateApplicationCartesianFromSelection[\s\S]*updateApplicationCartesianToSelection/);
+  assert.match(composableSource, /请至少选择关系 From 或 To 一端实例/);
+  assert.match(composableSource, /请至少选择第 \$\{index \+ 1\} 组关系 From 或 To 一端实例/);
+  assert.match(composableSource, /selectedFromEntityRows\.value\.length > 0 \|\| selectedToEntityRows\.value\.length > 0/);
 });
 
 test("space behavior maps action info detail into view drawer state", () => {

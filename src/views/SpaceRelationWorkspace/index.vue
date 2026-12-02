@@ -163,6 +163,7 @@
       ref="relationFormRef"
       v-model="relationFormVisible"
       :mode="relationFormMode"
+      :space-id="spaceId"
       :category-options="relationCategoryOptions"
       :object-options="relationObjectOptions"
       :default-category-id="selectedRelationCategoryId || ROOT_RELATION_CATEGORY_ID"

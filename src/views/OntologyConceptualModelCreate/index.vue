@@ -15,6 +15,12 @@
         <label class="conceptual-model-create__space-field">
           <span>API 名称</span>
           <el-input v-model="spaceApiName" ariaLabel="空间 API 名称" placeholder="空间 API 名称" :readonly="hasRouteSpaceContext" />
+          <ApiNameSuggestHint
+            v-if="!hasRouteSpaceContext"
+            :api-name="spaceSuggestedApiName"
+            :truncated="spaceApiNameSuggestTruncated"
+            @apply="applySpaceSuggestedApiName"
+          />
         </label>
       </div>
       <div class="conceptual-model-create__actions">
@@ -80,7 +86,12 @@
                 :model-value="selectedObject.apiName"
                 maxlength="64"
                 :disabled="Boolean(selectedObject.uniqueIdentifier)"
-                @update:model-value="updateObject('apiName', $event)" /></el-form-item
+                @update:model-value="updateObject('apiName', $event)" />
+              <ApiNameSuggestHint
+                v-if="!selectedObject.uniqueIdentifier"
+                :api-name="objectSuggestedApiName"
+                :truncated="objectApiNameSuggestTruncated"
+                @apply="applyObjectSuggestedApiName" /></el-form-item
             ><el-form-item label="显示名称" required :error="fieldError('object', selectedObject.id, 'displayName')"
               ><el-input :model-value="selectedObject.displayName" maxlength="64" @update:model-value="updateObject('displayName', $event)" /></el-form-item
             ><el-form-item label="描述" :error="fieldError('object', selectedObject.id, 'description')"
@@ -108,7 +119,12 @@
               ><el-input
                 :model-value="selectedAttribute.apiName"
                 :disabled="selectedAttribute.isPrimary || bindingStatus !== 'unbound'"
-                @update:model-value="updateAttribute('apiName', $event)" /></el-form-item
+                @update:model-value="updateAttribute('apiName', $event)" />
+              <ApiNameSuggestHint
+                v-if="!(selectedAttribute.isPrimary || bindingStatus !== 'unbound')"
+                :api-name="attributeSuggestedApiName"
+                :truncated="attributeApiNameSuggestTruncated"
+                @apply="applyAttributeSuggestedApiName" /></el-form-item
             ><el-form-item label="数据类型" required :error="fieldError('attribute', selectedAttribute.id, 'dataType')"
               ><el-select
                 :model-value="selectedAttribute.dataType"
@@ -163,7 +179,11 @@
             ><el-form-item label="关系名称" required :error="fieldError('relation', selectedRelation.id, 'displayName')"
               ><el-input :model-value="selectedRelation.displayName" maxlength="64" @update:model-value="updateRelation('displayName', $event)" /></el-form-item
             ><el-form-item label="API 名称" required :error="fieldError('relation', selectedRelation.id, 'apiName')"
-              ><el-input :model-value="selectedRelation.apiName" maxlength="64" @update:model-value="updateRelation('apiName', $event)" /></el-form-item
+              ><el-input :model-value="selectedRelation.apiName" maxlength="64" @update:model-value="updateRelation('apiName', $event)" />
+              <ApiNameSuggestHint
+                :api-name="relationSuggestedApiName"
+                :truncated="relationApiNameSuggestTruncated"
+                @apply="applyRelationSuggestedApiName" /></el-form-item
             ><el-form-item label="源对象" required :error="fieldError('relation', selectedRelation.id, 'sourceId')"
               ><el-select clearable :model-value="selectedRelation.sourceId" @update:model-value="updateRelation('sourceId', $event)"
                 ><el-option v-for="object in objects" :key="object.id" :label="object.displayName" :value="object.id" /></el-select></el-form-item
@@ -190,6 +210,8 @@ import { ElMessage } from "element-plus";
 import { QuestionFilled } from "@element-plus/icons-vue";
 import { useRoute, useRouter } from "vue-router";
 import { createOntologySpaceWithCanvasContentInterface, getOntologySpaceCanvasContentInterface, getOntologyPropertyDetailByOntologyIdInterface } from "@/apis";
+import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
+import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 import type { CanvasLink, CanvasOntology, CanvasProperty, CreateOntologySpaceWithCanvasContentParams } from "@/types";
 import ConceptualModelGraphCanvas from "./components/ConceptualModelGraphCanvas.vue";
 import { findConflictingConceptualAttributeKey, formatConceptualAttributeKeyConflictMessage } from "./utils/groupConceptualAttributes";
@@ -293,6 +315,127 @@ const selectedAttribute = computed(() => {
   return undefined;
 });
 const selectedRelation = computed(() => (selected.value?.kind === "relation" ? relations.value.find((item) => item.id === selected.value?.id) : undefined));
+const selectedAttributeOwnerOntologyId = computed(() => {
+  if (selected.value?.kind !== "attribute") return "";
+  for (const object of objects.value) {
+    if (object.attributes.some((item) => item.id === selected.value?.id)) {
+      return object.uniqueIdentifier?.trim() ?? "";
+    }
+  }
+  return "";
+});
+
+const {
+  suggestedApiName: spaceSuggestedApiName,
+  truncated: spaceApiNameSuggestTruncated,
+  scheduleApiNameSuggest: scheduleSpaceApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "SPACE",
+  enabled: () => !hasRouteSpaceContext.value,
+});
+const {
+  suggestedApiName: objectSuggestedApiName,
+  truncated: objectApiNameSuggestTruncated,
+  scheduleApiNameSuggest: scheduleObjectApiNameSuggest,
+  resetApiNameSuggest: resetObjectApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "META",
+  spaceId: () => routeSpaceId.value,
+  enabled: () => Boolean(selectedObject.value) && !selectedObject.value?.uniqueIdentifier,
+});
+const {
+  suggestedApiName: attributeSuggestedApiName,
+  truncated: attributeApiNameSuggestTruncated,
+  scheduleApiNameSuggest: scheduleAttributeApiNameSuggest,
+  resetApiNameSuggest: resetAttributeApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "PROPERTY",
+  ontologyId: () => selectedAttributeOwnerOntologyId.value,
+  enabled: () =>
+    Boolean(selectedAttribute.value) &&
+    !selectedAttribute.value?.isPrimary &&
+    bindingStatus.value === "unbound" &&
+    Boolean(selectedAttributeOwnerOntologyId.value),
+});
+const {
+  suggestedApiName: relationSuggestedApiName,
+  truncated: relationApiNameSuggestTruncated,
+  scheduleApiNameSuggest: scheduleRelationApiNameSuggest,
+  resetApiNameSuggest: resetRelationApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "LINK_GROUP",
+  spaceId: () => routeSpaceId.value,
+  enabled: () => Boolean(selectedRelation.value) && routeSpaceId.value !== undefined,
+});
+
+/**
+ * @description 将空间 apiName 建议写入表单。
+ * @param value 建议值。
+ */
+function applySpaceSuggestedApiName(value: string): void {
+  spaceApiName.value = value;
+}
+
+/**
+ * @description 将对象 apiName 建议写入当前选中对象。
+ * @param value 建议值。
+ */
+function applyObjectSuggestedApiName(value: string): void {
+  updateObject("apiName", value);
+}
+
+/**
+ * @description 将属性 apiName 建议写入当前选中属性。
+ * @param value 建议值。
+ */
+function applyAttributeSuggestedApiName(value: string): void {
+  updateAttribute("apiName", value);
+}
+
+/**
+ * @description 将关系 apiName 建议写入当前选中关系。
+ * @param value 建议值。
+ */
+function applyRelationSuggestedApiName(value: string): void {
+  updateRelation("apiName", value);
+}
+
+watch(spaceDisplayName, (value) => {
+  scheduleSpaceApiNameSuggest(value);
+});
+
+watch(
+  () => selectedObject.value?.displayName,
+  (value) => {
+    if (!selectedObject.value) {
+      resetObjectApiNameSuggest();
+      return;
+    }
+    scheduleObjectApiNameSuggest(value ?? "");
+  },
+);
+
+watch(
+  () => selectedAttribute.value?.displayName,
+  (value) => {
+    if (!selectedAttribute.value) {
+      resetAttributeApiNameSuggest();
+      return;
+    }
+    scheduleAttributeApiNameSuggest(value ?? "");
+  },
+);
+
+watch(
+  () => selectedRelation.value?.displayName,
+  (value) => {
+    if (!selectedRelation.value) {
+      resetRelationApiNameSuggest();
+      return;
+    }
+    scheduleRelationApiNameSuggest(value ?? "");
+  },
+);
 
 /**
  * @description 从列表入口传入的路由上下文初始化空间信息。
@@ -303,6 +446,7 @@ function initializeRouteSpaceContext() {
 }
 
 initializeRouteSpaceContext();
+scheduleSpaceApiNameSuggest(spaceDisplayName.value);
 
 let canvasLoadRequestId = 0;
 let bindingRequestId = 0;

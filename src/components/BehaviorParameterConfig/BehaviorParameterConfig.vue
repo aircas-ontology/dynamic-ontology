@@ -130,7 +130,70 @@
             </template>
           </BehaviorApplicationParamTree>
           <p v-else class="behavior-test-dialog__state" role="status">暂无输入参数</p>
-          <p v-if="applicationHasLinkMapping" class="behavior-test-dialog__state" role="status">对象模式将自动遍历关系两端全部实例，无需手动选择。</p>
+
+          <template v-if="applicationHasLinkMapping">
+            <p v-if="relationContextLoading" class="behavior-test-dialog__state" role="status">正在加载关系信息…</p>
+            <p v-else-if="relationContextError" class="behavior-test-dialog__state" role="alert">{{ relationContextError }}</p>
+            <div v-else class="behavior-test-dialog__group-relation">
+              <p class="behavior-test-dialog__state" role="status">{{ ontologyNameFrom || "—" }} → {{ ontologyNameTo || "—" }}（可多选）</p>
+              <div class="behavior-test-dialog__param-value-stack">
+                <el-select
+                  class="behavior-test-dialog__entity-select"
+                  :model-value="selectedFromEntityRowKeys"
+                  multiple
+                  filterable
+                  remote
+                  :remote-method="searchFromEntities"
+                  clearable
+                  :loading="fromEntityLoading"
+                  :placeholder="`请选择 ${ontologyNameFrom || 'From'} 实例`"
+                  @update:model-value="(value) => updateApplicationCartesianFromSelection(normalizeSelectRowKeys(value))"
+                >
+                  <el-option v-for="option in fromEntityRows" :key="option.rowKey" :label="formatApplicationEntityOptionLabel(option)" :value="option.rowKey" />
+                  <template #footer>
+                    <div v-if="fromEntityTotal > 0" class="behavior-test-dialog__select-footer" @mousedown.prevent>
+                      <el-pagination
+                        small
+                        layout="total, prev, pager, next"
+                        :total="fromEntityTotal"
+                        :current-page="fromEntityPage"
+                        :page-size="fromEntityPageSize"
+                        @current-change="changeFromEntityPage"
+                      />
+                    </div>
+                    <p v-else-if="fromEntityError" class="behavior-test-dialog__select-footer-error" role="alert">{{ fromEntityError }}</p>
+                  </template>
+                </el-select>
+                <el-select
+                  class="behavior-test-dialog__entity-select"
+                  :model-value="selectedToEntityRowKeys"
+                  multiple
+                  filterable
+                  remote
+                  :remote-method="searchToEntities"
+                  clearable
+                  :loading="toEntityLoading"
+                  :placeholder="`请选择 ${ontologyNameTo || 'To'} 实例`"
+                  @update:model-value="(value) => updateApplicationCartesianToSelection(normalizeSelectRowKeys(value))"
+                >
+                  <el-option v-for="option in toEntityRows" :key="option.rowKey" :label="formatApplicationEntityOptionLabel(option)" :value="option.rowKey" />
+                  <template #footer>
+                    <div v-if="toEntityTotal > 0" class="behavior-test-dialog__select-footer" @mousedown.prevent>
+                      <el-pagination
+                        small
+                        layout="total, prev, pager, next"
+                        :total="toEntityTotal"
+                        :current-page="toEntityPage"
+                        :page-size="toEntityPageSize"
+                        @current-change="changeToEntityPage"
+                      />
+                    </div>
+                    <p v-else-if="toEntityError" class="behavior-test-dialog__select-footer-error" role="alert">{{ toEntityError }}</p>
+                  </template>
+                </el-select>
+              </div>
+            </div>
+          </template>
         </template>
         <template v-else-if="applicationInputMode === 'CARTESIAN'">
           <BehaviorApplicationParamTree

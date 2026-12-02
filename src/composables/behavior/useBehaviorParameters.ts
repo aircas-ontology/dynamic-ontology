@@ -2386,14 +2386,15 @@ export function useBehaviorParameters(
     const allowMissingDataPrimaryKeys = skipParamValidation || options?.allowMissingDataPrimaryKeys === true;
     if (detailLoading.value || detailError.value || !resolvedActionApi.value) return { ok: false, error: detailError.value || "请等待行为参数加载完成" };
     const isObjectMode = applicationInputMode.value === "OBJECT";
-    if (!skipParamValidation && !isObjectMode) {
+    if (!skipParamValidation) {
       if (applicationHasLinkMapping.value && (relationContextLoading.value || relationContextError.value))
         return { ok: false, error: relationContextError.value || "请等待关系信息加载完成" };
       if (applicationHasLinkMapping.value && (fromEntityLoading.value || toEntityLoading.value || fromEntityError.value || toEntityError.value))
         return { ok: false, error: fromEntityError.value || toEntityError.value || "请等待关系实例加载完成" };
       if (
-        applicationOntologyPickers.value.some((item) => item.loading || item.error) ||
-        applicationStorageGroupPickers.value.some((item) => item.entitySlots.some((slot) => slot.loading || slot.error))
+        !isObjectMode &&
+        (applicationOntologyPickers.value.some((item) => item.loading || item.error) ||
+          applicationStorageGroupPickers.value.some((item) => item.entitySlots.some((slot) => slot.loading || slot.error)))
       )
         return { ok: false, error: "请等待实例和数据行加载完成，加载失败时请重试" };
     }
@@ -2402,6 +2403,10 @@ export function useBehaviorParameters(
     if (isObjectMode) {
       const external = buildExternalParamsPayload({ skipParamValidation });
       if ("error" in external) return { ok: false, error: external.error };
+      const hasLinkEndpoints = selectedFromEntityRows.value.length > 0 || selectedToEntityRows.value.length > 0;
+      if (applicationHasLinkMapping.value && !hasLinkEndpoints && !skipParamValidation) {
+        return { ok: false, error: "请至少选择关系 From 或 To 一端实例" };
+      }
       return buildApplicationTestRequestParams({
         ontologySpaceId: props.spaceId.trim(),
         actionApi: resolvedActionApi.value.trim(),
@@ -2409,7 +2414,16 @@ export function useBehaviorParameters(
         params: external.params,
         inputParamSelections: [],
         outputParamSelections: [],
-        linkEntitySelection: null,
+        linkEntitySelection:
+          applicationHasLinkMapping.value && hasLinkEndpoints
+            ? {
+                ontologyUniqueIdentifierFrom: ontologyUniqueIdentifierFrom.value,
+                ontologyUniqueIdentifierTo: ontologyUniqueIdentifierTo.value,
+                primaryKeysFrom: selectedFromEntityRows.value.map((item) => item.savedPrimaryKey ?? item.primaryKey),
+                primaryKeysTo: selectedToEntityRows.value.map((item) => item.savedPrimaryKey ?? item.primaryKey),
+                mountSide: relationMountSide.value,
+              }
+            : null,
         listReadRules: collectApplicationListReadRulesForRequest(),
       });
     }
@@ -2454,8 +2468,8 @@ export function useBehaviorParameters(
             const row = selectedToEntityRows.value[index];
             linkToPrimaryKey = row?.savedPrimaryKey ?? row?.primaryKey ?? null;
           }
-          if (!skipParamValidation && (linkFromPrimaryKey === null || linkToPrimaryKey === null)) {
-            return { ok: false, error: `请选择第 ${index + 1} 组关系 From 和 To 两端实例` };
+          if (!skipParamValidation && linkFromPrimaryKey === null && linkToPrimaryKey === null) {
+            return { ok: false, error: `请至少选择第 ${index + 1} 组关系 From 或 To 一端实例` };
           }
         }
         groupInputs.push({
@@ -2509,9 +2523,9 @@ export function useBehaviorParameters(
         }
         cartesianAxes.push({ axisParamName, candidates: candidateSelections });
       }
-      const hasLinkEndpoints = selectedFromEntityRows.value.length > 0 && selectedToEntityRows.value.length > 0;
+      const hasLinkEndpoints = selectedFromEntityRows.value.length > 0 || selectedToEntityRows.value.length > 0;
       if (applicationHasLinkMapping.value && !hasLinkEndpoints && !skipParamValidation) {
-        return { ok: false, error: "请选择关系 From 和 To 两端实例" };
+        return { ok: false, error: "请至少选择关系 From 或 To 一端实例" };
       }
       const cartesianExternal = buildExternalParamsPayload({ skipParamValidation });
       if ("error" in cartesianExternal) return { ok: false, error: cartesianExternal.error };
@@ -2545,9 +2559,9 @@ export function useBehaviorParameters(
       allowMissingDataPrimaryKeys,
     });
     if (!inputSelections.ok) return inputSelections;
-    const hasLinkEndpoints = selectedFromEntityRows.value.length > 0 && selectedToEntityRows.value.length > 0;
+    const hasLinkEndpoints = selectedFromEntityRows.value.length > 0 || selectedToEntityRows.value.length > 0;
     if (applicationHasLinkMapping.value && !hasLinkEndpoints) {
-      if (!skipParamValidation) return { ok: false, error: "请选择关系 From 和 To 两端实例" };
+      if (!skipParamValidation) return { ok: false, error: "请至少选择关系 From 或 To 一端实例" };
     }
     return buildApplicationTestRequestParams({
       ontologySpaceId: props.spaceId.trim(),

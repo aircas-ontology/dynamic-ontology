@@ -14,6 +14,7 @@
       </el-form-item>
       <el-form-item label="API 名称" required>
         <el-input v-model="apiName" maxlength="64" placeholder="请输入 API 名称" :disabled="mode === 'edit'" />
+        <ApiNameSuggestHint v-if="mode !== 'edit'" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
       </el-form-item>
       <el-form-item v-if="categoryOptions.length" label="分类" required>
         <el-tree-select
@@ -59,12 +60,15 @@ import type {
   SpaceRelationObjectOption,
 } from "@/types";
 import { ROOT_RELATION_CATEGORY_ID } from "@/types";
+import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
+import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 import { validateApiName } from "@/utils/validateApiName";
 import { findRelationCategoryNode } from "../utils/relationOperations";
 
 const props = defineProps<{
   modelValue: boolean;
   mode: "create" | "edit";
+  spaceId: string;
   categoryOptions: OntologyRelationCategoryNode[];
   objectOptions: SpaceRelationObjectOption[];
   defaultCategoryId: string;
@@ -85,6 +89,25 @@ const cardinality = ref<OntologyRelationCardinality>("一对多");
 const description = ref("");
 const loading = ref(false);
 const allowRootCategory = computed(() => props.categoryOptions.length === 0);
+const apiNameSuggestEnabled = computed(() => props.mode !== "edit");
+const {
+  suggestedApiName,
+  truncated: apiNameSuggestTruncated,
+  scheduleApiNameSuggest,
+  resetApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "LINK_GROUP",
+  spaceId: () => props.spaceId,
+  enabled: apiNameSuggestEnabled,
+});
+
+/**
+ * @description 将建议的关系 apiName 写入表单。
+ * @param value 建议值。
+ */
+function applySuggestedApiName(value: string): void {
+  apiName.value = value;
+}
 
 /**
  * @description 创建模式下解析默认分类：仅当 defaultCategoryId 存在于完整分类树（含根）中时预填，不在选项中则留空以展示占位符。
@@ -101,7 +124,10 @@ function resolveCreateCategoryId(): string {
 watch(
   () => props.modelValue,
   (visible) => {
-    if (!visible) return;
+    if (!visible) {
+      resetApiNameSuggest();
+      return;
+    }
     loading.value = false;
     if (props.mode === "edit" && props.relation) {
       displayName.value = props.relation.displayName;
@@ -111,6 +137,7 @@ watch(
       targetName.value = props.relation.targetName;
       cardinality.value = props.relation.cardinality;
       description.value = props.relation.description;
+      resetApiNameSuggest();
       return;
     }
     displayName.value = "";
@@ -120,8 +147,13 @@ watch(
     targetName.value = "";
     cardinality.value = "一对多";
     description.value = "";
+    resetApiNameSuggest();
   },
 );
+
+watch(displayName, (value) => {
+  scheduleApiNameSuggest(value);
+});
 
 /**
  * @description 提交关系表单：有分类选项时新增和编辑都必须选择分类。

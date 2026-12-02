@@ -16,6 +16,12 @@
         </el-form-item>
         <el-form-item label="API" prop="apiName">
           <el-input v-model="draft.apiName" placeholder="例如：priority" :disabled="datasourceLocked || draft.isPrimary" />
+          <ApiNameSuggestHint
+            v-if="!(datasourceLocked || draft.isPrimary)"
+            :api-name="suggestedApiName"
+            :truncated="apiNameSuggestTruncated"
+            @apply="applySuggestedApiName"
+          />
         </el-form-item>
         <el-form-item label="属性分类" prop="categoryId" class="ontology-object-attribute-panel__form-full">
           <el-tree-select
@@ -102,14 +108,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { QuestionFilled } from "@element-plus/icons-vue";
 import type { FormInstance, FormRules } from "element-plus";
 import type { OntologyAttributeCategoryNode, OntologyAttributeDraft, OntologyAttributeStorageGroupOption } from "@/types";
+import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
+import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 import { isAttributeMetadataDraftState, type AttributeMetadataDraftState } from "../utils/attributeMetadataSelection";
 import AttributeMetadataSelectDialog from "./AttributeMetadataSelectDialog.vue";
 
-defineProps<{
+const props = defineProps<{
   visible: boolean;
   ontologyIdentifier: string;
   editingAttributeId: string | null;
@@ -134,6 +142,43 @@ const emit = defineEmits<{
 
 const formRef = ref<FormInstance>();
 const metadataSelectVisible = ref(false);
+const apiNameSuggestEnabled = computed(() => !(props.datasourceLocked || props.draft.isPrimary));
+const {
+  suggestedApiName,
+  truncated: apiNameSuggestTruncated,
+  scheduleApiNameSuggest,
+  resetApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "PROPERTY",
+  ontologyId: () => props.ontologyIdentifier,
+  enabled: apiNameSuggestEnabled,
+});
+
+/**
+ * @description 将建议的属性 apiName 写入草稿。
+ * @param value 建议值。
+ */
+function applySuggestedApiName(value: string): void {
+  props.draft.apiName = value;
+}
+
+watch(
+  () => props.draft.displayName,
+  (displayName) => {
+    scheduleApiNameSuggest(displayName);
+  },
+);
+
+watch(
+  () => props.visible,
+  (opened) => {
+    if (!opened) {
+      resetApiNameSuggest();
+      return;
+    }
+    if (apiNameSuggestEnabled.value) scheduleApiNameSuggest(props.draft.displayName);
+  },
+);
 
 /**
  * @description 将弹窗确认的元数据选择写回属性草稿。

@@ -72,6 +72,7 @@
               <div class="asset-build__form">
                 <el-form-item label="API 名称" required>
                   <el-input v-model="objectDraft.apiName" maxlength="63" ariaLabel="API 名称" placeholder="如 airplane" :disabled="submitting" />
+                  <ApiNameSuggestHint :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
                 </el-form-item>
                 <el-form-item label="显示名称" required>
                   <el-input v-model="objectDraft.displayName" maxlength="64" ariaLabel="显示名称" placeholder="请输入对象显示名称" :disabled="submitting" />
@@ -158,6 +159,8 @@
 import { nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { ElMessage, ElTree, vLoading } from "element-plus";
 import { postBuildOntologyAssetInterface } from "@/apis";
+import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
+import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 import type { AssetModelDetail, AssetModelProperty, AssetObjectPropertyDraft, OntologyObjectCreateDraft } from "@/types";
 import { assetModelDetailMock, assetModelTreeMock } from "@/mocks/assetModelBuilderMock/assetModelBuilderMock";
 import {
@@ -203,6 +206,35 @@ const error = ref("");
 const submitting = ref(false);
 let selectionRestoreSerial = 0;
 let createRequestSerial = 0;
+const {
+  suggestedApiName,
+  truncated: apiNameSuggestTruncated,
+  scheduleApiNameSuggest,
+  resetApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "META",
+  spaceId: () => props.spaceId,
+  enabled: () => buildStep.value === 2 && !submitting.value,
+});
+
+/**
+ * @description 将建议的对象 apiName 写入资产构建草稿。
+ * @param value 建议值。
+ */
+function applySuggestedApiName(value: string): void {
+  objectDraft.apiName = value;
+}
+
+watch(
+  () => objectDraft.displayName,
+  (displayName) => {
+    scheduleApiNameSuggest(displayName);
+  },
+);
+
+watch(visible, (opened) => {
+  if (!opened) resetApiNameSuggest();
+});
 
 /**
  * @description 按模型节点名称过滤树。

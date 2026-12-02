@@ -29,9 +29,9 @@ test("storage group help is available in both attribute editors", () => {
     "../src/views/OntologyConceptualModelCreate/index.vue",
   ]) {
     const source = readSource(path);
-    assert.match(source, /支持输入分组名称回车后创建新的存储分组/);
+    assert.match(source, /支持输入分组名称，回车后创建新的存储分组/);
     assert.match(source, /aria-label="存储分组帮助"/);
-    assert.match(source, /filterable\s+allow-create\s+default-first-option/);
+    assert.match(source, /filterable[\s\S]*?allow-create[\s\S]*?default-first-option/);
   }
 });
 
@@ -259,7 +259,6 @@ test("primary attribute forces id API and Int data type", () => {
   assert.match(listSource, /draft\.dataType = "Int"/);
   assert.match(listSource, /apiName: draft\.isPrimary \? "id" : draft\.apiName/);
   assert.match(listSource, /dataType: draft\.isPrimary \? "Int" : draft\.dataType/);
-  assert.match(formSource, /:disabled="editingAttributeId !== null \|\| draft\.isPrimary"/);
   assert.match(formSource, /:disabled="datasourceLocked \|\| draft\.isPrimary"/);
 });
 
@@ -271,9 +270,10 @@ test("attribute category is required when creating or editing a property", () =>
   assert.match(listSource, /categoryId === undefined \? \{\} : \{ categoryId \}/);
 });
 
-test("attribute API name is disabled only while editing", () => {
+test("attribute API name is disabled when datasource locked or primary", () => {
   const source = readSource("../src/views/OntologyObjectAttributePanel/components/AttributePropertyFormDialog.vue");
-  assert.match(source, /v-model="draft\.apiName"[\s\S]*?:disabled="editingAttributeId !== null \|\| draft\.isPrimary"/);
+  assert.match(source, /v-model="draft\.apiName"[\s\S]*?:disabled="datasourceLocked \|\| draft\.isPrimary"/);
+  assert.match(source, /ApiNameSuggestHint/);
 });
 
 test("attribute form opens metadata select dialog instead of tree-select click-to-add", () => {

@@ -10,7 +10,7 @@ test("space form uploads selected icon then stores the returned thumbnail url", 
   assert.match(dialog, /draft\.iconUrl\s*=\s*response\.data/);
   assert.doesNotMatch(dialog, /draft\.iconUrl = "data:" \+ file\.type \+ ";base64,"/);
   assert.match(dialog, /code !== 200/);
-  assert.match(dialog, /accept="image\/png,image\/jpeg"/);
+  assert.match(dialog, /accept="image\/png,image\/jpeg,\.png,\.jpg,\.jpeg"/);
   assert.doesNotMatch(dialog, /image\/webp/);
   assert.match(dialog, /PNG\/JPEG，最大 2MB/);
 });

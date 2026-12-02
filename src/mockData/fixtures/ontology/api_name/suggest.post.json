@@ -1,0 +1,20 @@
+{
+  "code": 200,
+  "data": {
+    "apiName": "maxFlightAltitude",
+    "truncated": false,
+    "segments": [
+      {
+        "zh": "最大",
+        "en": "max",
+        "source": "TERM"
+      },
+      {
+        "zh": "飞行高度",
+        "en": "flight altitude",
+        "source": "TERM"
+      }
+    ]
+  },
+  "message": "SUCCESS"
+}

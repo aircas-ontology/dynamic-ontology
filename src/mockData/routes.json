@@ -411,6 +411,11 @@
   },
   {
     "method": "POST",
+    "path": "/ontology/api_name/suggest",
+    "file": "fixtures/ontology/api_name/suggest.post.json"
+  },
+  {
+    "method": "POST",
     "path": "/ontology/search/global",
     "file": "fixtures/ontology/search/global.post.json"
   },

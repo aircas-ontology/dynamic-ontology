@@ -40,6 +40,12 @@
               placeholder="如 airplane"
               :disabled="submitting || apiNameChecking || (Boolean(editingItem) && apiNameLocked)"
             />
+            <ApiNameSuggestHint
+              v-if="!(Boolean(editingItem) && apiNameLocked)"
+              :api-name="suggestedApiName"
+              :truncated="apiNameSuggestTruncated"
+              @apply="applySuggestedApiName"
+            />
           </el-form-item>
           <el-form-item label="显示名称" required :error="displayNameError">
             <el-input v-model="draft.displayName" maxlength="64" ariaLabel="显示名称" placeholder="请输入对象显示名称" :disabled="submitting" />
@@ -186,6 +192,8 @@ import { MagicStick, UploadFilled, Plus, Upload, Grid } from "@element-plus/icon
 import type { UploadFile } from "element-plus";
 
 import { postUploadOntologyThumbnailInterface } from "@/apis";
+import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
+import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 import { validateApiName } from "@/utils/validateApiName";
 import ontologyImportTemplate from "@/assets/pages/ontologyObjectCreate/ontologyImportTemplate.json";
 import type { OntologyConceptNode, OntologyObjectCreateDraft, OntologyObjectItem } from "@/types";
@@ -256,6 +264,25 @@ const displayNameError = ref("");
 const categoryError = ref("");
 let iconUploadSerial = 0;
 const templateJson = JSON.stringify(ontologyImportTemplate, null, 2);
+const apiNameSuggestEnabled = computed(() => !(Boolean(props.editingItem) && props.apiNameLocked) && createMode.value === "manual");
+const {
+  suggestedApiName,
+  truncated: apiNameSuggestTruncated,
+  scheduleApiNameSuggest,
+  resetApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "META",
+  spaceId: () => props.spaceId,
+  enabled: apiNameSuggestEnabled,
+});
+
+/**
+ * @description 将建议的对象 apiName 写入草稿。
+ * @param value 建议值。
+ */
+function applySuggestedApiName(value: string): void {
+  draft.apiName = value;
+}
 
 /**
  * @description 将概念层级树映射为分类树选择数据，节点 id 使用分类提交 id。
@@ -281,8 +308,18 @@ watch(
   },
 );
 
+watch(
+  () => draft.displayName,
+  (displayName) => {
+    scheduleApiNameSuggest(displayName);
+  },
+);
+
 watch([visible, () => props.editingItem], ([opened, editingItem]) => {
-  if (!opened) return;
+  if (!opened) {
+    resetApiNameSuggest();
+    return;
+  }
   createMode.value = "manual";
   datasourceVisible.value = false;
   draft.apiName = editingItem?.apiName ?? "";
@@ -297,6 +334,8 @@ watch([visible, () => props.editingItem], ([opened, editingItem]) => {
   validationError.value = "";
   iconError.value = "";
   apiNameError.value = "";
+  resetApiNameSuggest();
+  if (apiNameSuggestEnabled.value) scheduleApiNameSuggest(draft.displayName);
   displayNameError.value = "";
   categoryError.value = "";
   iconUploading.value = false;

@@ -25,6 +25,7 @@
       </el-form-item>
       <el-form-item label="API 名称">
         <el-input :model-value="apiName" class="aircas-input" ariaLabel="API 名称" @update:model-value="emit('update:apiName', String($event ?? ''))" />
+        <ApiNameSuggestHint :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
       </el-form-item>
     </el-form>
 
@@ -284,6 +285,8 @@ import type { SubspaceCreateSelectedRelation } from "../utils/mapSubspaceCreateS
 import type { SubspaceCreateSelectedObject } from "../utils/mapSubspaceCreateSelectedObject";
 import type { SubspaceCreatePropertyFilterState } from "../utils/mapSubspaceCreateRequest";
 import type { GetOntologyActionSelectableItem, GetOntologyActionTreesReferencingItem, GetOntologyFunctionListItem } from "@/types";
+import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
+import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 
 const props = defineProps<{
   spaceName: string;
@@ -354,6 +357,38 @@ const emit = defineEmits<{
   next: [];
   create: [];
 }>();
+
+const {
+  suggestedApiName,
+  truncated: apiNameSuggestTruncated,
+  scheduleApiNameSuggest,
+  resetApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "SPACE",
+});
+
+/**
+ * @description 将建议的 apiName 回写到父组件。
+ * @param value 建议值。
+ */
+function applySuggestedApiName(value: string): void {
+  emit("update:apiName", value);
+}
+
+watch(
+  () => props.spaceName,
+  (spaceName) => {
+    scheduleApiNameSuggest(spaceName);
+  },
+  { immediate: true },
+);
+
+watch(
+  () => props.apiName,
+  () => {
+    if (!props.spaceName.trim()) resetApiNameSuggest();
+  },
+);
 
 const flowSteps = ["选择对象", "选择实例", "配置属性", "配置关系", "选择函数", "选择行为", "选择行为树"];
 const relationTableRef = ref<TableInstance>();

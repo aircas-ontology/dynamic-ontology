@@ -294,8 +294,9 @@ function buildLinkEntityPrimaryKeys(
   | { ok: false; error: string } {
   const fromKeys = link.primaryKeysFrom.filter((item) => hasUsablePrimaryKey(item));
   const toKeys = link.primaryKeysTo.filter((item) => hasUsablePrimaryKey(item));
-  if (fromKeys.length === 0) return { ok: false, error: "请先选择 From 侧实体实例" };
-  if (toKeys.length === 0) return { ok: false, error: "请先选择 To 侧实体实例" };
+  if (fromKeys.length === 0 && toKeys.length === 0) {
+    return { ok: false, error: "请至少选择关系 From 或 To 一端实例" };
+  }
   return { ok: true, keys: { from: fromKeys, to: toKeys } };
 }
 
@@ -324,7 +325,7 @@ function buildListReadRules(rules: Record<string, TestOntologyActionListReadRule
 /**
  * @description 按文档规则组装应用行为测试请求体。
  * GROUP 时 List 一级为二维、非 List 一级可为一维；CARTESIAN 为二维；出参与 params 共用一份。
- * OBJECT 不传实例绑定字段，仅 params + listReadRules。
+ * OBJECT 不传 PROPERTY 实例绑定，可带 params、listReadRules，以及可选关系两端 `entityPrimaryKeys`。
  * @param input 表单快照。
  * @returns 请求体或错误信息。
  */
@@ -358,6 +359,12 @@ export function buildApplicationTestRequestParams(input: BuildApplicationTestReq
   if (listReadRules) request.listReadRules = listReadRules;
 
   if (useObjectMode) {
+    const link = input.linkEntitySelection;
+    if (link) {
+      const linkBuilt = buildLinkEntityPrimaryKeys(link);
+      if (!linkBuilt.ok) return linkBuilt;
+      request.entityPrimaryKeys = linkBuilt.keys;
+    }
     return { ok: true, request };
   }
 
@@ -379,14 +386,17 @@ export function buildApplicationTestRequestParams(input: BuildApplicationTestReq
       for (let index = 0; index < groupInputs.length; index += 1) {
         const group = groupInputs[index];
         if (!group) continue;
-        if (!hasUsablePrimaryKey(group.linkFromPrimaryKey)) {
-          return { ok: false, error: `请选择第 ${index + 1} 组关系 From 侧实体实例` };
+        const hasFrom = hasUsablePrimaryKey(group.linkFromPrimaryKey);
+        const hasTo = hasUsablePrimaryKey(group.linkToPrimaryKey);
+        if (!hasFrom && !hasTo) {
+          return { ok: false, error: `请至少选择第 ${index + 1} 组关系 From 或 To 一端实例` };
         }
-        if (!hasUsablePrimaryKey(group.linkToPrimaryKey)) {
-          return { ok: false, error: `请选择第 ${index + 1} 组关系 To 侧实体实例` };
+        if (hasFrom) {
+          fromKeys.push(group.linkFromPrimaryKey as string | number | boolean | Record<string, unknown>);
         }
-        fromKeys.push(group.linkFromPrimaryKey as string | number | boolean | Record<string, unknown>);
-        toKeys.push(group.linkToPrimaryKey as string | number | boolean | Record<string, unknown>);
+        if (hasTo) {
+          toKeys.push(group.linkToPrimaryKey as string | number | boolean | Record<string, unknown>);
+        }
       }
       request.entityPrimaryKeys = { from: fromKeys, to: toKeys };
     }

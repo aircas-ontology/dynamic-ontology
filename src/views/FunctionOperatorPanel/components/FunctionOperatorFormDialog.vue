@@ -56,6 +56,12 @@
               placeholder="例如：target_recognition"
               :disabled="Boolean(operator) || isSourceTemplateLocked"
             />
+            <ApiNameSuggestHint
+              v-if="!(Boolean(operator) || isSourceTemplateLocked)"
+              :api-name="suggestedApiName"
+              :truncated="apiNameSuggestTruncated"
+              @apply="applySuggestedApiName"
+            />
           </el-form-item>
         </div>
         <el-form-item label="函数版本" prop="version">
@@ -114,6 +120,12 @@
         <div class="function-operator-form__name-grid">
           <el-form-item label="API名称" prop="functionApi">
             <el-input v-model="form.functionApi" maxlength="64" placeholder="例如：TargetDetectFn" :disabled="Boolean(operator) || isSourceTemplateLocked" />
+            <ApiNameSuggestHint
+              v-if="!(Boolean(operator) || isSourceTemplateLocked)"
+              :api-name="suggestedApiName"
+              :truncated="apiNameSuggestTruncated"
+              @apply="applySuggestedApiName"
+            />
           </el-form-item>
           <el-form-item label="版本号" prop="version">
             <el-input v-model="form.version" maxlength="32" placeholder="1.0.0" :disabled="Boolean(operator)" />
@@ -164,6 +176,12 @@
         <div class="function-operator-form__name-grid">
           <el-form-item label="API名称" prop="functionApi">
             <el-input v-model="form.functionApi" maxlength="64" placeholder="例如：TargetDetectFn" :disabled="Boolean(operator) || isSourceTemplateLocked" />
+            <ApiNameSuggestHint
+              v-if="!(Boolean(operator) || isSourceTemplateLocked)"
+              :api-name="suggestedApiName"
+              :truncated="apiNameSuggestTruncated"
+              @apply="applySuggestedApiName"
+            />
           </el-form-item>
           <el-form-item label="版本号" prop="version">
             <el-input v-model="form.version" maxlength="32" placeholder="1.0.0" :disabled="Boolean(operator)" />
@@ -422,6 +440,7 @@
         </el-form-item>
         <el-form-item label="API名称" prop="functionApi">
           <el-input v-model="form.functionApi" maxlength="64" placeholder="例如：TargetDetectFn" :disabled="Boolean(operator)" />
+          <ApiNameSuggestHint v-if="!operator" :api-name="suggestedApiName" :truncated="apiNameSuggestTruncated" @apply="applySuggestedApiName" />
         </el-form-item>
         <el-form-item label="调用协议" prop="protocol">
           <el-select v-model="form.protocol" placeholder="请选择调用协议" :disabled="Boolean(operator)">
@@ -616,6 +635,8 @@
 import { computed, nextTick, reactive, ref, toRaw, watch } from "vue";
 import type { FormInstance, FormRules, UploadFile } from "element-plus";
 import { ElMessage } from "element-plus";
+import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
+import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 
 import {
   getListFunctionRateLimitTemplateInterface,
@@ -1126,6 +1147,36 @@ function toDraft(operator: FunctionOperator): FunctionOperatorDraft {
 }
 
 const form = reactive<FunctionOperatorDraft>(createEmptyDraft());
+const apiNameSuggestEnabled = computed(() => {
+  if (props.operator) return false;
+  if (form.type === "docker") return true;
+  return !isSourceTemplateLocked.value;
+});
+const {
+  suggestedApiName,
+  truncated: apiNameSuggestTruncated,
+  scheduleApiNameSuggest,
+  resetApiNameSuggest,
+} = useApiNameSuggest({
+  kind: "FUNCTION",
+  spaceId: () => props.spaceId,
+  enabled: apiNameSuggestEnabled,
+});
+
+/**
+ * @description 将建议的函数 apiName 写入表单。
+ * @param value 建议值。
+ */
+function applySuggestedApiName(value: string): void {
+  form.functionApi = value;
+}
+
+watch(
+  () => form.name,
+  (name) => {
+    scheduleApiNameSuggest(name);
+  },
+);
 
 /**
  * @description 用详情 apiConfig 回填外部 API 表单。配置里的输入或输出为空时，改用详情 params。没有配置时清空这些字段。

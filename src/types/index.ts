@@ -12,6 +12,7 @@ export type {
   AiAssistantUserMessage,
 } from "./agent/aiAssistantChatType";
 export type { AgentDocumentUploadData } from "./apis/agentDocumentUploadType";
+export type { ApiNameSuggestKind, ApiNameSuggestParam, ApiNameSuggestSegment, ApiNameSuggestSegmentSource, ApiNameSuggestVO } from "./apis/apiNameSuggestType";
 export type { ApiResponse } from "./apis/apiResponseType";
 export type { AutoBindOntologyPropertyDatasourceData, AutoBindOntologyPropertyDatasourceParams } from "./apis/autoBindOntologyPropertyDatasourceType";
 export type {

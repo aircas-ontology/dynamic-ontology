@@ -5,6 +5,7 @@ import {
   getActionCategoryTreeInterface,
   updateActionCategoryInterface,
 } from "./actionCategoryApi";
+import { postApiNameSuggestInterface } from "./apiNameSuggestApi";
 import {
   getActionTreeNodeDefsInterface,
   postCreateBehaviorTreeActionInterface,
@@ -271,6 +272,7 @@ export {
   putMetadataSchemaInterface,
   postOntologyFunctionPublishInterface,
   postOntologyFunctionUnpublishInterface,
+  postApiNameSuggestInterface,
   postOntologyGlobalSearchInterface,
   postCreateOntologyFunctionContainerInterface,
   postOntologyFunctionContainerRuntimeRestartInterface,
