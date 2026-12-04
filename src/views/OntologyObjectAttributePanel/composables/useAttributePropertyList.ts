@@ -156,7 +156,7 @@ export function useAttributePropertyList(options: {
       schemaName: "",
       datasourceId: "",
       datasourceColumnName: "",
-      dataType: draft.isPrimary ? "Int" : draft.dataType,
+      dataType: draft.dataType,
       description: draft.description,
       displayName: draft.displayName,
       apiName: draft.isPrimary ? "id" : draft.apiName,
@@ -190,7 +190,7 @@ export function useAttributePropertyList(options: {
       uniqueIdentifier,
       displayName: draft.displayName,
       apiName: draft.isPrimary ? "id" : draft.apiName,
-      dataType: draft.isPrimary ? "Int" : draft.dataType,
+      dataType: draft.dataType,
       description: draft.description,
       isTitleKey: draft.isNameKey,
       isPrimaryKey: draft.isPrimary,
@@ -343,7 +343,6 @@ export function useAttributePropertyList(options: {
     if (rejectDuplicateAttributeKey("primary")) return;
     draft.isPrimary = true;
     draft.apiName = "id";
-    draft.dataType = "Int";
   }
 
   /**

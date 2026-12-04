@@ -38,7 +38,7 @@
           />
         </el-form-item>
         <el-form-item label="数据类型" prop="dataType" class="ontology-object-attribute-panel__aligned-item">
-          <el-select v-model="draft.dataType" placeholder="请选择数据类型" :disabled="datasourceLocked || draft.isPrimary">
+          <el-select v-model="draft.dataType" placeholder="请选择数据类型" :disabled="datasourceLocked">
             <el-option v-for="type in dataTypes" :key="type" :label="type" :value="type" />
           </el-select>
         </el-form-item>

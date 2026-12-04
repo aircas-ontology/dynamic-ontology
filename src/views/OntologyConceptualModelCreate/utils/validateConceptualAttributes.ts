@@ -41,13 +41,13 @@ export function findInvalidConceptualAttribute(objects: ObjectForValidation[]): 
                 ? "每个对象只能有一个主键"
                 : nameCount > 1
                   ? "每个对象只能有一个名称键"
-                  : attribute.isPrimary && (attribute.apiName !== "id" || attribute.dataType !== "Int")
-                    ? "主键的 API 必须为 id，数据类型必须为 Int"
+                  : attribute.isPrimary && attribute.apiName !== "id"
+                    ? "主键的 API 必须为 id"
                     : validateAttributeDefaultValue(attribute.dataType, attribute.defaultValue);
       if (error) {
         const field = !attribute.displayName.trim()
           ? "displayName"
-          : !attribute.apiName.trim()
+          : !attribute.apiName.trim() || (attribute.isPrimary && attribute.apiName !== "id")
             ? "apiName"
             : !types.includes(attribute.dataType)
               ? "dataType"
