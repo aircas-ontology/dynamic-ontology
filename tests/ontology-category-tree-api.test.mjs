@@ -95,6 +95,27 @@ test("category tree mapper omits the synthetic all section from the right object
   );
 });
 
+test("category tree mapper maps entityCount into object metrics", async () => {
+  const mapperUrl = new URL("../src/views/ObjectWorkspacePanel/utils/mapOntologyCategoryTree.ts", import.meta.url);
+  const { mapOntologyCategorySections } = await import(mapperUrl.href);
+  const sections = mapOntologyCategorySections({
+    categoryId: 0,
+    name: "全部",
+    ontologyMetaInfos: [
+      {
+        uniqueIdentifier: "object-1",
+        displayName: "对象1",
+        propertyCount: 6,
+        relationCount: 1,
+        actionCount: 0,
+        entityCount: 7,
+      },
+    ],
+    children: [],
+  });
+  assert.deepEqual(sections[0]?.items[0]?.metrics, { attribute: 6, relation: 1, behavior: 0, entity: 7 });
+});
+
 test("category tree mapper shows objects attached to the all-categories root", async () => {
   const mapperUrl = new URL("../src/views/ObjectWorkspacePanel/utils/mapOntologyCategoryTree.ts", import.meta.url);
   const { mapOntologyCategorySections } = await import(mapperUrl.href);

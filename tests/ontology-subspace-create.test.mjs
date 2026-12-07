@@ -496,6 +496,12 @@ test("subspace create exposes selectable action API types and path", () => {
   assert.match(apiSource, /getOntologyActionSelectableInterface[\s\S]*?method: "post"/);
   assert.match(apiSource, /propertyIdentifiers/);
   assert.match(apiSource, /linkIdentifiers/);
+  const selectableStart = apiSource.indexOf("export function getOntologyActionSelectableInterface");
+  const selectableEnd = apiSource.indexOf("export function getOntologyActionTreesReferencingInterface");
+  const selectableApiBody = apiSource.slice(selectableStart, selectableEnd);
+  assert.ok(selectableStart >= 0 && selectableEnd > selectableStart, "预期能定位可选行为查询接口函数体");
+  assert.match(selectableApiBody, /data: \{/);
+  assert.doesNotMatch(selectableApiBody, /\bparams: \{/);
   assert.match(typesIndex, /getOntologyActionSelectableType/);
   assert.match(apisIndex, /getOntologyActionSelectableInterface/);
 });

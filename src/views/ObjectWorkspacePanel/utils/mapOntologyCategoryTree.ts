@@ -61,7 +61,7 @@ export function mapOntologyCategorySections(data: OntologyCategoryTreeData): Ont
       parentDisplayName: meta.parentOntologyDisplayName ?? "无",
       createdAt: meta.createTime,
       iconUrl: meta.icon ?? "",
-      metrics: { attribute: meta.propertyCount, relation: meta.relationCount, behavior: meta.actionCount },
+      metrics: { attribute: meta.propertyCount, relation: meta.relationCount, behavior: meta.actionCount, entity: meta.entityCount ?? 0 },
       ...(meta.source ? { source: meta.source } : {}),
     }));
     if (items.length > 0) {
@@ -107,6 +107,7 @@ export function mapOntologyObjectSections(items: OntologyObjectQueryItem[], tree
         attribute: meta.propertyCount ?? 0,
         relation: meta.relationCount ?? 0,
         behavior: meta.actionCount ?? 0,
+        entity: meta.entityCount ?? 0,
       },
       ...(meta.source ? { source: meta.source } : {}),
     };

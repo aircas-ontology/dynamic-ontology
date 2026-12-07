@@ -49,6 +49,14 @@ const sampleWorkspaces = [
   },
 ];
 
+test("object cards and table columns display entity counts", () => {
+  const source = readFileSync(new URL("../src/views/ObjectWorkspacePanel/components/OntologyObjectList.vue", import.meta.url), "utf8");
+  assert.match(source, /item\.metrics\.entity/);
+  assert.match(source, /objectRow\(row\)\.metrics\.entity/);
+  assert.match(source, /label="实体"/);
+  assert.match(source, /\.ontology-object-card dl \{[^}]*repeat\(4, minmax\(0, 1fr\)\)/);
+});
+
 test("object workspace route resolves beneath the space detail route", () => {
   const router = createRouter({ history: createMemoryHistory(), routes: workspaceRoutes });
   const route = router.resolve({ name: "OntologySpaceManagementDetailObject", params: { spaceId: "demo" } });

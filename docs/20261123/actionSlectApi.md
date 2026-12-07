@@ -18,7 +18,7 @@ apis 与 types 文件名自行语义化命名
 - 同行为只返回一条记录。
 - 在线文档相关模型：`RestResultListOntologyActionInfoVO`、`OntologyActionInfoVO`。
 - OpenAPI 路径为 `/action/selectable`，服务前缀为 `/ontology`。项目请求路径使用加前缀后的完整路径。
-- 请求参数通过 `query` 传递。
+- 请求参数通过 JSON 请求体传递（`Content-Type: application/json`），编号类字段为字符串数组。
 
 ## 接口 domain
 
@@ -34,24 +34,41 @@ apis 与 types 文件名自行语义化命名
 
 ## 输入参数
 
-- 请求通过 `query` 传递参数。
+- 请求通过 JSON 请求体传递参数，编号类字段为字符串数组；无值的维度可省略。
 
-| 参数名                | 位置  | 类型            | 必填 | 说明                                                                           |
-| --------------------- | ----- | --------------- | ---- | ------------------------------------------------------------------------------ |
-| `ontologySpaceId`     | query | integer / int32 | 是   | 对象空间 id                                                                    |
-| `ontologyIdentifiers` | query | string[]        | 否   | 对象编号；可重复传参或逗号分隔                                                 |
-| `functionApis`        | query | string[]        | 否   | 函数编号（函数 api）；可重复传参或逗号分隔                                     |
-| `propertyIdentifiers` | query | string[]        | 否   | 属性编号（属性唯一标识）；可重复传参或逗号分隔；行为引用到其中任一属性才算命中 |
-| `linkIdentifiers`     | query | string[]        | 否   | 关系编号（关系唯一标识）；可重复传参或逗号分隔；行为绑定到其中任一关系才算命中 |
+| 参数名                | 位置 | 类型            | 必填 | 说明                                                                 |
+| --------------------- | ---- | --------------- | ---- | -------------------------------------------------------------------- |
+| `ontologySpaceId`     | body | integer / int32 | 是   | 对象空间 id                                                          |
+| `ontologyIdentifiers` | body | string[]        | 否   | 对象编号数组；调用方可传逗号分隔字符串，接口内部拆分去重             |
+| `functionApis`        | body | string[]        | 否   | 函数编号（函数 api）数组；调用方可传逗号分隔字符串，接口内部拆分去重 |
+| `propertyIdentifiers` | body | string[]        | 否   | 属性编号（属性唯一标识）数组；行为引用到其中任一属性才算命中         |
+| `linkIdentifiers`     | body | string[]        | 否   | 关系编号（关系唯一标识）数组；行为绑定到其中任一关系才算命中         |
 
 请求示例：
 
 ```http
-POST /ontology/action/selectable?ontologySpaceId=120&ontologyIdentifiers=obj.a,obj.b&functionApis=switch_test,fn.demo&propertyIdentifiers=prop.a,prop.b&linkIdentifiers=link.a,link.b
+POST /ontology/action/selectable
+Content-Type: application/json
+
+{
+  "ontologySpaceId": 120,
+  "ontologyIdentifiers": ["obj.a", "obj.b"],
+  "functionApis": ["switch_test", "fn.demo"],
+  "propertyIdentifiers": ["prop.a", "prop.b"],
+  "linkIdentifiers": ["link.a", "link.b"]
+}
 ```
 
+仅按对象编号筛选时，其余维度省略：
+
 ```http
-POST /ontology/action/selectable?ontologySpaceId=120&ontologyIdentifiers=obj.a&ontologyIdentifiers=obj.b&functionApis=switch_test&functionApis=fn.demo&propertyIdentifiers=prop.a&propertyIdentifiers=prop.b&linkIdentifiers=link.a&linkIdentifiers=link.b
+POST /ontology/action/selectable
+Content-Type: application/json
+
+{
+  "ontologySpaceId": 120,
+  "ontologyIdentifiers": ["obj.a", "obj.b"]
+}
 ```
 
 ## 输出参数
@@ -132,17 +149,17 @@ POST /ontology/action/selectable?ontologySpaceId=120&ontologyIdentifiers=obj.a&o
 文件：`src/types/apis/getOntologyActionSelectableType.ts`（文件名可按语义调整）
 
 ```ts
-/** 查询可选已发布行为请求参数（扁平 query）。 */
+/** 查询可选已发布行为请求参数（JSON 请求体）。 */
 export interface GetOntologyActionSelectableParams {
   /** 对象空间 id，必填。 */
   ontologySpaceId: number;
-  /** 对象编号；可重复传参或逗号分隔。 */
+  /** 对象编号数组；调用方可传逗号分隔字符串。 */
   ontologyIdentifiers?: string | string[];
-  /** 函数 api；可重复传参或逗号分隔。 */
+  /** 函数 api 数组；调用方可传逗号分隔字符串。 */
   functionApis?: string | string[];
-  /** 属性编号（属性唯一标识）；可重复传参或逗号分隔。 */
+  /** 属性编号（属性唯一标识）数组；调用方可传逗号分隔字符串。 */
   propertyIdentifiers?: string | string[];
-  /** 关系编号（关系唯一标识）；可重复传参或逗号分隔。 */
+  /** 关系编号（关系唯一标识）数组；调用方可传逗号分隔字符串。 */
   linkIdentifiers?: string | string[];
 }
 
@@ -215,7 +232,7 @@ import { request } from "@/utils/request";
 /**
  * @description 主题新建：按属性、关系、对象和函数查询已发布行为（同编号去重）。
  *
- * 请求方式：POST `/ontology/action/selectable`（参数走 query）。
+ * 请求方式：POST `/ontology/action/selectable`（参数走 JSON 请求体）。
  *
  * @param params 查询参数。
  * @param params.ontologySpaceId 对象空间 id，必填。
@@ -226,11 +243,34 @@ import { request } from "@/utils/request";
  * @returns 标准 API 响应，data 为已发布行为列表。
  */
 export function getOntologyActionSelectableInterface(params: GetOntologyActionSelectableParams): Promise<ApiResponse<GetOntologyActionSelectableData>> {
+  const ontologyIdentifiers = normalizeSelectableIdList(params.ontologyIdentifiers);
+  const functionApis = normalizeSelectableIdList(params.functionApis);
+  const propertyIdentifiers = normalizeSelectableIdList(params.propertyIdentifiers);
+  const linkIdentifiers = normalizeSelectableIdList(params.linkIdentifiers);
   return request<GetOntologyActionSelectableData>({
     url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/action/selectable",
     method: "post",
-    params,
+    data: {
+      ontologySpaceId: params.ontologySpaceId,
+      ...(ontologyIdentifiers.length ? { ontologyIdentifiers } : {}),
+      ...(functionApis.length ? { functionApis } : {}),
+      ...(propertyIdentifiers.length ? { propertyIdentifiers } : {}),
+      ...(linkIdentifiers.length ? { linkIdentifiers } : {}),
+    },
   });
+}
+
+/**
+ * @description 将可选已发布行为的数组或字符串参数归一为去重后的编号数组。
+ * @param value 原始参数值。
+ * @returns 非空编号数组；无有效项时返回空数组。
+ */
+function normalizeSelectableIdList(value: string | string[] | undefined): string[] {
+  const items = (Array.isArray(value) ? value : value ? [value] : [])
+    .flatMap((item) => item.split(","))
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return [...new Set(items)];
 }
 ```
 

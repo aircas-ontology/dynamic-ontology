@@ -29,7 +29,7 @@
       </div>
     </header>
 
-    <main ref="scrollContainer" class="ontology-object-list__content">
+    <main v-if="sections.some((section) => section.items.length > 0)" ref="scrollContainer" class="ontology-object-list__content">
       <section
         v-for="section in sections"
         :key="section.categoryId"
@@ -106,6 +106,12 @@
                     <el-icon><Connection /></el-icon>行为
                   </dt>
                   <dd>{{ item.metrics.behavior }}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <el-icon><Collection /></el-icon>实体
+                  </dt>
+                  <dd>{{ item.metrics.entity.toLocaleString("zh-CN") }}</dd>
                 </div>
               </dl>
               <footer v-if="!browseOnly" class="ontology-object-card__actions">
@@ -187,6 +193,9 @@
             <el-table-column label="行为" width="80"
               ><template #default="{ row }">{{ objectRow(row).metrics.behavior }}</template></el-table-column
             >
+            <el-table-column label="实体" width="100"
+              ><template #default="{ row }">{{ objectRow(row).metrics.entity.toLocaleString("zh-CN") }}</template></el-table-column
+            >
             <el-table-column prop="createdAt" label="创建时间" width="170" />
             <el-table-column v-if="!browseOnly" label="操作" width="300" fixed="right">
               <template #default="{ row }">
@@ -221,12 +230,13 @@
         </div>
       </section>
     </main>
+    <el-empty v-else class="ontology-object-list__empty" description="暂无对象" :image-size="72" />
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
-import { Connection, DataLine, Plus, Share, Ship } from "@element-plus/icons-vue";
+import { Collection, Connection, DataLine, Plus, Share, Ship } from "@element-plus/icons-vue";
 import type { TableInstance } from "element-plus";
 import type { OntologyObjectItem, OntologyObjectLocationTarget, OntologyObjectSection, OntologyObjectViewMode } from "@/types";
 
@@ -496,6 +506,10 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   border: 0;
 }
+.ontology-object-list__empty {
+  flex: 1;
+  min-height: 0;
+}
 .ontology-object-list__content {
   display: flex;
   min-height: 0;
@@ -722,7 +736,7 @@ onBeforeUnmount(() => {
 }
 .ontology-object-card dl {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 0;
   text-align: center;
 }
@@ -745,6 +759,10 @@ onBeforeUnmount(() => {
 
 .ontology-object-card dl > div:nth-child(3) .el-icon {
   color: var(--aircas-color-primary);
+}
+
+.ontology-object-card dl > div:nth-child(4) .el-icon {
+  color: var(--aircas-color-success);
 }
 .ontology-object-card dd {
   margin: 4px 0 0;

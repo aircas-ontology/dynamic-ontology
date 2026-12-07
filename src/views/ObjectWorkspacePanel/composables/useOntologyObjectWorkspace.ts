@@ -40,7 +40,7 @@ function flattenInheritanceTree(nodes: OntologyInheritanceTreeNode[], parentUniq
       parentDisplayName: "",
       createdAt: "",
       iconUrl: "",
-      metrics: { attribute: 0, relation: 0, behavior: 0 },
+      metrics: { attribute: 0, relation: 0, behavior: 0, entity: 0 },
     } satisfies OntologyObjectItem;
     return [item, ...flattenInheritanceTree(node.childNodes ?? [], id)];
   });

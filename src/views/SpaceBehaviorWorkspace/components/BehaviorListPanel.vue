@@ -73,7 +73,7 @@
         </el-table-column>
       </el-table>
     </div>
-    <el-empty v-else description="暂无行为" :image-size="72" />
+    <el-empty v-else class="behavior-list-panel__empty" description="暂无行为" :image-size="72" />
 
     <el-pagination
       v-if="total > 0"
@@ -208,11 +208,16 @@ function handleMoreCommand(command: string, item: SpaceBehaviorItem): void {
 <style lang="scss" scoped>
 .behavior-list-panel {
   display: flex;
+  flex: 1;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
   gap: 8px;
   overflow: hidden;
+}
+.behavior-list-panel__empty {
+  flex: 1;
+  min-height: 0;
 }
 .behavior-list-panel__header {
   display: flex;

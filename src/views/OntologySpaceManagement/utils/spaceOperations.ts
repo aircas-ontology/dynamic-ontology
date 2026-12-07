@@ -11,6 +11,15 @@ export function filterSpaces(spaces: OntologySpaceItem[], keyword: string, order
 }
 
 /**
+ * @description 校验空间 API 名称格式：以字母开头，仅包含字母、数字和下划线，允许大写字母。
+ * @param value 待校验名称。
+ * @returns 符合格式时返回 true。
+ */
+export function isValidSpaceApiName(value: string): boolean {
+  return /^[a-zA-Z][a-zA-Z0-9_]*$/.test(value.trim());
+}
+
+/**
  * @description 校验空间草稿字段；图标允许内嵌 base64 图片或 http(s) 缩略图 URL。
  * @param draft 待校验草稿。
  * @returns 规范化后的草稿。

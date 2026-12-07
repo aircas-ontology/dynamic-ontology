@@ -71,6 +71,7 @@ import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHi
 import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 import spaceImportTemplate from "@/assets/pages/ontologySpaceManagement/spaceImportTemplate.json";
 import { downloadSpaceJson } from "../utils/downloadSpaceJson";
+import { isValidSpaceApiName } from "../utils/spaceOperations";
 const props = defineProps<{ space: OntologySpaceItem | null; externalError: string }>();
 const visible = defineModel<boolean>({ required: true });
 const emit = defineEmits<{ save: [draft: OntologySpaceDraft]; imported: [] }>();
@@ -214,7 +215,7 @@ async function submit() {
   const displayName = draft.displayName.trim();
   if (!apiName) {
     apiNameError.value = "请输入 API 名称。";
-  } else if (!/^[a-z][a-z0-9_]*$/.test(apiName)) {
+  } else if (!isValidSpaceApiName(apiName)) {
     apiNameError.value = "API 名称格式不正确。";
   }
   if (!displayName) displayNameError.value = "请输入空间名称。";

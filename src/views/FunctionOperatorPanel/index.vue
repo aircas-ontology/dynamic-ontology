@@ -69,7 +69,7 @@
         <span>{{ errorMessage }}</span>
         <el-button size="small" @click="loadOperators">重试</el-button>
       </div>
-      <el-empty v-else-if="!operators.length" class="function-operator-panel__empty" description="当前空间暂无函数算子" />
+      <el-empty v-else-if="!operators.length" class="function-operator-panel__empty" description="当前空间暂无函数算子" :image-size="72" />
       <div v-else-if="viewMode === 'card'" class="function-operator-panel__cards">
         <article v-for="operator in operators" :key="operator.id" class="function-operator-card" @click="openDetail(operator)">
           <div class="function-operator-card__header">
@@ -539,14 +539,18 @@ function statusTagType(status: FunctionOperatorStatus): TagProps["type"] {
   white-space: nowrap;
 }
 
-.function-operator-panel__state,
-.function-operator-panel__empty {
+.function-operator-panel__state {
   display: flex;
   flex: 1;
   align-items: center;
   justify-content: center;
   gap: 8px;
   color: var(--aircas-color-text-secondary);
+}
+
+.function-operator-panel__empty {
+  flex: 1;
+  min-height: 0;
 }
 
 .function-operator-panel__state--error {

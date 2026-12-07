@@ -22,6 +22,7 @@ export interface OntologyObjectMetrics {
   attribute: number;
   relation: number;
   behavior: number;
+  entity: number;
 }
 
 export interface OntologyObjectItem {

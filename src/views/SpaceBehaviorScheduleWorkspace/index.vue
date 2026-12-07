@@ -100,7 +100,7 @@
             </div>
           </template>
         </el-table-column>
-        <template #empty><el-empty description="暂无调度" :image-size="72" /></template>
+        <template #empty><el-empty class="behavior-schedule-workspace__empty" description="暂无调度" :image-size="72" /></template>
       </el-table>
     </div>
 
@@ -803,6 +803,15 @@ async function confirmDeleteSchedule(): Promise<void> {
 }
 .behavior-schedule-workspace__table {
   width: 100%;
+  height: 100%;
+}
+.behavior-schedule-workspace__table :deep(.el-table__empty-text) {
+  width: 100%;
+  height: 100%;
+  line-height: normal;
+}
+.behavior-schedule-workspace__empty {
+  box-sizing: border-box;
   height: 100%;
 }
 .behavior-schedule-workspace__name {

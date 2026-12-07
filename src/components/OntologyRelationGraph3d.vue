@@ -11,7 +11,7 @@
       <el-button @click="initializeGraph">重试</el-button>
     </div>
     <AircasLoading v-else-if="graphInitializing">正在初始化三维图…</AircasLoading>
-    <el-empty v-if="!safeItems.length" description="暂无关系类" :image-size="72" />
+    <el-empty v-if="!safeItems.length" class="relation-graph-view__empty" description="暂无关系类" :image-size="72" />
     <div v-show="safeItems.length" ref="canvasRef" class="relation-graph-view__canvas" aria-label="关系三维图" />
     <template v-if="layoutMode === 'network'">
       <div class="relation-graph-view__noise" aria-hidden="true" />
@@ -222,6 +222,10 @@ watch(
     radial-gradient(ellipse 80% 48% at 50% 72%, color-mix(in srgb, var(--aircas-color-effect-primary-fill) 90%, transparent) 0%, transparent 70%),
     radial-gradient(ellipse 58% 42% at 50% 38%, color-mix(in srgb, var(--aircas-color-effect-blue-fill) 80%, transparent) 0%, transparent 65%),
     linear-gradient(165deg, var(--aircas-color-card-background), var(--aircas-color-panel-background-deep));
+}
+.relation-graph-view__empty {
+  width: 100%;
+  margin: auto;
 }
 .relation-graph-view__canvas {
   width: 100%;

@@ -1,7 +1,14 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { filterSpaces, saveSpace, removeSpace, parseSpaceImport, serializeSpace } from "../src/views/OntologySpaceManagement/utils/spaceOperations.ts";
+import {
+  filterSpaces,
+  isValidSpaceApiName,
+  saveSpace,
+  removeSpace,
+  parseSpaceImport,
+  serializeSpace,
+} from "../src/views/OntologySpaceManagement/utils/spaceOperations.ts";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { workspaceRoutes } from "../src/router/modules/workspaceRoutes.ts";
 
@@ -207,7 +214,19 @@ test("space form validates required fields before emitting save", () => {
   assert.match(source, /请输入 API 名称/);
   assert.match(source, /请输入空间名称/);
   assert.match(source, /API 名称格式不正确/);
+  assert.match(source, /isValidSpaceApiName\(apiName\)/);
   assert.match(source, /emit\("save", \{ \.\.\.draft \}\)/);
+});
+
+test("space api name accepts uppercase letters and keeps the remaining format limits", () => {
+  assert.equal(isValidSpaceApiName("ceshi_Ad"), true);
+  assert.equal(isValidSpaceApiName("DemoSpace"), true);
+  assert.equal(isValidSpaceApiName(" demo_1 "), true);
+  assert.equal(isValidSpaceApiName("1abc"), false);
+  assert.equal(isValidSpaceApiName("_abc"), false);
+  assert.equal(isValidSpaceApiName("abc-d"), false);
+  assert.equal(isValidSpaceApiName("空间"), false);
+  assert.equal(isValidSpaceApiName(""), false);
 });
 
 test("space form limits icon upload to one image and hides the add card after preview", () => {

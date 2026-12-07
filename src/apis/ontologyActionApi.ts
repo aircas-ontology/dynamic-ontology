@@ -245,7 +245,7 @@ export function getOntologyActionLogListInterface(params: GetOntologyActionLogLi
 /**
  * @description 主题新建：按属性、关系、对象和函数查询已发布行为（同编号去重）。
  *
- * 请求方式：POST `/ontology/action/selectable`（参数走 query）。
+ * 请求方式：POST `/ontology/action/selectable`（参数走 JSON 请求体）。
  *
  * @param params 查询参数。
  * @param params.ontologySpaceId 对象空间 id，必填。
@@ -256,19 +256,19 @@ export function getOntologyActionLogListInterface(params: GetOntologyActionLogLi
  * @returns 标准 API 响应，data 为已发布行为列表。
  */
 export function getOntologyActionSelectableInterface(params: GetOntologyActionSelectableParams): Promise<ApiResponse<GetOntologyActionSelectableData>> {
-  const ontologyIdentifiers = normalizeSelectableQueryList(params.ontologyIdentifiers);
-  const functionApis = normalizeSelectableQueryList(params.functionApis);
-  const propertyIdentifiers = normalizeSelectableQueryList(params.propertyIdentifiers);
-  const linkIdentifiers = normalizeSelectableQueryList(params.linkIdentifiers);
+  const ontologyIdentifiers = normalizeSelectableIdList(params.ontologyIdentifiers);
+  const functionApis = normalizeSelectableIdList(params.functionApis);
+  const propertyIdentifiers = normalizeSelectableIdList(params.propertyIdentifiers);
+  const linkIdentifiers = normalizeSelectableIdList(params.linkIdentifiers);
   return request<GetOntologyActionSelectableData>({
     url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/action/selectable",
     method: "post",
-    params: {
+    data: {
       ontologySpaceId: params.ontologySpaceId,
-      ...(ontologyIdentifiers ? { ontologyIdentifiers } : {}),
-      ...(functionApis ? { functionApis } : {}),
-      ...(propertyIdentifiers ? { propertyIdentifiers } : {}),
-      ...(linkIdentifiers ? { linkIdentifiers } : {}),
+      ...(ontologyIdentifiers.length ? { ontologyIdentifiers } : {}),
+      ...(functionApis.length ? { functionApis } : {}),
+      ...(propertyIdentifiers.length ? { propertyIdentifiers } : {}),
+      ...(linkIdentifiers.length ? { linkIdentifiers } : {}),
     },
   });
 }
@@ -304,6 +304,19 @@ export function getOntologyActionTreesReferencingInterface(
       ...(actionApis ? { actionApis } : {}),
     },
   });
+}
+
+/**
+ * @description 将可选已发布行为的数组或字符串参数归一为去重后的编号数组。
+ * @param value 原始参数值。
+ * @returns 非空编号数组；无有效项时返回空数组。
+ */
+function normalizeSelectableIdList(value: string | string[] | undefined): string[] {
+  const items = (Array.isArray(value) ? value : value ? [value] : [])
+    .flatMap((item) => item.split(","))
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return [...new Set(items)];
 }
 
 /**

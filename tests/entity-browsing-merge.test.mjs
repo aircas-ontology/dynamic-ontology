@@ -96,7 +96,7 @@ async function renderWorkspace(file, state) {
 
 for (const viewMode of ["card", "table"]) {
   test(`object ${viewMode} browsing opens detail by clicking the item and hides the detail button`, async () => {
-    const row = { id: "object-1", displayName: "对象", apiName: "object", metrics: { attribute: 1, relation: 0, behavior: 0 } };
+    const row = { id: "object-1", displayName: "对象", apiName: "object", metrics: { attribute: 1, relation: 0, behavior: 0, entity: 0 } };
     const state = {
       browseOnly: true,
       viewMode,

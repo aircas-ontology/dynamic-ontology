@@ -137,7 +137,7 @@
               </el-table-column>
             </el-table>
           </div>
-          <el-empty v-else description="暂无关系类" :image-size="72" />
+          <el-empty v-else class="space-relation-workspace__empty" description="暂无关系类" :image-size="72" />
         </template>
       </template>
     </section>
@@ -717,6 +717,10 @@ async function handleRelationDelete() {
 }
 .space-relation-workspace__state-error {
   color: var(--aircas-color-warning);
+}
+.space-relation-workspace__empty {
+  flex: 1;
+  min-height: 0;
 }
 .space-relation-workspace__table-wrap {
   min-width: 0;
