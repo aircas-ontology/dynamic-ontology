@@ -252,14 +252,16 @@ test("attribute form rejects a second primary key or name key on the same object
   assert.match(panelSource, /@update-name-key="updateDraftNameKey"/);
 });
 
-test("primary attribute forces id API and Int data type", () => {
+test("primary attribute forces id API but keeps data type editable", () => {
   const listSource = readSource("../src/views/OntologyObjectAttributePanel/composables/useAttributePropertyList.ts");
   const formSource = readSource("../src/views/OntologyObjectAttributePanel/components/AttributePropertyFormDialog.vue");
   assert.match(listSource, /draft\.apiName = "id"/);
-  assert.match(listSource, /draft\.dataType = "Int"/);
+  assert.doesNotMatch(listSource, /draft\.dataType = "Int"/);
   assert.match(listSource, /apiName: draft\.isPrimary \? "id" : draft\.apiName/);
-  assert.match(listSource, /dataType: draft\.isPrimary \? "Int" : draft\.dataType/);
-  assert.match(formSource, /:disabled="datasourceLocked \|\| draft\.isPrimary"/);
+  assert.match(listSource, /dataType: draft\.dataType/);
+  assert.doesNotMatch(listSource, /dataType: draft\.isPrimary \? "Int" : draft\.dataType/);
+  assert.match(formSource, /v-model="draft\.dataType"[\s\S]*?:disabled="datasourceLocked"/);
+  assert.match(formSource, /v-model="draft\.apiName"[\s\S]*?:disabled="datasourceLocked \|\| draft\.isPrimary"/);
 });
 
 test("attribute category is required when creating or editing a property", () => {

@@ -124,7 +124,7 @@
             ><el-form-item label="数据类型" required :error="fieldError('attribute', selectedAttribute.id, 'dataType')"
               ><el-select
                 :model-value="selectedAttribute.dataType"
-                :disabled="selectedAttribute.isPrimary || bindingStatus !== 'unbound'"
+                :disabled="bindingStatus !== 'unbound'"
                 @update:model-value="updateAttribute('dataType', $event)"
                 ><el-option v-for="type in dataTypes" :key="type" :label="type" :value="type" /></el-select></el-form-item
             ><el-form-item required :error="fieldError('attribute', selectedAttribute.id, 'storageGroup')"
@@ -722,7 +722,6 @@ function updateAttribute(field: keyof Attribute, value: string | boolean | numbe
     attr[field] = true;
     if (field === "isPrimary") {
       attr.apiName = "id";
-      attr.dataType = "Int";
     }
     return;
   }

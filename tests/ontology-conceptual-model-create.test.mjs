@@ -72,6 +72,10 @@ test("canvas validates all attributes and identifies the first invalid one", asy
   }
   assert.ok(findInvalidConceptualAttribute([{ ...objects[0], attributes: [{ ...attribute, isPrimary: true }] }]));
   assert.equal(findInvalidConceptualAttribute([{ ...objects[0], attributes: [{ ...attribute, isPrimary: true, apiName: "id" }] }]), null);
+  assert.equal(
+    findInvalidConceptualAttribute([{ ...objects[0], attributes: [{ ...attribute, isPrimary: true, apiName: "id", dataType: "String", defaultValue: "" }] }]),
+    null,
+  );
 });
 
 test("conceptual model page exposes the prototype canvas areas and interactions", () => {
