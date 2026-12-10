@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { clearLoginToken, getAccessTokenHeader, getLoginToken, hasLoginToken, LOGIN_TOKEN_STORAGE_KEY, saveLoginToken } from "../src/utils/authToken.ts";
+import {
+  clearLoginToken,
+  getAccessTokenHeader,
+  getLoginToken,
+  getLoginUsername,
+  hasLoginToken,
+  LOGIN_TOKEN_STORAGE_KEY,
+  LOGIN_USERNAME_STORAGE_KEY,
+  saveLoginToken,
+  saveLoginUsername,
+} from "../src/utils/authToken.ts";
 
 function createSessionStorage() {
   const values = new Map();
@@ -57,6 +67,20 @@ test("missing token reads as null and clear removes the session token", () => {
   clearLoginToken(storage);
   assert.equal(hasLoginToken(storage), false);
   assert.equal(storage.getItem(LOGIN_TOKEN_STORAGE_KEY), null);
+});
+
+test("saves login username and clears it with the login token", () => {
+  const storage = createSessionStorage();
+
+  saveLoginUsername("operator-a", storage);
+  assert.equal(getLoginUsername(storage), "operator-a");
+  assert.deepEqual(JSON.parse(storage.getItem(LOGIN_USERNAME_STORAGE_KEY)), "operator-a");
+  assert.throws(() => saveLoginUsername("   ", storage), /用户名/);
+
+  saveLoginToken("abc", storage);
+  clearLoginToken(storage);
+  assert.equal(getLoginUsername(storage), null);
+  assert.equal(storage.getItem(LOGIN_USERNAME_STORAGE_KEY), null);
 });
 
 test("corrupted token data is cleared and degrades to unauthenticated", () => {

@@ -17,6 +17,7 @@ test("login api posts credentials to the configured login domain and reads the t
   assert.match(source, /data:\s*params/);
   assert.doesNotMatch(source, /^\s*params,\s*$/m);
   assert.match(source, /persistLoginToken\(headers\)/);
+  assert.match(source, /saveLoginUsername\(params\.username\)/);
   assert.equal(typeof postLoginInterface, "function");
 });
 

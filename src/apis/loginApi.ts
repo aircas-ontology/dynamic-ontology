@@ -1,7 +1,7 @@
 import type { AxiosResponse } from "axios";
 
 import type { ApiResponse, LoginData, LoginParams } from "@/types";
-import { saveLoginToken } from "../utils/authToken.ts";
+import { saveLoginToken, saveLoginUsername } from "../utils/authToken.ts";
 import { requestFull } from "../utils/request.ts";
 
 /**
@@ -46,6 +46,7 @@ export function postLoginInterface(params: LoginParams): Promise<ApiResponse<Log
     data: params,
   }).then(({ data, headers }) => {
     persistLoginToken(headers);
+    saveLoginUsername(params.username);
     return data;
   });
 }

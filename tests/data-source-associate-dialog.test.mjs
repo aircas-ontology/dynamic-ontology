@@ -276,6 +276,7 @@ test("attribute panel persists local datasource drafts only from dialog submit",
   assert.match(submitSource, /schemaName: item\.dataSource\.schemaName/);
   assert.match(submitSource, /datasourceId: item\.dataSource\.tableName/);
   assert.match(submitSource, /datasourceColumnName: item\.dataSource\.fieldName/);
+  assert.match(submitSource, /ontologyUniqueIdentifier,/);
   assert.match(submitSource, /properties,/);
   assert.match(submitSource, /storageGroupRelations\.length \? \{ storageGroupRelations: payload\.storageGroupRelations \}/);
   assert.match(submitSource, /dataSourceDialogRef\.value\?\.completeSubmit\(\)/);

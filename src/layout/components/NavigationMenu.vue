@@ -84,16 +84,16 @@
 import { computed, onBeforeUnmount, ref } from "vue";
 import { useRoute } from "vue-router";
 import { Box, Close, Collection, Document, Expand, Files, Fold, Minus, Monitor, Search } from "@element-plus/icons-vue";
+import { getLoginUsername } from "@/utils/authToken";
 import { buildAgentScopeEmbedUrl } from "../utils/buildAgentScopeEmbedUrl";
 
 const EMBED_MIN_WIDTH = 480;
 const EMBED_MIN_HEIGHT = 320;
-/** 按 DOMAIN_CONFIG 拼装的本体助手 iframe 地址。 */
-const sidebarEmbedUrl = buildAgentScopeEmbedUrl(DOMAIN_CONFIG);
-
 const collapsed = defineModel<boolean>("collapsed", { default: true });
 const route = useRoute();
 
+/** 打开面板时按 DOMAIN_CONFIG 与当前登录用户拼装的本体助手 iframe 地址。 */
+const sidebarEmbedUrl = ref("");
 const embedMounted = ref(false);
 const embedMinimized = ref(false);
 const embedInteracting = ref(false);
@@ -154,9 +154,20 @@ function applyEmbedGeometry(next: { left: number; top: number; width: number; he
   embedTop.value = Math.min(Math.max(0, next.top), Math.max(0, window.innerHeight - height));
 }
 
+/**
+ * @description 按当前登录用户与配置拼装本体助手 iframe 地址。
+ * @returns 完整嵌入地址；基址或用户名缺失时可能为空。
+ */
+function resolveSidebarEmbedUrl(): string {
+  return buildAgentScopeEmbedUrl(DOMAIN_CONFIG, {
+    username: getLoginUsername(),
+  });
+}
+
 /** @description 打开或恢复嵌入面板；已打开时保持可见。 */
 function toggleEmbedPanel(): void {
   if (!embedMounted.value) {
+    sidebarEmbedUrl.value = resolveSidebarEmbedUrl();
     applyEmbedGeometry(createDefaultEmbedGeometry());
     embedMounted.value = true;
     embedMinimized.value = false;
@@ -178,6 +189,7 @@ function minimizeEmbedPanel(): void {
 function closeEmbedPanel(): void {
   embedMounted.value = false;
   embedMinimized.value = false;
+  sidebarEmbedUrl.value = "";
   stopEmbedInteraction();
 }
 

@@ -35,5 +35,4 @@ const DOMAIN_CONFIG = {
 
   AGENT_SCOPE_URL: "http://172.16.18.181:18080/", // Agent iframe 地址
   AGENT_SCOPE_SERVE: "http://172.16.18.181:18000/", // Agent 服务 地址
-  AGENT_SCOPE_USER: "admin-rwl", // Agent 用户名
 };

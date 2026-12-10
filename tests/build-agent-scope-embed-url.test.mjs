@@ -2,26 +2,31 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildAgentScopeEmbedUrl } from "../src/layout/utils/buildAgentScopeEmbedUrl.ts";
 
-test("buildAgentScopeEmbedUrl appends user and server query params", () => {
+test("buildAgentScopeEmbedUrl appends login username and config server query params", () => {
   assert.equal(
-    buildAgentScopeEmbedUrl({
-      AGENT_SCOPE_URL: "http://172.16.18.181:18080/",
-      AGENT_SCOPE_SERVE: "http://172.16.18.181:18000",
-      AGENT_SCOPE_USER: "admin-rwl",
-    }),
-    "http://172.16.18.181:18080/?user=admin-rwl&server=http%3A%2F%2F172.16.18.181%3A18000",
+    buildAgentScopeEmbedUrl(
+      {
+        AGENT_SCOPE_URL: "http://172.16.18.181:18080/",
+        AGENT_SCOPE_SERVE: "http://172.16.18.181:18000",
+      },
+      { username: "login-user" },
+    ),
+    "http://172.16.18.181:18080/?user=login-user&server=http%3A%2F%2F172.16.18.181%3A18000",
   );
 });
 
 test("buildAgentScopeEmbedUrl keeps existing query and skips empty fields", () => {
   assert.equal(
-    buildAgentScopeEmbedUrl({
-      AGENT_SCOPE_URL: "http://172.16.18.181:18080/?lang=zh",
-      AGENT_SCOPE_SERVE: "  ",
-      AGENT_SCOPE_USER: "admin-rwl",
-    }),
-    "http://172.16.18.181:18080/?lang=zh&user=admin-rwl",
+    buildAgentScopeEmbedUrl(
+      {
+        AGENT_SCOPE_URL: "http://172.16.18.181:18080/?lang=zh",
+        AGENT_SCOPE_SERVE: "  ",
+      },
+      { username: "login-user" },
+    ),
+    "http://172.16.18.181:18080/?lang=zh&user=login-user",
   );
+  assert.equal(buildAgentScopeEmbedUrl({ AGENT_SCOPE_URL: "http://172.16.18.181:18080/" }, { username: "  " }), "http://172.16.18.181:18080/");
   assert.equal(buildAgentScopeEmbedUrl({ AGENT_SCOPE_URL: "" }), "");
   assert.equal(buildAgentScopeEmbedUrl({ AGENT_SCOPE_URL: "not-a-url" }), "");
 });

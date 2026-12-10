@@ -3,6 +3,9 @@ import { getStorage, removeStorage, setStorage, StorageError } from "./storage.t
 /** 登录令牌在会话存储中的键名。 */
 export const LOGIN_TOKEN_STORAGE_KEY = "ontology-login-token";
 
+/** 当前登录用户名在会话存储中的键名。 */
+export const LOGIN_USERNAME_STORAGE_KEY = "ontology-login-username";
+
 const BEARER_PREFIX = "Bearer ";
 
 /**
@@ -88,11 +91,46 @@ export function hasLoginToken(storage?: Storage): boolean {
 }
 
 /**
- * @description 清除登录令牌（登出或 401 时调用）；无可用存储时视为已清除。
+ * @description 保存当前登录用户名到 sessionStorage。
+ * @param username 登录用户名。
+ * @param storage 可选存储适配器，未传时使用 window.sessionStorage。
+ */
+export function saveLoginUsername(username: string, storage?: Storage): void {
+  const targetStorage = resolveSessionStorage(storage);
+  if (!targetStorage) throw new StorageError("set");
+  const normalized = username.trim();
+  if (!normalized) {
+    throw new Error("登录用户名无效，无法保存空用户名。");
+  }
+  setStorage(LOGIN_USERNAME_STORAGE_KEY, normalized, targetStorage);
+}
+
+/**
+ * @description 读取当前登录用户名；存储不可用或数据损坏时清理脏数据并返回 null。
+ * @param storage 可选存储适配器。
+ * @returns 已保存的用户名；未登录或无效时为 null。
+ */
+export function getLoginUsername(storage?: Storage): string | null {
+  const targetStorage = resolveSessionStorage(storage);
+  if (!targetStorage) return null;
+  try {
+    return getStorage(LOGIN_USERNAME_STORAGE_KEY, isNonEmptyString, targetStorage);
+  } catch (error: unknown) {
+    if (error instanceof StorageError) {
+      removeStorage(LOGIN_USERNAME_STORAGE_KEY, targetStorage);
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * @description 清除登录令牌与用户名（登出或 401 时调用）；无可用存储时视为已清除。
  * @param storage 可选存储适配器。
  */
 export function clearLoginToken(storage?: Storage): void {
   const targetStorage = resolveSessionStorage(storage);
   if (!targetStorage) return;
   removeStorage(LOGIN_TOKEN_STORAGE_KEY, targetStorage);
+  removeStorage(LOGIN_USERNAME_STORAGE_KEY, targetStorage);
 }

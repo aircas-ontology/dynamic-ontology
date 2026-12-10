@@ -15,7 +15,7 @@ declare global {
     readonly AGENT_SCOPE_URL?: string;
     /** 本体助手连接服务器地址（iframe server 查询参数），由开发人员在 domainConfig.js 中维护。 */
     readonly AGENT_SCOPE_SERVE?: string;
-    /** 本体助手用户名（iframe user 查询参数），由开发人员在 domainConfig.js 中维护。 */
+    /** 历史配置项；iframe user 已改为当前登录用户名，代码不再读取本字段。 */
     readonly AGENT_SCOPE_USER?: string;
     /** 本地 HTTP Mock 服务地址，由开发人员在 domainConfig.js 中维护。 */
     readonly MOCK_SERVER_URL?: string;

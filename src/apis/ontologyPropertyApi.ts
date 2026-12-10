@@ -125,18 +125,26 @@ export function getOntologyPropertyByOntologyIdInterface(
 
 /**
  * @description 批量更新对象属性及其数据源关联信息。
- * 请求方式：PUT `/ontology/property/batch`
+ * 请求方式：PUT `/ontology/property/batch?ontologyUniqueIdentifier=`
  *
- * @param params 含 properties 与可选 storageGroupRelations 的请求体。
+ * @param params 查询与请求体参数。
+ * @param params.ontologyUniqueIdentifier 对象唯一标识，作为 query 传递。
+ * @param params.properties 属性更新请求列表。
+ * @param params.storageGroupRelations 可选子表外键关联。
  * @returns 标准 API 响应，data 由服务端定义。
  */
 export function putBatchUpdateOntologyPropertiesInterface(
   params: BatchUpdateOntologyPropertiesParams,
 ): Promise<ApiResponse<BatchUpdateOntologyPropertiesData>> {
+  const { ontologyUniqueIdentifier, properties, storageGroupRelations } = params;
   return request<BatchUpdateOntologyPropertiesData>({
     url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/property/batch",
     method: "put",
-    data: params,
+    params: { ontologyUniqueIdentifier },
+    data: {
+      properties,
+      ...(storageGroupRelations?.length ? { storageGroupRelations } : {}),
+    },
   });
 }
 

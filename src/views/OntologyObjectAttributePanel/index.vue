@@ -561,6 +561,12 @@ async function handleAutoDataSourceAssociate() {
 
 /** @description 处理手动数据源关联弹窗提交。 */
 async function handleDataSourceSubmit(payload: DataSourceAssociateSubmitPayload) {
+  const ontologyUniqueIdentifier = String(route.params.objectId || "").trim();
+  if (!ontologyUniqueIdentifier) {
+    dataSourceDialogRef.value?.setLoading(false);
+    ElMessage.error("缺少对象标识，无法保存数据源关联。");
+    return;
+  }
   const properties: BatchUpdateOntologyPropertiesParams["properties"] = [];
   for (const item of payload.propertyPayloads) {
     const detail = ontologyPropertyDetails.value.find((entry) => entry.uniqueIdentifier === item.id);
@@ -588,6 +594,7 @@ async function handleDataSourceSubmit(payload: DataSourceAssociateSubmitPayload)
     });
   }
   const params: BatchUpdateOntologyPropertiesParams = {
+    ontologyUniqueIdentifier,
     properties,
     ...(payload.storageGroupRelations.length ? { storageGroupRelations: payload.storageGroupRelations } : {}),
   };

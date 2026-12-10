@@ -42,8 +42,10 @@ export interface BatchUpdateStorageGroupRelation {
   childColumnName: string;
 }
 
-/** 批量更新对象属性的请求体。 */
+/** 批量更新对象属性的请求参数（query + body）。 */
 export interface BatchUpdateOntologyPropertiesParams {
+  /** 对象唯一标识，作为 query 拼接到 `/ontology/property/batch`。 */
+  ontologyUniqueIdentifier: string;
   /** 属性更新请求列表。 */
   properties: BatchUpdateOntologyPropertyItem[];
   /** 每一个已绑定子表的存储分组须指定关联列，无子表时可省略。 */
