@@ -303,7 +303,7 @@ test("data source mapping dialog requires child foreign key selection before sub
 test("data source mapping dialog hydrates child foreign keys from table field mappings", () => {
   const dialog = readSource("../src/views/OntologyObjectAttributePanel/components/DataSourceAssociateDialog.vue");
   const panel = readSource("../src/views/OntologyObjectAttributePanel/index.vue");
-  assert.match(dialog, /resolveChildForeignKeysFromMappings/);
+  assert.match(dialog, /reconcileChildForeignKeys/);
   assert.match(dialog, /tableFieldMappings\?: OntologyTableFieldMapping\[\]/);
   assert.match(dialog, /props\.tableFieldMappings/);
   assert.match(panel, /getOntologyTableFieldMappingInterface/);
@@ -311,6 +311,8 @@ test("data source mapping dialog hydrates child foreign keys from table field ma
   assert.match(panel, /ontologyUniqueIdentifier,/);
   const openSource = panel.match(/async function openDataSource\(\)[\s\S]*?async function loadDataSourceTables/)?.[0] ?? "";
   assert.match(openSource, /await loadTableFieldMappings\(ontologyUniqueIdentifier\)/);
+  assert.match(openSource, /tableFieldMappings\.value = \[\]/);
+  assert.ok(openSource.indexOf("tableFieldMappings.value = []") < openSource.indexOf("await loadDataSourceTables()"));
   assert.ok(openSource.indexOf("loadAssociatedDataSourceColumns") < openSource.indexOf("loadTableFieldMappings"));
   assert.ok(openSource.indexOf("loadTableFieldMappings") < openSource.indexOf("dataSourceDialogVisible.value = true"));
 });

@@ -421,6 +421,7 @@ async function openDataSource() {
   dataSourceTableError.value = "";
   dataSourceColumnError.value = "";
   try {
+    tableFieldMappings.value = [];
     await loadPropertyDataSourceDetails(ontologyUniqueIdentifier);
     const tableLoaded = await loadDataSourceTables();
     if (!tableLoaded) throw new Error(dataSourceTableError.value || "数据源查询失败");

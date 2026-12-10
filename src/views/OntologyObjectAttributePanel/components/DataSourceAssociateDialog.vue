@@ -297,7 +297,8 @@ import { Connection } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import type { BatchUpdateStorageGroupRelation, OntologyTableFieldMapping } from "@/types";
 import { collectBoundChildStorageGroups, type BoundChildStorageGroupOption } from "../utils/collectBoundChildStorageGroups";
-import { resolveChildForeignKeysFromMappings } from "../utils/resolveChildForeignKeysFromMappings";
+import { orderDatasourceDisplayTables } from "../utils/orderDatasourceDisplayTables";
+import { reconcileChildForeignKeys } from "../utils/reconcileChildForeignKeys";
 import { resolveDatasourceTableRole } from "../utils/resolveDatasourceTableRole";
 
 interface OntologyDataSourceField {
@@ -426,10 +427,13 @@ const manualSelectedProperty = ref("");
 const selectedTableKeys = ref<string[]>([]);
 const selectedTables = computed(() => flatTables.value.filter((table) => selectedTableKeys.value.includes(manualTableKey(table.databaseId, table.table.id))));
 const displayTables = computed(() =>
-  flatTables.value.filter(
-    (table) =>
-      selectedTableKeys.value.includes(manualTableKey(table.databaseId, table.table.id)) ||
-      [...draftBinds.value.values()].some((bind) => bind?.databaseId === table.databaseId && bind.tableId === table.table.id),
+  orderDatasourceDisplayTables(
+    flatTables.value.filter(
+      (table) =>
+        selectedTableKeys.value.includes(manualTableKey(table.databaseId, table.table.id)) ||
+        [...draftBinds.value.values()].some((bind) => bind?.databaseId === table.databaseId && bind.tableId === table.table.id),
+    ),
+    (table) => tableRoleLabel(table.table),
   ),
 );
 const pendingOperations = computed(() =>
@@ -547,31 +551,25 @@ function snapshotSavedChildForeignKeys(): void {
   replaceForeignKeyRecord(savedChildForeignKeyByGroup, { ...childForeignKeyByGroup });
 }
 
+/**
+ * @description 按当前绑定子表与字段映射同步外键选择和已保存基线。
+ * @param groups 仍绑定的子表存储分组。
+ * @param mappings 主子表字段映射。
+ */
+function syncChildForeignKeys(groups: BoundChildStorageGroupOption[], mappings: OntologyTableFieldMapping[] | undefined): void {
+  const next = reconcileChildForeignKeys(
+    { current: { ...childForeignKeyByGroup }, saved: { ...savedChildForeignKeyByGroup } },
+    groups,
+    Array.isArray(mappings) ? mappings : [],
+  );
+  replaceForeignKeyRecord(childForeignKeyByGroup, next.current);
+  replaceForeignKeyRecord(savedChildForeignKeyByGroup, next.saved);
+}
+
 watch(
   [boundChildStorageGroups, () => props.tableFieldMappings],
   ([groups, mappings]) => {
-    const active = new Set(groups.map((group) => group.storageGroup));
-    Object.keys(childForeignKeyByGroup).forEach((storageGroup) => {
-      if (!active.has(storageGroup)) delete childForeignKeyByGroup[storageGroup];
-    });
-    Object.keys(savedChildForeignKeyByGroup).forEach((storageGroup) => {
-      if (!active.has(storageGroup)) delete savedChildForeignKeyByGroup[storageGroup];
-    });
-    for (const group of groups) {
-      const selected = childForeignKeyByGroup[group.storageGroup];
-      if (selected && !group.fields.some((field) => field.name === selected)) {
-        childForeignKeyByGroup[group.storageGroup] = "";
-      }
-    }
-    const resolved = resolveChildForeignKeysFromMappings(groups, Array.isArray(mappings) ? mappings : []);
-    for (const [storageGroup, columnName] of Object.entries(resolved)) {
-      if (!(childForeignKeyByGroup[storageGroup] ?? "").trim()) {
-        childForeignKeyByGroup[storageGroup] = columnName;
-        if (!(savedChildForeignKeyByGroup[storageGroup] ?? "").trim()) {
-          savedChildForeignKeyByGroup[storageGroup] = columnName;
-        }
-      }
-    }
+    syncChildForeignKeys(groups, mappings);
   },
   { immediate: true },
 );
