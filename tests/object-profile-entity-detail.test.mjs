@@ -517,7 +517,7 @@ test("subtable page changes only refresh the selected storage group", async () =
   }
 });
 
-test("relations preserve raw keys, direction and distinct same-name entity endpoints", async () => {
+test("relations preserve raw keys, direction and plain same-name entity labels", async () => {
   const requests = [];
   const h = createDetailHarness({
     postOntologyEntityLinksInterface: async (params) => {
@@ -552,9 +552,11 @@ test("relations preserve raw keys, direction and distinct same-name entity endpo
     await settleDetailRequests();
     assert.equal(h.state.relationStatus.value, "ready");
     const rows = h.state.relations.value;
-    assert.notEqual(rows[0].sourceName, rows[0].targetName);
-    assert.equal(rows[0].sourceName, rows[1].targetName);
-    assert.equal(rows[0].targetName, rows[1].sourceName);
+    assert.equal(rows[0].sourceName, "同名");
+    assert.equal(rows[0].targetName, "同名");
+    assert.doesNotMatch(rows[0].sourceName, / · /);
+    assert.doesNotMatch(rows[0].targetName, / · /);
+    assert.notEqual(rows[0].id, rows[1].id);
     assert.equal(rows[0].displayName, "协同");
     for (const key of [0, false, "001", { id: 0 }]) {
       h.identity.value = { ...h.identity.value, entityPrimaryKey: key };

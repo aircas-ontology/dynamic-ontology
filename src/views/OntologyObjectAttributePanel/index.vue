@@ -90,6 +90,7 @@
       :table-error="dataSourceTableError"
       :field-error="dataSourceColumnError"
       :auto-associate-loading="autoDataSourceSubmitting"
+      :table-field-mappings="tableFieldMappings"
       @auto-associate="handleAutoDataSourceAssociate"
       @table-change="loadDataSourceColumns"
       @submit="handleDataSourceSubmit"
@@ -105,6 +106,7 @@ import {
   getOntologyDatasourceColumnsInterface,
   getOntologyDatasourceTablesInterface,
   getOntologyPropertyDetailByOntologyIdInterface,
+  getOntologyTableFieldMappingInterface,
   putBatchUpdateOntologyPropertiesInterface,
 } from "@/apis";
 import type {
@@ -115,6 +117,7 @@ import type {
   GetOntologyPropertyDetailByOntologyIdData,
   OntologyAttributeItem,
   OntologyAttributePropertyTreeNode,
+  OntologyTableFieldMapping,
 } from "@/types";
 import { useRoute } from "vue-router";
 import { useAttributeCategoryTree } from "./composables/useAttributeCategoryTree";
@@ -317,6 +320,8 @@ async function handleEditAttribute(value: unknown): Promise<void> {
 }
 
 const dataSourceDialogVisible = ref(false);
+/** 主子表字段映射，用于关联弹窗回填子表外键。 */
+const tableFieldMappings = ref<OntologyTableFieldMapping[]>([]);
 const dataSourceDialogRef = ref<InstanceType<typeof DataSourceAssociateDialog> | null>(null);
 const dataSourceOpening = ref(false);
 const dataSourceCatalog = ref<DataSourceDatabase[]>([]);
@@ -420,12 +425,29 @@ async function openDataSource() {
     const tableLoaded = await loadDataSourceTables();
     if (!tableLoaded) throw new Error(dataSourceTableError.value || "数据源查询失败");
     await loadAssociatedDataSourceColumns();
+    await loadTableFieldMappings(ontologyUniqueIdentifier);
     dataSourceDialogVisible.value = true;
   } catch (cause) {
     ontologyPropertyDetails.value = [];
+    tableFieldMappings.value = [];
     ElMessage.error(cause instanceof Error && cause.message.trim() ? cause.message : "属性数据源关联查询失败，请重试。");
   } finally {
     dataSourceOpening.value = false;
+  }
+}
+
+/**
+ * @description 查询对象主子表字段映射，供关联弹窗回填子表外键；失败时清空映射不阻断打开。
+ * @param ontologyUniqueIdentifier 对象唯一标识。
+ */
+async function loadTableFieldMappings(ontologyUniqueIdentifier: string): Promise<void> {
+  try {
+    const response = await getOntologyTableFieldMappingInterface({
+      ontologyUniqueIdentifier,
+    });
+    tableFieldMappings.value = response.code === 200 && Array.isArray(response.data) ? response.data : [];
+  } catch {
+    tableFieldMappings.value = [];
   }
 }
 

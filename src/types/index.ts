@@ -265,6 +265,7 @@ export type {
 } from "./apis/getOntologyPropertyDetailByOntologyIdType";
 export type { GetOntologySpaceCanvasContentData, GetOntologySpaceCanvasContentParams } from "./apis/getOntologySpaceCanvasContentType";
 export type { GetOntologySpaceStatisticData, GetOntologySpaceStatisticParams, OntologySpaceStatisticVO } from "./apis/getOntologySpaceStatisticType";
+export type { GetOntologyTableFieldMappingData, GetOntologyTableFieldMappingParams, OntologyTableFieldMapping } from "./apis/getOntologyTableFieldMappingType";
 export type { ImportOntologiesData, ImportOntologiesParams } from "./apis/importOntologiesType";
 export type { ImportOntologySpaceData, ImportOntologySpaceParams } from "./apis/importOntologySpaceType";
 export type { ListBehaviorSchedulingData, ListBehaviorSchedulingParams, ListBehaviorSchedulingRecord } from "./apis/listBehaviorSchedulingType";

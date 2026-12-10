@@ -2,7 +2,7 @@
   <div class="layout-shell" :class="{ 'is-embedded': isEmbedded }">
     <HeaderBar v-if="!isEmbedded" />
     <div class="layout-workspace" :class="{ 'is-expanded': !collapsed, 'is-embedded': isEmbedded }">
-      <NavigationMenu v-if="!isEmbedded" v-model:collapsed="collapsed" v-model:assistant-visible="assistantVisible" />
+      <NavigationMenu v-if="!isEmbedded" v-model:collapsed="collapsed" />
       <section class="layout-content">
         <BreadcrumbBar />
         <main class="layout-page"><router-view /></main>
@@ -19,6 +19,7 @@ import NavigationMenu from "./components/NavigationMenu.vue";
 import BreadcrumbBar from "./components/BreadcrumbBar.vue";
 import AiAssistantDrawer from "./components/AiAssistantDrawer.vue";
 const collapsed = ref(true);
+/** 侧栏入口已改为嵌入页；抽屉保留但不从导航打开。 */
 const assistantVisible = ref(false);
 const route = useRoute();
 const isEmbedded = computed(() => !!route.query.userName);

@@ -152,9 +152,9 @@ test("data source mapping dialog operation cache panel exposes submit and hint t
   const source = readSource("../src/views/OntologyObjectAttributePanel/components/DataSourceAssociateDialog.vue");
   assert.match(source, /操作缓存/);
   assert.match(source, /项待提交/);
-  assert.match(source, /图中双击连线可临时删除，提交后保存。/);
+  assert.match(source, /图中双击连线可临时删除，提交后保存；修改子表外键后也可重新提交。/);
   assert.match(source, /已关联 \{\{ mappedCount \}\} \/ \{\{ properties\.length \}\}/);
-  assert.match(source, /:disabled="!pendingOperations\.length"/);
+  assert.match(source, /:disabled="!pendingSubmitCount"/);
 });
 
 test("data source mapping dialog defines local prototype types and exposes setLoading", () => {
@@ -297,6 +297,35 @@ test("data source mapping dialog requires child foreign key selection before sub
   assert.match(source, /propertyPayloads: payloads/);
   assert.match(source, /storageGroupRelations/);
   assert.match(source, /childColumnName/);
+});
+
+test("data source mapping dialog hydrates child foreign keys from table field mappings", () => {
+  const dialog = readSource("../src/views/OntologyObjectAttributePanel/components/DataSourceAssociateDialog.vue");
+  const panel = readSource("../src/views/OntologyObjectAttributePanel/index.vue");
+  assert.match(dialog, /resolveChildForeignKeysFromMappings/);
+  assert.match(dialog, /tableFieldMappings\?: OntologyTableFieldMapping\[\]/);
+  assert.match(dialog, /props\.tableFieldMappings/);
+  assert.match(panel, /getOntologyTableFieldMappingInterface/);
+  assert.match(panel, /:table-field-mappings="tableFieldMappings"/);
+  assert.match(panel, /ontologyUniqueIdentifier,/);
+  const openSource = panel.match(/async function openDataSource\(\)[\s\S]*?async function loadDataSourceTables/)?.[0] ?? "";
+  assert.match(openSource, /await loadTableFieldMappings\(ontologyUniqueIdentifier\)/);
+  assert.ok(openSource.indexOf("loadAssociatedDataSourceColumns") < openSource.indexOf("loadTableFieldMappings"));
+  assert.ok(openSource.indexOf("loadTableFieldMappings") < openSource.indexOf("dataSourceDialogVisible.value = true"));
+});
+
+test("data source mapping dialog treats child foreign key edits as pending submit", () => {
+  const source = readSource("../src/views/OntologyObjectAttributePanel/components/DataSourceAssociateDialog.vue");
+  assert.match(source, /savedChildForeignKeyByGroup/);
+  assert.match(source, /pendingForeignKeyOperations/);
+  assert.match(source, /pendingSubmitCount/);
+  assert.match(source, /snapshotSavedChildForeignKeys/);
+  assert.match(source, /undoChildForeignKey/);
+  assert.match(source, /function handleConfirm\(\): void[\s\S]*!pendingSubmitCount\.value/);
+  assert.match(source, /completeSubmit\(\)[\s\S]*snapshotSavedChildForeignKeys\(\)/);
+  assert.match(source, /undoAllOperations\(\): void[\s\S]*replaceForeignKeyRecord\(childForeignKeyByGroup/);
+  assert.match(source, /pendingForeignKeyOperations/);
+  assert.match(source, /:disabled="!pendingSubmitCount"/);
 });
 
 test("attribute panel handles automatic datasource binding without closing the dialog", () => {

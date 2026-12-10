@@ -156,6 +156,7 @@ import {
   putBatchUpdateOntologyPropertiesInterface,
   updateOntologyPropertyInterface,
 } from "./ontologyPropertyApi";
+import { getOntologyTableFieldMappingInterface } from "./ontologyTableFieldMappingApi";
 
 export {
   deleteDatasourceConnectionInterface,
@@ -256,6 +257,7 @@ export {
   getOntologyInstanceUrlListInterface,
   getOntologyLinkOptionsInterface,
   getOntologyMetaStatisticInterface,
+  getOntologyTableFieldMappingInterface,
   getOntologyOverviewCountInterface,
   getOntologyRelationCategoryTreeInterface,
   getOntologySpaceCanvasContentInterface,

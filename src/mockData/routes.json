@@ -366,6 +366,11 @@
   },
   {
     "method": "GET",
+    "path": "/ontology/meta/table_field_mapping",
+    "file": "fixtures/ontology/meta/table-field-mapping.get.json"
+  },
+  {
+    "method": "GET",
     "path": "/ontology/meta/export",
     "file": "fixtures/ontology/meta/export.get.json"
   },

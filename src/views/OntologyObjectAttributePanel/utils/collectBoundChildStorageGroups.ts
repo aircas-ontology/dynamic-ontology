@@ -15,6 +15,8 @@ export interface BoundChildStorageGroupOption {
   databaseId: string;
   /** 绑定数据源表 id。 */
   tableId: string;
+  /** 绑定物理表名，用于匹配字段映射。 */
+  tableName: string;
   /** 绑定表展示文案。 */
   tableLabel: string;
   /** 外键列候选项。 */
@@ -70,6 +72,7 @@ export function collectBoundChildStorageGroups(
       storageGroup,
       databaseId: bind.databaseId,
       tableId: bind.tableId,
+      tableName: matched?.table.name ?? bind.tableName,
       tableLabel: matched ? `${matched.databaseName}.${matched.table.name}` : `${bind.databaseName}.${bind.tableName}`,
       fields: matched?.table.fields ?? [],
     });

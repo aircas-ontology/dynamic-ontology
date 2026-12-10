@@ -239,9 +239,9 @@
         <aside class="mapping-pending">
           <header>
             <strong>操作缓存</strong>
-            <span>{{ pendingOperations.length }} 项待提交</span>
+            <span>{{ pendingSubmitCount }} 项待提交</span>
           </header>
-          <p class="mapping-pending__hint">图中双击连线可临时删除，提交后保存。</p>
+          <p class="mapping-pending__hint">图中双击连线可临时删除，提交后保存；修改子表外键后也可重新提交。</p>
           <div class="mapping-pending__list">
             <div
               v-for="operation in pendingOperations"
@@ -261,13 +261,26 @@
                 ×
               </button>
             </div>
-            <el-empty v-if="!pendingOperations.length" description="暂无待提交操作" :image-size="60" />
+            <div v-for="operation in pendingForeignKeyOperations" :key="operation.key" class="mapping-pending__item is-foreign-key">
+              <b aria-label="修改外键">~</b>
+              <span>{{ operation.label }}</span>
+              <button
+                type="button"
+                class="mapping-pending__undo"
+                :disabled="loading"
+                :aria-label="`回退子表外键 ${operation.storageGroup}`"
+                @click="undoChildForeignKey(operation.storageGroup)"
+              >
+                ×
+              </button>
+            </div>
+            <el-empty v-if="!pendingSubmitCount" description="暂无待提交操作" :image-size="60" />
           </div>
           <div class="mapping-pending__footer">
             <span>已关联 {{ mappedCount }} / {{ properties.length }}</span>
             <div class="mapping-pending__footer-actions">
-              <el-button type="warning" :disabled="loading || !pendingOperations.length" @click="undoAllOperations">全部撤销</el-button>
-              <el-button type="primary" data-onboarding="associate-submit" :loading="loading" :disabled="!pendingOperations.length" @click="handleConfirm">
+              <el-button type="warning" :disabled="loading || !pendingSubmitCount" @click="undoAllOperations">全部撤销</el-button>
+              <el-button type="primary" data-onboarding="associate-submit" :loading="loading" :disabled="!pendingSubmitCount" @click="handleConfirm">
                 提交
               </el-button>
             </div>
@@ -282,8 +295,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { Connection } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
-import type { BatchUpdateStorageGroupRelation } from "@/types";
+import type { BatchUpdateStorageGroupRelation, OntologyTableFieldMapping } from "@/types";
 import { collectBoundChildStorageGroups, type BoundChildStorageGroupOption } from "../utils/collectBoundChildStorageGroups";
+import { resolveChildForeignKeysFromMappings } from "../utils/resolveChildForeignKeysFromMappings";
 import { resolveDatasourceTableRole } from "../utils/resolveDatasourceTableRole";
 
 interface OntologyDataSourceField {
@@ -379,6 +393,8 @@ const props = defineProps<{
   fieldLoading: boolean;
   tableError: string;
   fieldError: string;
+  /** 主子表字段映射，用于回填子表外键。 */
+  tableFieldMappings?: OntologyTableFieldMapping[];
 }>();
 
 const emit = defineEmits<{
@@ -402,6 +418,8 @@ const lineRefreshRaf = ref<number | null>(null);
 
 /** 子表存储分组 → 已选外键列名。 */
 const childForeignKeyByGroup = reactive<Record<string, string>>({});
+/** 已保存/回显基线的子表外键，用于识别外键脏状态。 */
+const savedChildForeignKeyByGroup = reactive<Record<string, string>>({});
 const manualSelectedTable = ref("");
 const manualSelectedField = ref("");
 const manualSelectedProperty = ref("");
@@ -486,17 +504,72 @@ const boundChildStorageGroups = computed(() =>
   ),
 );
 
+/** @description 相对已保存基线发生变更的子表外键操作。 */
+const pendingForeignKeyOperations = computed(() =>
+  boundChildStorageGroups.value.flatMap((group) => {
+    const current = (childForeignKeyByGroup[group.storageGroup] ?? "").trim();
+    const saved = (savedChildForeignKeyByGroup[group.storageGroup] ?? "").trim();
+    if (current === saved) return [];
+    const fromLabel = saved || "（未选）";
+    const toLabel = current || "（未选）";
+    return [
+      {
+        key: `fk-${group.storageGroup}`,
+        storageGroup: group.storageGroup,
+        label: `外键 · ${group.tableName}（${group.storageGroup}）：${fromLabel} → ${toLabel}`,
+      },
+    ];
+  }),
+);
+
+/** @description 连线变更与外键变更合计的待提交数量。 */
+const pendingSubmitCount = computed(() => pendingOperations.value.length + pendingForeignKeyOperations.value.length);
+
+/**
+ * @description 清空并重写外键字典。
+ * @param target 目标字典。
+ * @param source 源字典。
+ */
+function replaceForeignKeyRecord(target: Record<string, string>, source: Record<string, string>): void {
+  Object.keys(target).forEach((key) => {
+    delete target[key];
+  });
+  Object.entries(source).forEach(([key, value]) => {
+    const trimmed = value.trim();
+    if (trimmed) target[key] = trimmed;
+  });
+}
+
+/**
+ * @description 将当前外键选择同步为已保存基线。
+ */
+function snapshotSavedChildForeignKeys(): void {
+  replaceForeignKeyRecord(savedChildForeignKeyByGroup, { ...childForeignKeyByGroup });
+}
+
 watch(
-  boundChildStorageGroups,
-  (groups) => {
+  [boundChildStorageGroups, () => props.tableFieldMappings],
+  ([groups, mappings]) => {
     const active = new Set(groups.map((group) => group.storageGroup));
     Object.keys(childForeignKeyByGroup).forEach((storageGroup) => {
       if (!active.has(storageGroup)) delete childForeignKeyByGroup[storageGroup];
+    });
+    Object.keys(savedChildForeignKeyByGroup).forEach((storageGroup) => {
+      if (!active.has(storageGroup)) delete savedChildForeignKeyByGroup[storageGroup];
     });
     for (const group of groups) {
       const selected = childForeignKeyByGroup[group.storageGroup];
       if (selected && !group.fields.some((field) => field.name === selected)) {
         childForeignKeyByGroup[group.storageGroup] = "";
+      }
+    }
+    const resolved = resolveChildForeignKeysFromMappings(groups, Array.isArray(mappings) ? mappings : []);
+    for (const [storageGroup, columnName] of Object.entries(resolved)) {
+      if (!(childForeignKeyByGroup[storageGroup] ?? "").trim()) {
+        childForeignKeyByGroup[storageGroup] = columnName;
+        if (!(savedChildForeignKeyByGroup[storageGroup] ?? "").trim()) {
+          savedChildForeignKeyByGroup[storageGroup] = columnName;
+        }
       }
     }
   },
@@ -510,6 +583,17 @@ watch(
  */
 function updateChildForeignKey(storageGroup: string, value: string | number | boolean | undefined): void {
   childForeignKeyByGroup[storageGroup] = typeof value === "string" ? value : "";
+}
+
+/**
+ * @description 将指定子表外键回退到已保存基线。
+ * @param storageGroup 存储分组。
+ */
+function undoChildForeignKey(storageGroup: string): void {
+  if (loading.value) return;
+  const saved = (savedChildForeignKeyByGroup[storageGroup] ?? "").trim();
+  if (saved) childForeignKeyByGroup[storageGroup] = saved;
+  else delete childForeignKeyByGroup[storageGroup];
 }
 
 /**
@@ -877,10 +961,11 @@ function removeSelectedLine(): void {
   void nextTick(() => refreshLines());
 }
 
-/** @description 撤销当前弹窗内全部未提交的数据源关联操作。 */
+/** @description 撤销当前弹窗内全部未提交的数据源关联与外键操作。 */
 function undoAllOperations(): void {
-  if (loading.value || !pendingOperations.value.length) return;
+  if (loading.value || !pendingSubmitCount.value) return;
   draftBinds.value = new Map(savedBinds.value);
+  replaceForeignKeyRecord(childForeignKeyByGroup, { ...savedChildForeignKeyByGroup });
   selectedLineId.value = "";
   hoveredLineId.value = "";
   void nextTick(() => refreshLines());
@@ -901,7 +986,7 @@ function sameBind(left: OntologyPropertyDataSourceBind | null, right: OntologyPr
 }
 
 function handleConfirm(): void {
-  if (loading.value || !pendingOperations.value.length) return;
+  if (loading.value || !pendingSubmitCount.value) return;
   const payloads: PropertyDataSourceBindPayload[] = [];
   props.properties.forEach((property) => {
     const nextBind = draftBinds.value.get(property.id) ?? null;
@@ -926,6 +1011,7 @@ defineExpose({
   /** @description 将当前草稿标记为已由后端保存，并恢复可操作状态。 */
   completeSubmit() {
     savedBinds.value = new Map(draftBinds.value);
+    snapshotSavedChildForeignKeys();
     loading.value = false;
   },
   /** @description 用父组件重新查询到的服务端数据重置映射基线并刷新连线。 */
@@ -1139,6 +1225,9 @@ onBeforeUnmount(() => {
 }
 .mapping-pending__item.is-remove b {
   color: var(--aircas-color-warning);
+}
+.mapping-pending__item.is-foreign-key b {
+  color: var(--aircas-color-primary);
 }
 .mapping-pending__item > span {
   flex: 1;

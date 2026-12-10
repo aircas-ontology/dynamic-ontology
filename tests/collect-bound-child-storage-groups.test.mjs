@@ -43,6 +43,7 @@ test("collectBoundChildStorageGroups skips main groups and unbound properties", 
       storageGroup: "order",
       databaseId: "db",
       tableId: "orders",
+      tableName: "orders",
       tableLabel: "db.orders",
       fields: [
         { id: "person_id", name: "person_id", isPrimary: false },
