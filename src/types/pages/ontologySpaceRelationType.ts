@@ -1,3 +1,5 @@
+import type { DeleteEntityRelationParams, EntityRelationEditParams } from "../apis/ontologyEntityRelationType";
+
 /** 对象空间关系工作台业务契约。 */
 
 export const ROOT_RELATION_CATEGORY_ID = "relation-all";
@@ -21,6 +23,10 @@ export interface OntologyRelationCategoryNode {
 }
 
 export interface OntologyRelationClass {
+  /** 仅实体关系查询行携带；不得使用管理分类关系推导删除参数。 */
+  entityRelationDeleteParams?: DeleteEntityRelationParams;
+  /** 仅实体关系查询行携带；供编辑弹窗回显。 */
+  entityRelationEditParams?: EntityRelationEditParams;
   id: string;
   categoryId: string;
   categoryName: string;

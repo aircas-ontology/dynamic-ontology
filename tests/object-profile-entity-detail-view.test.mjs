@@ -9,7 +9,12 @@ import { ModuleKind, transpileModule } from "typescript";
 import { renderToString } from "@vue/server-renderer";
 import { readObjectProfileEntityPrimaryKey } from "../src/views/EntityBrowsingObjectProfile/utils/mapObjectProfileEntityRows.ts";
 import { createObjectProfileEntityRelationsMock } from "../src/mocks/objectProfileEntityDetailMock/objectProfileEntityDetailMock.ts";
-import { buildEntityPropertyRows, buildEntityPropertyTable, groupEntityPropertyRows } from "../src/views/EntityBrowsingObjectProfile/utils/entityDetailData.ts";
+import {
+  buildEntityPropertyRows,
+  buildEntityPropertyTable,
+  groupEntityPropertyRows,
+  parseEntityPrimaryKey,
+} from "../src/views/EntityBrowsingObjectProfile/utils/entityDetailData.ts";
 
 /** @description 编译真实组件并只替换依赖边界。 @param {string} name 组件名称。 @param {Function} resolve 模块解析器。 @param {boolean} inlineTemplate 是否编译模板。 @returns {object} Vue 组件。 */
 function compileProfileComponent(name, resolve, inlineTemplate = false, initialTab = "properties") {
@@ -135,7 +140,7 @@ test("entity detail renders tab panels with readonly relations and object behavi
     (id) => {
       if (id === "vue") return Vue;
       if (id.includes("AircasLoading")) return { __esModule: true, default: slot };
-      if (id.includes("entityDetailData")) return { buildEntityPropertyTable, groupEntityPropertyRows };
+      if (id.includes("entityDetailData")) return { buildEntityPropertyTable, groupEntityPropertyRows, parseEntityPrimaryKey };
       if (id.includes("objectProfileEntityDetailMock")) return { createObjectProfileEntityRelationsMock };
       if (id.includes("useObjectProfileEntityDetail")) return { useObjectProfileEntityDetail: () => state };
       if (id.includes("OntologyRelationGraph2d")) return { __esModule: true, default: graph };
@@ -232,7 +237,7 @@ test("detail preserves primary-key identity and uses API relations unless explic
   let currentIdentity;
   const component = compileProfileComponent("ObjectProfileEntityDetail", (id) => {
     if (id === "vue") return Vue;
-    if (id.includes("entityDetailData")) return { buildEntityPropertyTable, groupEntityPropertyRows };
+    if (id.includes("entityDetailData")) return { buildEntityPropertyTable, groupEntityPropertyRows, parseEntityPrimaryKey };
     if (id.includes("objectProfileEntityDetailMock")) return { createObjectProfileEntityRelationsMock };
     if (id.includes("useObjectProfileEntityDetail"))
       return {
@@ -390,7 +395,7 @@ test("detail teleports its three text-only tabs into the supplied header and rem
     (id) => {
       if (id === "vue") return Vue;
       if (id.includes("useObjectProfileEntityDetail")) return { useObjectProfileEntityDetail: () => state };
-      if (id.includes("entityDetailData")) return { buildEntityPropertyTable, groupEntityPropertyRows };
+      if (id.includes("entityDetailData")) return { buildEntityPropertyTable, groupEntityPropertyRows, parseEntityPrimaryKey };
       return { __esModule: true, default: empty };
     },
     true,
@@ -597,7 +602,7 @@ test("entity category tree contains only API nodes and updates selection without
           subtables: {},
         }),
       };
-    if (id.includes("entityDetailData")) return { buildEntityPropertyTable, groupEntityPropertyRows };
+    if (id.includes("entityDetailData")) return { buildEntityPropertyTable, groupEntityPropertyRows, parseEntityPrimaryKey };
     return {};
   });
   const scope = Vue.effectScope();

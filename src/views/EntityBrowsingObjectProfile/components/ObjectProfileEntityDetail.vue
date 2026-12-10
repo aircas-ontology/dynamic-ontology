@@ -146,11 +146,21 @@
           <h3>
             实体关系 <span>{{ filteredRelations.length }} 条</span>
           </h3>
-          <el-radio-group :model-value="relationView" ariaLabel="关系展示方式" @update:model-value="selectRelationView">
-            <el-radio-button value="list">列表</el-radio-button>
-            <el-radio-button value="graph2d">2D 图</el-radio-button>
-            <el-radio-button value="graph3d">3D 图</el-radio-button>
-          </el-radio-group>
+          <div class="object-profile-entity-detail__relation-actions">
+            <ObjectProfileAddRelationDialog
+              ref="addRelationDialogRef"
+              :object-id="objectId"
+              :identity-key="identityKey"
+              :entity-name="entityName"
+              :entity-primary-key="entityPrimaryKey ?? parseEntityPrimaryKey(instanceId)"
+              @success="loadEntityRelations"
+            />
+            <el-radio-group :model-value="relationView" ariaLabel="关系展示方式" @update:model-value="selectRelationView">
+              <el-radio-button value="list">列表</el-radio-button>
+              <el-radio-button value="graph2d">2D 图</el-radio-button>
+              <el-radio-button value="graph3d">3D 图</el-radio-button>
+            </el-radio-group>
+          </div>
         </header>
         <div v-if="relations === undefined && relationStatus === 'loading'" class="object-profile-entity-detail__state" role="status">
           <AircasLoading>正在加载实体关系…</AircasLoading>
@@ -168,6 +178,12 @@
             <el-table-column prop="categoryName" label="类型" min-width="110" show-overflow-tooltip />
             <el-table-column prop="description" label="描述" min-width="180" show-overflow-tooltip />
             <el-table-column prop="apiName" label="API 名称" min-width="140" show-overflow-tooltip />
+            <el-table-column label="操作" width="120" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" :disabled="!row.entityRelationEditParams" @click="openEntityRelationEdit(row)">编辑</el-button>
+                <ObjectProfileDeleteRelationButton :params="row.entityRelationDeleteParams" :identity-key="identityKey" @success="loadEntityRelations" />
+              </template>
+            </el-table-column>
           </el-table>
         </div>
         <OntologyRelationGraph2d
@@ -269,6 +285,7 @@ import BehaviorTestDialog from "@/components/BehaviorTestDialog/BehaviorTestDial
 import BehaviorTreeTestDialog from "@/components/BehaviorTreeTestDialog.vue";
 import type {
   BehaviorTestEntityRow,
+  EntityRelationEditParams,
   GetOntologyActionLogListItem,
   GetOntologyEntityRowDetailParams,
   ListOntologyActionRecord,
@@ -284,6 +301,8 @@ import OntologyRelationGraph2d from "@/components/OntologyRelationGraph2d.vue";
 import ObjectProfileActionCallLogDialog from "./ObjectProfileActionCallLogDialog.vue";
 import ObjectProfileEntityBehaviors from "./ObjectProfileEntityBehaviors.vue";
 import ObjectProfileDetailCategories from "./ObjectProfileDetailCategories.vue";
+import ObjectProfileAddRelationDialog from "./ObjectProfileAddRelationDialog.vue";
+import ObjectProfileDeleteRelationButton from "./ObjectProfileDeleteRelationButton.vue";
 import OntologyRelationGraph3d from "@/components/OntologyRelationGraph3d.vue";
 import { useEntityRelationCategories } from "../composables/useEntityRelationCategories";
 import { buildInstanceRelationCategoryTree, enrichEntityRelationCategories } from "../utils/entityRelationCategories";
@@ -306,6 +325,7 @@ const props = withDefaults(
   { listProperties: () => [] },
 );
 const activeTab = ref("properties");
+const addRelationDialogRef = ref<{ openEdit: (seed: EntityRelationEditParams) => void } | null>(null);
 const tabListRef = ref<HTMLElement | null>(null);
 const tabPanelId = useId();
 const detailTabs = [
@@ -335,6 +355,16 @@ async function handleDetailTabKeydown(event: KeyboardEvent): Promise<void> {
   await nextTick();
   tabListRef.value?.querySelector<HTMLButtonElement>(`[data-detail-tab="${tab.id}"]`)?.focus();
 }
+/**
+ * @description 打开实体关系编辑弹窗并回显当前行。
+ * @param row 列表关系行。
+ */
+function openEntityRelationEdit(row: OntologyRelationClass): void {
+  const seed = row.entityRelationEditParams;
+  if (!seed) return;
+  addRelationDialogRef.value?.openEdit(seed);
+}
+
 /** @description 切换关系只读展示方式。 @param value 视图名称。 */
 function selectRelationView(value: unknown): void {
   if (value === "list" || value === "graph2d" || value === "graph3d") relationView.value = value;
@@ -872,6 +902,12 @@ watch([categorySearch, categories], () => treeRef.value?.filter(categorySearch.v
   border-color: var(--aircas-color-border);
   background: var(--aircas-color-effect-primary-soft);
   box-shadow: inset 0 -2px 0 var(--aircas-color-primary);
+}
+.object-profile-entity-detail__relation-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 .object-profile-entity-detail__relation-table {
   flex: 1;

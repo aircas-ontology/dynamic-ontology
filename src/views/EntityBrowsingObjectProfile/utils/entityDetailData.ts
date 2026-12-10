@@ -248,18 +248,49 @@ export function buildEntityRelationRows(links: OntologyEntityLinkItem[]): Ontolo
     const name = endpoints.get(id) ?? id;
     return (names.get(name) ?? 0) > 1 ? name + " · " + id : name;
   }
-  return rows.map(({ link, index, from, to }) => ({
-    id: JSON.stringify([from.id, to.id, link.linkName, index]),
-    categoryId: "",
-    categoryName: "未分类",
-    displayName: link.linkName || link.linkType || "关系",
-    apiName: "",
-    sourceName: resolveEndpointLabel(from.id),
-    targetName: resolveEndpointLabel(to.id),
-    sourceOntologyId: link.ontologyFrom ?? "",
-    targetOntologyId: link.ontologyTo ?? "",
-    // 现有只读图不消费基数字段，此值仅兼容输入类型，不代表接口实际基数。
-    cardinality: "多对多",
-    description: "",
-  }));
+  return rows.map(({ link, index, from, to }) => {
+    const canMutate =
+      Boolean(link.linkUniqIdentifier?.trim()) &&
+      link.entityPrimaryKeyFrom != null &&
+      link.entityPrimaryKeyTo != null &&
+      link.entityPrimaryKeyFrom !== "" &&
+      link.entityPrimaryKeyTo !== "";
+    return {
+      ...(canMutate
+        ? {
+            entityRelationDeleteParams: {
+              linkUniqIdentifier: link.linkUniqIdentifier!,
+              entityPrimaryKeyFrom: link.entityPrimaryKeyFrom,
+              entityPrimaryKeyTo: link.entityPrimaryKeyTo,
+            },
+            entityRelationEditParams: {
+              linkUniqIdentifier: link.linkUniqIdentifier!,
+              linkName: link.linkName,
+              ontologyFrom: link.ontologyFrom,
+              ontologyTo: link.ontologyTo,
+              entityPrimaryKeyFrom: link.entityPrimaryKeyFrom,
+              entityPrimaryKeyTo: link.entityPrimaryKeyTo,
+              displayNameFrom: link.displayNameFrom,
+              displayNameTo: link.displayNameTo,
+              visibilityWindows: link.visibilityWindows?.map((window) => ({
+                startTime: window.startTime,
+                endTime: window.endTime,
+              })),
+            },
+          }
+        : {}),
+      id: JSON.stringify([from.id, to.id, link.linkName, index]),
+      categoryId: "",
+      categoryName: "未分类",
+      displayName: link.linkName || link.linkType || "关系",
+      apiName: "",
+      sourceName: resolveEndpointLabel(from.id),
+      targetName: resolveEndpointLabel(to.id),
+      sourceOntologyId: link.ontologyFrom ?? "",
+      targetOntologyId: link.ontologyTo ?? "",
+      // 现有只读图不消费基数字段，此值仅兼容输入类型，不代表接口实际基数。
+      cardinality: "多对多" as const,
+      description: "",
+    };
+  });
 }

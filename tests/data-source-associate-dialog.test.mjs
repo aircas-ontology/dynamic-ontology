@@ -15,10 +15,14 @@ function createMappingDialog(properties) {
   const deps = {
     computed,
     ref,
+    reactive: (value) => value,
     nextTick: () => Promise.resolve(),
     watch: () => {},
     onMounted: () => {},
     onBeforeUnmount: () => {},
+    ElMessage: { warning: () => {}, error: () => {}, success: () => {} },
+    collectBoundChildStorageGroups: () => [],
+    resolveDatasourceTableRole: () => "表",
     defineProps: () => ({ properties, catalog: [], modelValue: true, autoAssociateLoading: false }),
     defineEmits: () => (name, payload) => {
       if (name === "submit") submissions.push(payload);
@@ -70,10 +74,13 @@ test("remove all stages saved deletions, cancels additions, and preserves retry 
   assert.equal(state.draftBinds.value.get("a").fieldId, "old-a");
   state.removeAllBinds();
   state.handleConfirm();
-  assert.deepEqual(state.submissions[0], [
-    { id: "a", dataSource: null },
-    { id: "b", dataSource: null },
-  ]);
+  assert.deepEqual(state.submissions[0], {
+    propertyPayloads: [
+      { id: "a", dataSource: null },
+      { id: "b", dataSource: null },
+    ],
+    storageGroupRelations: [],
+  });
   state.removeAllBinds();
   state.handleConfirm();
   assert.equal(state.submissions.length, 1);
@@ -159,7 +166,7 @@ test("data source mapping dialog defines local prototype types and exposes setLo
   assert.match(source, /defineExpose\(\{[\s\S]*setLoading/);
   assert.match(source, /completeSubmit/);
   assert.match(source, /syncServerMappings/);
-  assert.match(source, /emit\("submit", payloads\)/);
+  assert.match(source, /emit\("submit", \{ propertyPayloads: payloads, storageGroupRelations \}\)/);
 });
 
 test("data source mapping dialog keeps manual edits local until submit", () => {
@@ -173,7 +180,7 @@ test("data source mapping dialog keeps manual edits local until submit", () => {
   assert.match(source, /schemaName: table\.schemaName/);
   assert.doesNotMatch(addManualBindSource, /Interface\(/);
   assert.doesNotMatch(removeBindSource, /Interface\(/);
-  assert.match(source, /function handleConfirm\(\): void[\s\S]*emit\("submit", payloads\)/);
+  assert.match(source, /function handleConfirm\(\): void[\s\S]*emit\("submit", \{ propertyPayloads: payloads, storageGroupRelations \}\)/);
 });
 
 test("data source mapping dialog delegates automatic binding to the parent", () => {
@@ -266,13 +273,30 @@ test("attribute panel persists local datasource drafts only from dialog submit",
   assert.match(submitSource, /isTitleKey: detail\.isTitleKey === true/);
   assert.match(submitSource, /isPrimaryKey: detail\.isPrimaryKey === true/);
   assert.match(submitSource, /storageGroup: detail\.storageGroup \?\? ""/);
-  assert.match(submitSource, /schemaName: payload\.dataSource\.schemaName/);
-  assert.match(submitSource, /datasourceId: payload\.dataSource\.tableName/);
-  assert.match(submitSource, /datasourceColumnName: payload\.dataSource\.fieldName/);
+  assert.match(submitSource, /schemaName: item\.dataSource\.schemaName/);
+  assert.match(submitSource, /datasourceId: item\.dataSource\.tableName/);
+  assert.match(submitSource, /datasourceColumnName: item\.dataSource\.fieldName/);
+  assert.match(submitSource, /properties,/);
+  assert.match(submitSource, /storageGroupRelations\.length \? \{ storageGroupRelations: payload\.storageGroupRelations \}/);
   assert.match(submitSource, /dataSourceDialogRef\.value\?\.completeSubmit\(\)/);
   assert.match(submitSource, /dataSourceDialogRef\.value\?\.setLoading\(false\)/);
   assert.doesNotMatch(submitSource, /dataSourceDialogVisible\.value = false/);
   assert.doesNotMatch(submitSource, /loadAttributeCategoryTree/);
+});
+
+test("data source mapping dialog requires child foreign key selection before submit", () => {
+  const source = readSource("../src/views/OntologyObjectAttributePanel/components/DataSourceAssociateDialog.vue");
+  const tableHeaderSource = source.match(/class="mind-node mind-node-table"[\s\S]*?mind-children-fields/)?.[0] ?? "";
+  assert.match(source, /collectBoundChildStorageGroups/);
+  assert.match(source, /childForeignKeyGroupsForTable/);
+  assert.match(source, /mind-node__foreign-key/);
+  assert.match(source, /childForeignKeyByGroup/);
+  assert.match(source, /请为子表存储分组/);
+  assert.match(tableHeaderSource, /:value="field\.name"/);
+  assert.doesNotMatch(source, /mapping-pending__foreign-keys/);
+  assert.match(source, /propertyPayloads: payloads/);
+  assert.match(source, /storageGroupRelations/);
+  assert.match(source, /childColumnName/);
 });
 
 test("attribute panel handles automatic datasource binding without closing the dialog", () => {

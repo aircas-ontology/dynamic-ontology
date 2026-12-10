@@ -109,6 +109,7 @@ import {
 } from "@/apis";
 import type {
   BatchUpdateOntologyPropertiesParams,
+  BatchUpdateStorageGroupRelation,
   GetOntologyDatasourceColumnsData,
   GetOntologyDatasourceTablesData,
   GetOntologyPropertyDetailByOntologyIdData,
@@ -175,6 +176,12 @@ interface OntologyPropertyMappingItem {
 interface PropertyBindPayload {
   id: string;
   dataSource: PropertyDataSourceBind | null;
+}
+
+/** 关联弹窗提交载荷。 */
+interface DataSourceAssociateSubmitPayload {
+  propertyPayloads: PropertyBindPayload[];
+  storageGroupRelations: BatchUpdateStorageGroupRelation[];
 }
 
 const route = useRoute();
@@ -531,33 +538,37 @@ async function handleAutoDataSourceAssociate() {
 }
 
 /** @description 处理手动数据源关联弹窗提交。 */
-async function handleDataSourceSubmit(payloads: PropertyBindPayload[]) {
-  const params: BatchUpdateOntologyPropertiesParams = [];
-  for (const payload of payloads) {
-    const detail = ontologyPropertyDetails.value.find((item) => item.uniqueIdentifier === payload.id);
+async function handleDataSourceSubmit(payload: DataSourceAssociateSubmitPayload) {
+  const properties: BatchUpdateOntologyPropertiesParams["properties"] = [];
+  for (const item of payload.propertyPayloads) {
+    const detail = ontologyPropertyDetails.value.find((entry) => entry.uniqueIdentifier === item.id);
     if (!detail?.uniqueIdentifier) {
       dataSourceDialogRef.value?.setLoading(false);
       ElMessage.error("未找到待关联的对象属性，请重新打开弹窗后再试。");
       return;
     }
-    params.push({
+    properties.push({
       uniqueIdentifier: detail.uniqueIdentifier,
       displayName: detail.displayName ?? "",
       dataType: detail.propertyType ?? "",
       isTitleKey: detail.isTitleKey === true,
       isPrimaryKey: detail.isPrimaryKey === true,
       storageGroup: detail.storageGroup ?? "",
-      ...(payload.dataSource
+      ...(item.dataSource
         ? {
             datasource: {
-              schemaName: payload.dataSource.schemaName,
-              datasourceId: payload.dataSource.tableName,
-              datasourceColumnName: payload.dataSource.fieldName,
+              schemaName: item.dataSource.schemaName,
+              datasourceId: item.dataSource.tableName,
+              datasourceColumnName: item.dataSource.fieldName,
             },
           }
         : {}),
     });
   }
+  const params: BatchUpdateOntologyPropertiesParams = {
+    properties,
+    ...(payload.storageGroupRelations.length ? { storageGroupRelations: payload.storageGroupRelations } : {}),
+  };
   try {
     const response = await putBatchUpdateOntologyPropertiesInterface(params);
     if (response.code !== 200) throw new Error(response.message || "数据源关联保存失败");

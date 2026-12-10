@@ -20,6 +20,7 @@ export type {
   BatchUpdateOntologyPropertiesParams,
   BatchUpdateOntologyPropertyDatasource,
   BatchUpdateOntologyPropertyItem,
+  BatchUpdateStorageGroupRelation,
 } from "./apis/batchUpdateOntologyPropertiesType";
 export type {
   BuildObjectFromDatasourceData,
@@ -300,6 +301,12 @@ export type {
   OntologyCompositeParameter,
   OntologyCompositePortMapping,
 } from "./apis/ontologyCompositeConfigType";
+export type {
+  DeleteEntityRelationParams,
+  EntityRelationEditParams,
+  EntityRelationVisibilityWindow,
+  UpdateEntityRelationParams,
+} from "./apis/ontologyEntityRelationType";
 export { ONTOLOGY_GLOBAL_SEARCH_TYPE_OPTIONS } from "./apis/ontologyGlobalSearchType";
 export type {
   OntologyGlobalSearchData,
@@ -310,6 +317,7 @@ export type {
   OntologySpaceType,
 } from "./apis/ontologyGlobalSearchType";
 export type { GetOntologyInheritanceTreeParams, OntologyInheritanceTreeNode } from "./apis/ontologyInheritanceTreeType";
+export type { OntologyLinkOptionRecord, OntologyLinkOptionsParams } from "./apis/ontologyLinkOptionsType";
 export type { OntologySpaceListData, OntologySpaceListItem } from "./apis/ontologyManageType";
 export type {
   CreateOntologyRelationCategoryTreeParams,

@@ -15,6 +15,7 @@ export interface OntologyEntityLinkVisibilityWindow {
 
 /** 单实例查询返回的一条有向实体关系。 */
 export interface OntologyEntityLinkItem {
+  linkUniqIdentifier?: string;
   linkName?: string;
   linkType?: "COMPOSITION" | "RECONNAISSANCE" | "STRIKE" | "COORDINATION" | "OTHER" | "POSSESSION" | "ATTRIBUTION";
   ontologyFrom?: string;

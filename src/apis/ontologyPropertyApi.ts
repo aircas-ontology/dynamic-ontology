@@ -127,9 +127,7 @@ export function getOntologyPropertyByOntologyIdInterface(
  * @description 批量更新对象属性及其数据源关联信息。
  * 请求方式：PUT `/ontology/property/batch`
  *
- * @param params 待更新的属性数组。
- * @param params[].uniqueIdentifier 属性唯一标识。
- * @param params[].datasource 可选的数据源关联信息。
+ * @param params 含 properties 与可选 storageGroupRelations 的请求体。
  * @returns 标准 API 响应，data 由服务端定义。
  */
 export function putBatchUpdateOntologyPropertiesInterface(

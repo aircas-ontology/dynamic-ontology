@@ -115,6 +115,31 @@
                     <span class="mind-node__badge">{{ tableRoleLabel(table.table) }}</span>
                     <strong :title="table.table.name">{{ table.table.name }}</strong>
                     <span class="mind-node__description" :title="table.table.description || undefined">{{ table.table.description || "—" }}</span>
+                    <label
+                      v-for="group in childForeignKeyGroupsForTable(table.databaseId, table.table.id)"
+                      :key="group.storageGroup"
+                      class="mind-node__foreign-key"
+                      data-onboarding="associate-child-foreign-keys"
+                      @pointerdown.stop
+                      @click.stop
+                    >
+                      <span :title="`子表外键 · ${group.storageGroup}`">外键</span>
+                      <el-select
+                        :model-value="childForeignKeyByGroup[group.storageGroup] ?? ''"
+                        filterable
+                        clearable
+                        placeholder="选择外键列"
+                        :disabled="loading || !group.fields.length"
+                        @update:model-value="updateChildForeignKey(group.storageGroup, $event)"
+                      >
+                        <el-option
+                          v-for="field in group.fields"
+                          :key="field.id"
+                          :label="`${field.name}${formatDatasourceKeyMarks({ isPrimary: field.isPrimary })}`"
+                          :value="field.name"
+                        />
+                      </el-select>
+                    </label>
                     <span
                       v-if="!isExpanded(tableNodeId(table.databaseId, table.table.id)) && parentMappedCount(tableNodeId(table.databaseId, table.table.id)) > 0"
                       class="mind-node__map-count"
@@ -254,8 +279,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { Connection } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import type { BatchUpdateStorageGroupRelation } from "@/types";
+import { collectBoundChildStorageGroups, type BoundChildStorageGroupOption } from "../utils/collectBoundChildStorageGroups";
 import { resolveDatasourceTableRole } from "../utils/resolveDatasourceTableRole";
 
 interface OntologyDataSourceField {
@@ -306,6 +334,12 @@ interface PropertyDataSourceBindPayload {
   dataSource: OntologyPropertyDataSourceBind | null;
 }
 
+/** 关联弹窗提交给父组件的载荷。 */
+interface DataSourceAssociateSubmitPayload {
+  propertyPayloads: PropertyDataSourceBindPayload[];
+  storageGroupRelations: BatchUpdateStorageGroupRelation[];
+}
+
 interface MappingLine {
   id: string;
   path: string;
@@ -351,7 +385,7 @@ const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   "auto-associate": [];
   "table-change": [databaseId: string, tableId: string];
-  submit: [payloads: PropertyDataSourceBindPayload[]];
+  submit: [payload: DataSourceAssociateSubmitPayload];
 }>();
 
 const workspaceRef = ref<HTMLElement | null>(null);
@@ -366,6 +400,8 @@ const svgSize = ref({ width: 0, height: 0 });
 const dragState = ref<DragState | null>(null);
 const lineRefreshRaf = ref<number | null>(null);
 
+/** 子表存储分组 → 已选外键列名。 */
+const childForeignKeyByGroup = reactive<Record<string, string>>({});
 const manualSelectedTable = ref("");
 const manualSelectedField = ref("");
 const manualSelectedProperty = ref("");
@@ -440,6 +476,51 @@ const flatTables = computed<FlatTable[]>(() =>
     })),
   ),
 );
+
+/** @description 提交后仍绑定的子表存储分组及可选外键列。 */
+const boundChildStorageGroups = computed(() =>
+  collectBoundChildStorageGroups(
+    props.properties.map((property) => ({ id: property.id, storageGroup: property.storageGroup })),
+    draftBinds.value,
+    flatTables.value,
+  ),
+);
+
+watch(
+  boundChildStorageGroups,
+  (groups) => {
+    const active = new Set(groups.map((group) => group.storageGroup));
+    Object.keys(childForeignKeyByGroup).forEach((storageGroup) => {
+      if (!active.has(storageGroup)) delete childForeignKeyByGroup[storageGroup];
+    });
+    for (const group of groups) {
+      const selected = childForeignKeyByGroup[group.storageGroup];
+      if (selected && !group.fields.some((field) => field.name === selected)) {
+        childForeignKeyByGroup[group.storageGroup] = "";
+      }
+    }
+  },
+  { immediate: true },
+);
+
+/**
+ * @description 更新子表存储分组的外键列选择。
+ * @param storageGroup 存储分组。
+ * @param value 外键列名。
+ */
+function updateChildForeignKey(storageGroup: string, value: string | number | boolean | undefined): void {
+  childForeignKeyByGroup[storageGroup] = typeof value === "string" ? value : "";
+}
+
+/**
+ * @description 返回挂在指定数据源表上的子表外键分组。
+ * @param databaseId 数据源库 id。
+ * @param tableId 数据源表 id。
+ * @returns 绑定到该表的子表存储分组列表。
+ */
+function childForeignKeyGroupsForTable(databaseId: string, tableId: string): BoundChildStorageGroupOption[] {
+  return boundChildStorageGroups.value.filter((group) => group.databaseId === databaseId && group.tableId === tableId);
+}
 
 const manualFieldOptions = computed(() => {
   if (!manualSelectedTable.value) return [];
@@ -828,8 +909,17 @@ function handleConfirm(): void {
     if (sameBind(savedBind, nextBind)) return;
     payloads.push({ id: property.id, dataSource: nextBind });
   });
+  const storageGroupRelations: BatchUpdateStorageGroupRelation[] = [];
+  for (const group of boundChildStorageGroups.value) {
+    const childColumnName = (childForeignKeyByGroup[group.storageGroup] ?? "").trim();
+    if (!childColumnName) {
+      ElMessage.warning(`请为子表存储分组「${group.storageGroup}」选择外键列`);
+      return;
+    }
+    storageGroupRelations.push({ storageGroup: group.storageGroup, childColumnName });
+  }
   loading.value = true;
-  emit("submit", payloads);
+  emit("submit", { propertyPayloads: payloads, storageGroupRelations });
 }
 
 defineExpose({
@@ -1185,7 +1275,26 @@ onBeforeUnmount(() => {
 
 .mind-node-table {
   max-width: 100%;
+  flex-wrap: wrap;
   border-color: var(--aircas-color-primary);
+}
+
+.mind-node__foreign-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--aircas-color-text-secondary);
+  font-size: 12px;
+}
+
+.mind-node__foreign-key > span {
+  flex: none;
+  white-space: nowrap;
+}
+
+.mind-node__foreign-key :deep(.el-select) {
+  width: 160px;
 }
 
 .mapping-line {

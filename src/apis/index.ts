@@ -96,8 +96,10 @@ import {
   postOntologyEntityIdsQueryInterface,
   postOntologyEntityLinksInterface,
 } from "./ontologyEntityApi";
+import { deleteEntityRelationInterface, putUpdateEntityRelationInterface } from "./ontologyEntityRelationApi";
 import { getOntologyInheritanceTreeInterface } from "./ontologyInheritanceTreeApi";
 import { getOntologyInstanceUrlListInterface } from "./ontologyInstanceUrlApi";
+import { getOntologyLinkOptionsInterface } from "./ontologyLinkOptionsApi";
 import { postOntologyGlobalSearchInterface } from "./ontologySearchApi";
 import { createOntologySubspaceInterface } from "./ontologySubspaceApi";
 import {
@@ -248,8 +250,11 @@ export {
   postOntologyEntityAllLinkInterface,
   postOntologyEntityIdsQueryInterface,
   postOntologyEntityLinksInterface,
+  deleteEntityRelationInterface,
+  putUpdateEntityRelationInterface,
   getOntologyInheritanceTreeInterface,
   getOntologyInstanceUrlListInterface,
+  getOntologyLinkOptionsInterface,
   getOntologyMetaStatisticInterface,
   getOntologyOverviewCountInterface,
   getOntologyRelationCategoryTreeInterface,
