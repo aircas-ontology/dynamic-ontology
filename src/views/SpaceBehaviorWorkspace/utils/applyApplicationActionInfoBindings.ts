@@ -16,6 +16,8 @@ export interface SpaceBehaviorApplicationBindingSeed {
   paramPath: string;
   inputBinding?: SpaceBehaviorApplicationInputBinding;
   outputBinding?: SpaceBehaviorApplicationOutputBinding;
+  /** 出参分组序号；仅出参种子写入。 */
+  outputGroupIndex?: number;
 }
 
 /**
@@ -50,6 +52,16 @@ function mapApplicationInputSourceType(value: string | null | undefined): SpaceB
   if (normalized === "FIXED") return "FIXED";
   if (normalized === "EXTERNAL") return "EXTERNAL";
   return "PROPERTY";
+}
+
+/**
+ * @description 读取出参 groupIndex；缺省、负数和非整数都归入第 0 组。
+ * @param value 详情中的 groupIndex，或旧字段 outputGroupIndex。
+ * @returns 从 0 开始的分组序号。
+ */
+function readApplicationOutputGroupIndex(value: number | null | undefined): number {
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0) return value;
+  return 0;
 }
 
 /**
@@ -104,6 +116,7 @@ export function mapApplicationActionInfoBindingSeeds(
         defaultValue: sourceType === "EXTERNAL" ? sourceConfig : "",
       };
     } else {
+      seed.outputGroupIndex = readApplicationOutputGroupIndex(item.groupIndex ?? item.outputGroupIndex);
       seed.outputBinding = {
         outputMode: mapApplicationOutputMode(item),
         ontologyUniqueIdentifier: (item.ontologyUniqueIdentifier ?? "").trim(),
@@ -169,9 +182,10 @@ export function applyApplicationActionInfoBindings(
 ): {
   applicationInputBindings: Record<string, SpaceBehaviorApplicationInputBinding>;
   applicationOutputBindings: Record<string, SpaceBehaviorApplicationOutputBinding>;
+  applicationOutputBindingGroups: Array<Record<string, SpaceBehaviorApplicationOutputBinding>>;
 } {
   const applicationInputBindings: Record<string, SpaceBehaviorApplicationInputBinding> = {};
-  const applicationOutputBindings: Record<string, SpaceBehaviorApplicationOutputBinding> = {};
+  const applicationOutputBindingGroups: Array<Record<string, SpaceBehaviorApplicationOutputBinding>> = [];
 
   for (const seed of seeds) {
     if (seed.category === "INPUT" && seed.inputBinding) {
@@ -183,9 +197,17 @@ export function applyApplicationActionInfoBindings(
     if (seed.category === "OUTPUT" && seed.outputBinding) {
       const row = findApplicationParamRowForBindingSeed(outputRows, seed);
       if (!row) continue;
-      applicationOutputBindings[row.rowKey] = seed.outputBinding;
+      const groupIndex = seed.outputGroupIndex ?? 0;
+      while (applicationOutputBindingGroups.length <= groupIndex) applicationOutputBindingGroups.push({});
+      const group = applicationOutputBindingGroups[groupIndex] ?? {};
+      group[row.rowKey] = seed.outputBinding;
+      applicationOutputBindingGroups[groupIndex] = group;
     }
   }
 
-  return { applicationInputBindings, applicationOutputBindings };
+  return {
+    applicationInputBindings,
+    applicationOutputBindings: applicationOutputBindingGroups[0] ?? {},
+    applicationOutputBindingGroups,
+  };
 }

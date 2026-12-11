@@ -208,8 +208,10 @@ export interface SpaceBehaviorDraft {
   applicationOutputRows: SpaceBehaviorApplicationParamRowSnapshot[];
   /** 应用行为：入参绑定。 */
   applicationInputBindings: Record<string, SpaceBehaviorApplicationInputBinding>;
-  /** 应用行为：出参绑定。 */
+  /** 应用行为：出参绑定。未提供分组时作为第 0 组。 */
   applicationOutputBindings: Record<string, SpaceBehaviorApplicationOutputBinding>;
+  /** 应用行为：按组排列的出参绑定，下标即 mappingIns.groupIndex。 */
+  applicationOutputBindingGroups?: Array<Record<string, SpaceBehaviorApplicationOutputBinding>>;
   changeNote?: string;
   version?: string;
 }

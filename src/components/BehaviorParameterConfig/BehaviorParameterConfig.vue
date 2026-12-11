@@ -49,7 +49,7 @@
               <p v-if="relationContextLoading" class="behavior-test-dialog__state" role="status">正在加载关系信息…</p>
               <p v-else-if="relationContextError" class="behavior-test-dialog__state" role="alert">{{ relationContextError }}</p>
               <div v-else class="behavior-test-dialog__group-relation">
-                <p class="behavior-test-dialog__state" role="status">{{ ontologyNameFrom || "—" }} → {{ ontologyNameTo || "—" }}</p>
+                <p class="behavior-test-dialog__state" role="status">{{ formatApplicationLinkEchoLabel() }}</p>
                 <div class="behavior-test-dialog__param-value-stack">
                   <el-select
                     class="behavior-test-dialog__entity-select"
@@ -135,7 +135,7 @@
             <p v-if="relationContextLoading" class="behavior-test-dialog__state" role="status">正在加载关系信息…</p>
             <p v-else-if="relationContextError" class="behavior-test-dialog__state" role="alert">{{ relationContextError }}</p>
             <div v-else class="behavior-test-dialog__group-relation">
-              <p class="behavior-test-dialog__state" role="status">{{ ontologyNameFrom || "—" }} → {{ ontologyNameTo || "—" }}（可多选）</p>
+              <p class="behavior-test-dialog__state" role="status">{{ formatApplicationLinkEchoLabel("（可多选）") }}</p>
               <div class="behavior-test-dialog__param-value-stack">
                 <el-select
                   class="behavior-test-dialog__entity-select"
@@ -219,7 +219,7 @@
             <p v-if="relationContextLoading" class="behavior-test-dialog__state" role="status">正在加载关系信息…</p>
             <p v-else-if="relationContextError" class="behavior-test-dialog__state" role="alert">{{ relationContextError }}</p>
             <div v-else class="behavior-test-dialog__group-relation">
-              <p class="behavior-test-dialog__state" role="status">{{ ontologyNameFrom || "—" }} → {{ ontologyNameTo || "—" }}（可多选）</p>
+              <p class="behavior-test-dialog__state" role="status">{{ formatApplicationLinkEchoLabel("（可多选）") }}</p>
               <div class="behavior-test-dialog__param-value-stack">
                 <el-select
                   class="behavior-test-dialog__entity-select"
@@ -303,72 +303,91 @@
         class="behavior-test-dialog__section"
       >
         <h4 class="behavior-test-dialog__section-title">输出参数</h4>
-        <BehaviorApplicationParamTree :nodes="applicationOutputParamTree" ariaLabel="行为出参列表" :flatten-list-groups="true">
-          <template #leaf="{ node, ownerParamId }">
-            <div
-              v-for="leafRow in wrapApplicationParamLeafRow(findApplicationParamLeafRow(applicationWritePropertyOutputRows, ownerParamId, node.paramName))"
-              :key="leafRow.rowKey"
-              class="behavior-test-dialog__leaf-body"
-            >
-              <p class="behavior-test-dialog__leaf-meta">
-                <span>{{ formatApplicationOutputModeLabel(leafRow.outputMode) }}</span>
-                <span v-if="leafRow.propertyDisplayName">{{ leafRow.propertyDisplayName }}</span>
-              </p>
-              <div class="behavior-test-dialog__param-value-stack">
-                <el-select
-                  v-if="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')"
-                  class="behavior-test-dialog__entity-select"
-                  :model-value="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.selectedRowKeys[0] || ''"
-                  filterable
-                  remote
-                  :remote-method="
-                    (query: string) => searchApplicationOntologyEntities(resolveApplicationRequestParamKey(leafRow), String(query ?? ''), 'output')
-                  "
-                  clearable
-                  :loading="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.loading"
-                  :placeholder="`请选择 ${leafRow.propertyDisplayName || leafRow.paramName || '实例'}`"
-                  @update:model-value="
-                    (value) => updateApplicationOntologyEntitySelection(resolveApplicationRequestParamKey(leafRow), value ? [String(value)] : [], 'output')
-                  "
-                >
-                  <el-option
-                    v-for="option in listApplicationOntologySelectOptions(findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output'))"
-                    :key="option.rowKey"
-                    :label="formatApplicationEntityOptionLabel(option)"
-                    :value="option.rowKey"
-                  />
-                  <template #footer>
-                    <div
-                      v-if="(findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.total ?? 0) > 0"
-                      class="behavior-test-dialog__select-footer"
-                      @mousedown.prevent
-                    >
-                      <el-pagination
-                        small
-                        layout="total, prev, pager, next"
-                        :total="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.total ?? 0"
-                        :current-page="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.page ?? 1"
-                        :page-size="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.pageSize ?? 10"
-                        @current-change="(page) => changeApplicationOntologyEntityPage(resolveApplicationRequestParamKey(leafRow), page, 'output')"
-                      />
-                    </div>
-                    <p
-                      v-else-if="findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), 'output')?.error"
-                      class="behavior-test-dialog__select-footer-error"
-                      role="alert"
-                    >
-                      {{ findApplicationOntologyPicker(resolveApplicationRequestParamKey(leafRow), "output")?.error }}
-                    </p>
-                  </template>
-                </el-select>
-                <span v-else class="behavior-test-dialog__state">缺少对象标识，无法选择实例</span>
+        <div v-for="outputGroupIndex in applicationOutputGroupIndexes" :key="outputGroupIndex" class="behavior-test-dialog__output-group">
+          <h5 v-if="applicationOutputGroupIndexes.length > 1" class="behavior-test-dialog__section-title">第 {{ outputGroupIndex + 1 }} 组</h5>
+          <BehaviorApplicationParamTree :nodes="applicationOutputParamTree" ariaLabel="行为出参列表" :flatten-list-groups="true">
+            <template #leaf="{ node, ownerParamId }">
+              <div
+                v-for="leafRow in wrapApplicationParamLeafRow(
+                  findApplicationParamLeafRow(applicationWritePropertyOutputRows, ownerParamId, node.paramName, outputGroupIndex),
+                )"
+                :key="`${outputGroupIndex}-${leafRow.rowKey}`"
+                class="behavior-test-dialog__leaf-body"
+              >
+                <p class="behavior-test-dialog__leaf-meta">
+                  <span>{{ formatApplicationOutputModeLabel(leafRow.outputMode) }}</span>
+                  <span v-if="leafRow.propertyDisplayName">{{ leafRow.propertyDisplayName }}</span>
+                </p>
+                <div class="behavior-test-dialog__param-value-stack">
+                  <el-select
+                    v-if="findApplicationOntologyPicker(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), 'output')"
+                    class="behavior-test-dialog__entity-select"
+                    :model-value="
+                      findApplicationOntologyPicker(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), 'output')?.selectedRowKeys[0] || ''
+                    "
+                    filterable
+                    remote
+                    :remote-method="
+                      (query: string) =>
+                        searchApplicationOntologyEntities(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), String(query ?? ''), 'output')
+                    "
+                    clearable
+                    :loading="findApplicationOntologyPicker(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), 'output')?.loading"
+                    :placeholder="`请选择 ${leafRow.propertyDisplayName || leafRow.paramName || '实例'}`"
+                    @update:model-value="
+                      (value) =>
+                        updateApplicationOntologyEntitySelection(
+                          resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex),
+                          value ? [String(value)] : [],
+                          'output',
+                        )
+                    "
+                  >
+                    <el-option
+                      v-for="option in listApplicationOntologySelectOptions(
+                        findApplicationOntologyPicker(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), 'output'),
+                      )"
+                      :key="option.rowKey"
+                      :label="formatApplicationEntityOptionLabel(option)"
+                      :value="option.rowKey"
+                    />
+                    <template #footer>
+                      <div
+                        v-if="(findApplicationOntologyPicker(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), 'output')?.total ?? 0) > 0"
+                        class="behavior-test-dialog__select-footer"
+                        @mousedown.prevent
+                      >
+                        <el-pagination
+                          small
+                          layout="total, prev, pager, next"
+                          :total="findApplicationOntologyPicker(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), 'output')?.total ?? 0"
+                          :current-page="findApplicationOntologyPicker(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), 'output')?.page ?? 1"
+                          :page-size="findApplicationOntologyPicker(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), 'output')?.pageSize ?? 10"
+                          @current-change="
+                            (page) => changeApplicationOntologyEntityPage(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), page, 'output')
+                          "
+                        />
+                      </div>
+                      <p
+                        v-else-if="findApplicationOntologyPicker(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), 'output')?.error"
+                        class="behavior-test-dialog__select-footer-error"
+                        role="alert"
+                      >
+                        {{ findApplicationOntologyPicker(resolveApplicationOutputPickerLookup(leafRow, outputGroupIndex), "output")?.error }}
+                      </p>
+                    </template>
+                  </el-select>
+                  <span v-else class="behavior-test-dialog__state">缺少对象标识，无法选择实例</span>
+                </div>
               </div>
-            </div>
-            <span v-if="!findApplicationParamLeafRow(applicationWritePropertyOutputRows, ownerParamId, node.paramName)" class="behavior-test-dialog__state">{{
-              formatApplicationOutputModeLabel("RESULT_ONLY")
-            }}</span>
-          </template>
-        </BehaviorApplicationParamTree>
+              <span
+                v-if="!findApplicationParamLeafRow(applicationWritePropertyOutputRows, ownerParamId, node.paramName, outputGroupIndex)"
+                class="behavior-test-dialog__state"
+                >{{ formatApplicationOutputModeLabel("RESULT_ONLY") }}</span
+              >
+            </template>
+          </BehaviorApplicationParamTree>
+        </div>
       </section>
     </template>
 
@@ -547,6 +566,8 @@ const {
   applicationInputRows,
   applicationInputParamTree,
   applicationOutputParamTree,
+  applicationOutputGroupIndexes,
+  applicationLinkSummaries,
   findApplicationParamLeafRow,
   formatApplicationInputSourceTypeLabel,
   normalizeApplicationSourceType,
@@ -611,6 +632,27 @@ const {
 const applicationExternalInputRows = computed(() =>
   applicationInputRows.value.filter((row) => normalizeApplicationSourceType.value(row.sourceType) === "EXTERNAL"),
 );
+
+/**
+ * @description 回显已绑定关系；没有摘要时退回当前加载的两端名称。
+ * @param suffix 单关系时追加的说明。
+ * @returns 关系回显文案。
+ */
+function formatApplicationLinkEchoLabel(suffix = ""): string {
+  const summaries = applicationLinkSummaries.value;
+  if (summaries.length > 0) return summaries.join("；");
+  return `${ontologyNameFrom.value || "—"} → ${ontologyNameTo.value || "—"}${suffix}`;
+}
+
+/**
+ * @description 按出参分组定位实例选择器，避免不同组共用同一个下拉。
+ * @param leafRow 出参叶子行。
+ * @param groupIndex 出参分组序号。
+ * @returns 选择器查找键。
+ */
+function resolveApplicationOutputPickerLookup(leafRow: SpaceBehaviorActionInfoViewParamRow, groupIndex: number): string {
+  return `${props.controller.resolveApplicationRequestParamKey(leafRow)}::${groupIndex}`;
+}
 
 /** @description 根据当前行为类别重新加载失败的参数配置。 */
 function retryParameterConfig(): void {

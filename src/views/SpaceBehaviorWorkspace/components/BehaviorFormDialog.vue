@@ -487,7 +487,7 @@
                               <el-option
                                 v-for="item in readApplicationPropertyOptions(readApplicationInputBinding(row.rowKey).ontologyUniqueIdentifier)"
                                 :key="item.value"
-                                :label="item.label"
+                                :label="formatApplicationPropertyOptionLabel(readApplicationInputBinding(row.rowKey).ontologyUniqueIdentifier, item)"
                                 :value="item.value"
                               />
                             </el-select>
@@ -526,83 +526,108 @@
                   <div class="behavior-form-dialog__attribute-head">
                     <div class="behavior-form-dialog__attribute-title">
                       <span>输出参数</span>
-                      <el-tag size="small" effect="plain">{{ applicationOutputRows.length }}项</el-tag>
+                      <el-tag size="small" effect="plain">{{ applicationOutputBindingGroups.length }}组</el-tag>
                     </div>
+                    <el-button size="small" :disabled="applicationDetailLoading" @click="addApplicationOutputBindingGroup">添加一组</el-button>
                   </div>
                   <p v-if="applicationDetailLoading" class="behavior-form-dialog__param-state" role="status">正在加载函数详情…</p>
                   <p v-else-if="applicationDetailError" class="behavior-form-dialog__param-state" role="alert">{{ applicationDetailError }}</p>
-                  <el-table v-else class="behavior-form-dialog__attribute-table" :data="applicationOutputRows" row-key="rowKey" empty-text="暂无输出参数">
-                    <el-table-column label="参数" min-width="120" show-overflow-tooltip>
-                      <template #default="{ row }">
-                        <div class="behavior-form-dialog__param-name" :style="{ paddingLeft: `${row.depth * 16}px` }">
-                          <span>{{ row.paramName }}</span>
+                  <div v-else class="behavior-form-dialog__output-groups">
+                    <section v-for="(group, groupIndex) in applicationOutputBindingGroups" :key="group.groupKey" class="behavior-form-dialog__output-group">
+                      <div class="behavior-form-dialog__attribute-head">
+                        <div class="behavior-form-dialog__attribute-title">
+                          <span>第 {{ groupIndex + 1 }} 组</span>
                         </div>
-                      </template>
-                    </el-table-column>
-                    <el-table-column label="类型" min-width="180" show-overflow-tooltip>
-                      <template #default="{ row }">
-                        <span class="behavior-form-dialog__param-type">{{ row.typeLabel }}</span>
-                      </template>
-                    </el-table-column>
-                    <el-table-column label="输出方式" min-width="120">
-                      <template #default="{ row }">
-                        <el-select
-                          v-if="!row.isObject"
-                          :model-value="readApplicationOutputBinding(row.rowKey).outputMode"
-                          placeholder="选择输出方式"
-                          style="width: 100%"
-                          @change="(value) => updateApplicationOutputMode(row.rowKey, value)"
-                        >
-                          <el-option v-for="item in SPACE_BEHAVIOR_APPLICATION_OUTPUT_MODE_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
-                        </el-select>
-                      </template>
-                    </el-table-column>
-                    <el-table-column label="写入目标" min-width="260">
-                      <template #default="{ row }">
-                        <template v-if="!row.isObject">
-                          <p v-if="readApplicationOutputBinding(row.rowKey).outputMode === 'RESULT_ONLY'" class="behavior-form-dialog__output-target-hint">
-                            返回算子结果，不写入本体属性
-                          </p>
-                          <div v-else class="behavior-form-dialog__object-property-pickers">
+                        <el-button v-if="applicationOutputBindingGroups.length > 1" size="small" @click="removeApplicationOutputBindingGroup(groupIndex)">
+                          删除本组
+                        </el-button>
+                      </div>
+                      <el-table class="behavior-form-dialog__attribute-table" :data="applicationOutputRows" row-key="rowKey" empty-text="暂无输出参数">
+                        <el-table-column label="参数" min-width="120" show-overflow-tooltip>
+                          <template #default="{ row }">
+                            <div class="behavior-form-dialog__param-name" :style="{ paddingLeft: `${row.depth * 16}px` }">
+                              <span>{{ row.paramName }}</span>
+                            </div>
+                          </template>
+                        </el-table-column>
+                        <el-table-column label="类型" min-width="180" show-overflow-tooltip>
+                          <template #default="{ row }">
+                            <span class="behavior-form-dialog__param-type">{{ row.typeLabel }}</span>
+                          </template>
+                        </el-table-column>
+                        <el-table-column label="输出方式" min-width="120">
+                          <template #default="{ row }">
                             <el-select
-                              :model-value="readApplicationOutputBinding(row.rowKey).ontologyUniqueIdentifier"
-                              filterable
-                              :loading="objectLoading"
-                              :disabled="isOntologySelectorLocked || objectLoading || objectError !== ''"
-                              :placeholder="objectLoading ? '正在加载对象' : objectError || (objectOptions.length ? '选择对象' : '当前空间暂无对象')"
+                              v-if="!row.isObject"
+                              :model-value="readApplicationOutputBinding(groupIndex, row.rowKey).outputMode"
+                              placeholder="选择输出方式"
                               style="width: 100%"
-                              @change="(value) => updateApplicationOutputOntologyId(row.rowKey, value)"
-                            >
-                              <el-option v-for="item in objectOptions" :key="item.value" :label="item.label" :value="item.value" />
-                            </el-select>
-                            <el-select
-                              :model-value="readApplicationOutputBinding(row.rowKey).propertyUniqueIdentifier"
-                              filterable
-                              :loading="isApplicationPropertyLoading(readApplicationOutputBinding(row.rowKey).ontologyUniqueIdentifier)"
-                              :disabled="!readApplicationOutputBinding(row.rowKey).ontologyUniqueIdentifier"
-                              :placeholder="
-                                !readApplicationOutputBinding(row.rowKey).ontologyUniqueIdentifier
-                                  ? '请先选择对象'
-                                  : readApplicationPropertyError(readApplicationOutputBinding(row.rowKey).ontologyUniqueIdentifier) ||
-                                    (readApplicationPropertyOptions(readApplicationOutputBinding(row.rowKey).ontologyUniqueIdentifier).length
-                                      ? '选择写入属性'
-                                      : '当前对象暂无属性')
-                              "
-                              style="width: 100%"
-                              @change="(value) => updateApplicationOutputPropertyId(row.rowKey, value)"
+                              @change="(value) => updateApplicationOutputMode(groupIndex, row.rowKey, value)"
                             >
                               <el-option
-                                v-for="item in readApplicationPropertyOptions(readApplicationOutputBinding(row.rowKey).ontologyUniqueIdentifier)"
+                                v-for="item in SPACE_BEHAVIOR_APPLICATION_OUTPUT_MODE_OPTIONS"
                                 :key="item.value"
                                 :label="item.label"
                                 :value="item.value"
                               />
                             </el-select>
-                          </div>
-                        </template>
-                      </template>
-                    </el-table-column>
-                  </el-table>
+                          </template>
+                        </el-table-column>
+                        <el-table-column label="写入目标" min-width="260">
+                          <template #default="{ row }">
+                            <template v-if="!row.isObject">
+                              <p
+                                v-if="readApplicationOutputBinding(groupIndex, row.rowKey).outputMode === 'RESULT_ONLY'"
+                                class="behavior-form-dialog__output-target-hint"
+                              >
+                                返回算子结果，不写入本体属性
+                              </p>
+                              <div v-else class="behavior-form-dialog__object-property-pickers">
+                                <el-select
+                                  :model-value="readApplicationOutputBinding(groupIndex, row.rowKey).ontologyUniqueIdentifier"
+                                  filterable
+                                  :loading="objectLoading"
+                                  :disabled="isOntologySelectorLocked || objectLoading || objectError !== ''"
+                                  :placeholder="objectLoading ? '正在加载对象' : objectError || (objectOptions.length ? '选择对象' : '当前空间暂无对象')"
+                                  style="width: 100%"
+                                  @change="(value) => updateApplicationOutputOntologyId(groupIndex, row.rowKey, value)"
+                                >
+                                  <el-option v-for="item in objectOptions" :key="item.value" :label="item.label" :value="item.value" />
+                                </el-select>
+                                <el-select
+                                  :model-value="readApplicationOutputBinding(groupIndex, row.rowKey).propertyUniqueIdentifier"
+                                  filterable
+                                  :loading="isApplicationPropertyLoading(readApplicationOutputBinding(groupIndex, row.rowKey).ontologyUniqueIdentifier)"
+                                  :disabled="!readApplicationOutputBinding(groupIndex, row.rowKey).ontologyUniqueIdentifier"
+                                  :placeholder="
+                                    !readApplicationOutputBinding(groupIndex, row.rowKey).ontologyUniqueIdentifier
+                                      ? '请先选择对象'
+                                      : readApplicationPropertyError(readApplicationOutputBinding(groupIndex, row.rowKey).ontologyUniqueIdentifier) ||
+                                        (readApplicationPropertyOptions(readApplicationOutputBinding(groupIndex, row.rowKey).ontologyUniqueIdentifier).length
+                                          ? '选择写入属性'
+                                          : '当前对象暂无属性')
+                                  "
+                                  style="width: 100%"
+                                  @change="(value) => updateApplicationOutputPropertyId(groupIndex, row.rowKey, value)"
+                                >
+                                  <el-option
+                                    v-for="item in readApplicationPropertyOptions(
+                                      readApplicationOutputBinding(groupIndex, row.rowKey).ontologyUniqueIdentifier,
+                                    )"
+                                    :key="item.value"
+                                    :label="
+                                      formatApplicationPropertyOptionLabel(readApplicationOutputBinding(groupIndex, row.rowKey).ontologyUniqueIdentifier, item)
+                                    "
+                                    :value="item.value"
+                                  />
+                                </el-select>
+                              </div>
+                            </template>
+                          </template>
+                        </el-table-column>
+                      </el-table>
+                    </section>
+                  </div>
                 </section>
               </template>
 
@@ -612,7 +637,7 @@
                     <span>绑定关系</span>
                     <el-tag size="small" effect="plain">{{ relationTotal }}项</el-tag>
                   </div>
-                  <span class="behavior-form-dialog__attribute-hint">可选；从当前空间关系中单选一条，可再次点击取消</span>
+                  <span class="behavior-form-dialog__attribute-hint">可选；可多选当前空间关系，再次点击已选项可取消</span>
                 </div>
                 <form class="behavior-form-dialog__relation-toolbar" @submit.prevent="searchRelationRows">
                   <el-input
@@ -634,12 +659,13 @@
                 >
                   <el-table-column width="48" align="center">
                     <template #default="{ row }">
-                      <el-radio
-                        :model-value="selectedRelationId"
-                        :value="row.id"
-                        :disabled="readonly || relationLoading"
-                        @click.stop="selectApplicationRelationRow(row.id)"
-                      />
+                      <span class="behavior-form-dialog__relation-check" @click.stop>
+                        <el-checkbox
+                          :model-value="isApplicationRelationSelected(row.id)"
+                          :disabled="readonly || relationLoading"
+                          @update:model-value="(checked) => setApplicationRelationSelected(row.id, checked)"
+                        />
+                      </span>
                     </template>
                   </el-table-column>
                   <el-table-column min-width="140" show-overflow-tooltip>
@@ -763,6 +789,7 @@ import { resolveSameCategoryOntologySelection } from "@/utils/resolveSameCategor
 import { applyApplicationActionInfoBindings } from "../utils/applyApplicationActionInfoBindings.ts";
 import { mapOntologyLinkListToRelationClass } from "../utils/mapOntologyLinkListToRelationClass";
 import { buildApplicationCreateActionParams } from "../utils/buildApplicationCreateActionParams";
+import { joinApplicationRelationIds, splitApplicationRelationIds } from "../utils/joinApplicationRelationIds";
 import { flattenPropertyInfosFromCategoryTree } from "../utils/flattenPropertyInfosFromCategoryTree";
 import {
   isAttributeValueRowSelectable,
@@ -1086,6 +1113,18 @@ function readCachedPropertyStorageGroup(ontologyUniqueIdentifier: string, proper
   const propertyId = propertyUniqueIdentifier.trim();
   if (!ontologyId || !propertyId) return "";
   return applicationPropertyStorageGroupByOntology.value[ontologyId]?.[propertyId] ?? "";
+}
+
+/**
+ * @description 应用行为入出参属性选项文案，在名称和类型后附上 storageGroup。
+ * @param ontologyUniqueIdentifier 对象唯一标识。
+ * @param option 属性选项。
+ * @returns 带分组的展示文案；没有分组时保持原 label。
+ */
+function formatApplicationPropertyOptionLabel(ontologyUniqueIdentifier: string, option: SpaceRelationObjectOption): string {
+  const storageGroup = readCachedPropertyStorageGroup(ontologyUniqueIdentifier, option.value).trim();
+  if (!storageGroup) return option.label;
+  return `${option.label} · ${storageGroup}`;
 }
 
 /**
@@ -1490,7 +1529,25 @@ function updateApplicationInputDefaultValue(rowKey: string, value: string): void
   patchApplicationInputBinding(rowKey, { defaultValue: value });
 }
 
-const applicationOutputBindings = ref<Record<string, SpaceBehaviorApplicationOutputBinding>>({});
+/** 应用行为出参的一组绑定。 */
+interface ApplicationOutputBindingGroup {
+  /** 列表渲染键，删除中间组时保持其余组的组件身份。 */
+  groupKey: string;
+  /** 出参行键到绑定草稿。 */
+  bindings: Record<string, SpaceBehaviorApplicationOutputBinding>;
+}
+
+const applicationOutputBindingGroups = ref<ApplicationOutputBindingGroup[]>([]);
+let applicationOutputGroupKeySeed = 0;
+
+/**
+ * @description 生成出参组的稳定渲染键。
+ * @returns 组键。
+ */
+function createApplicationOutputGroupKey(): string {
+  applicationOutputGroupKeySeed += 1;
+  return `output-group-${applicationOutputGroupKeySeed}`;
+}
 
 /**
  * @description 创建应用行为出参绑定的默认草稿。
@@ -1505,53 +1562,87 @@ function createDefaultApplicationOutputBinding(): SpaceBehaviorApplicationOutput
 }
 
 /**
- * @description 读取指定出参行的本地绑定；缺失时回退默认草稿。
- * @param rowKey 出参行键。
- * @returns 绑定草稿。
+ * @description 按当前出参叶子行生成一组绑定，并保留已有选择。
+ * @param rows 出参扁平行。
+ * @param previous 已有绑定。
+ * @returns 一组出参绑定。
  */
-function readApplicationOutputBinding(rowKey: string): SpaceBehaviorApplicationOutputBinding {
-  return applicationOutputBindings.value[rowKey] ?? createDefaultApplicationOutputBinding();
+function createApplicationOutputBindingGroup(
+  rows: ApplicationFunctionParamRow[],
+  previous: Record<string, SpaceBehaviorApplicationOutputBinding> = {},
+): ApplicationOutputBindingGroup {
+  const bindings: Record<string, SpaceBehaviorApplicationOutputBinding> = {};
+  for (const row of rows) {
+    if (row.isObject) continue;
+    bindings[row.rowKey] = previous[row.rowKey] ?? createDefaultApplicationOutputBinding();
+  }
+  return { groupKey: createApplicationOutputGroupKey(), bindings };
 }
 
 /**
- * @description 按非对象出参行初始化本地绑定状态。
+ * @description 读取指定组内出参行的本地绑定；缺失时回退默认草稿。
+ * @param groupIndex 出参组序号。
+ * @param rowKey 出参行键。
+ * @returns 绑定草稿。
+ */
+function readApplicationOutputBinding(groupIndex: number, rowKey: string): SpaceBehaviorApplicationOutputBinding {
+  return applicationOutputBindingGroups.value[groupIndex]?.bindings[rowKey] ?? createDefaultApplicationOutputBinding();
+}
+
+/**
+ * @description 按非对象出参行同步每一组绑定，并保证至少有一组。
  * @param rows 出参扁平行。
  */
-function syncApplicationOutputBindings(rows: ApplicationFunctionParamRow[]): void {
-  const next: Record<string, SpaceBehaviorApplicationOutputBinding> = {};
-  for (const row of rows) {
-    if (row.isObject) continue;
-    next[row.rowKey] = applicationOutputBindings.value[row.rowKey] ?? createDefaultApplicationOutputBinding();
-  }
-  applicationOutputBindings.value = next;
+function syncApplicationOutputBindingGroups(rows: ApplicationFunctionParamRow[]): void {
+  const previous = applicationOutputBindingGroups.value.length ? applicationOutputBindingGroups.value : [createApplicationOutputBindingGroup(rows)];
+  applicationOutputBindingGroups.value = previous.map((group) => createApplicationOutputBindingGroup(rows, group.bindings));
+}
+
+/**
+ * @description 追加一组空白出参绑定。
+ */
+function addApplicationOutputBindingGroup(): void {
+  applicationOutputBindingGroups.value = [...applicationOutputBindingGroups.value, createApplicationOutputBindingGroup(applicationOutputRows.value)];
+}
+
+/**
+ * @description 删除指定出参组；只剩一组时保留。
+ * @param groupIndex 出参组序号。
+ */
+function removeApplicationOutputBindingGroup(groupIndex: number): void {
+  if (applicationOutputBindingGroups.value.length <= 1) return;
+  applicationOutputBindingGroups.value = applicationOutputBindingGroups.value.filter((_, index) => index !== groupIndex);
 }
 
 /**
  * @description 写入单个出参绑定的局部字段。
+ * @param groupIndex 出参组序号。
  * @param rowKey 出参行键。
  * @param patch 局部更新。
  */
-function patchApplicationOutputBinding(rowKey: string, patch: Partial<SpaceBehaviorApplicationOutputBinding>): void {
-  applicationOutputBindings.value = {
-    ...applicationOutputBindings.value,
-    [rowKey]: {
-      ...readApplicationOutputBinding(rowKey),
-      ...patch,
-    },
+function patchApplicationOutputBinding(groupIndex: number, rowKey: string, patch: Partial<SpaceBehaviorApplicationOutputBinding>): void {
+  const groups = applicationOutputBindingGroups.value.map((group) => ({ groupKey: group.groupKey, bindings: { ...group.bindings } }));
+  const group = groups[groupIndex];
+  if (!group) return;
+  group.bindings[rowKey] = {
+    ...readApplicationOutputBinding(groupIndex, rowKey),
+    ...patch,
   };
+  applicationOutputBindingGroups.value = groups;
 }
 
 /**
  * @description 更新出参输出方式，并清空不适用的写入属性。
+ * @param groupIndex 出参组序号。
  * @param rowKey 出参行键。
  * @param value 新输出方式。
  */
-function updateApplicationOutputMode(rowKey: string, value: string | number | boolean | undefined): void {
+function updateApplicationOutputMode(groupIndex: number, rowKey: string, value: string | number | boolean | undefined): void {
   if (value !== "RESULT_ONLY" && value !== "WRITE_PROPERTY") return;
   const outputMode = value as SpaceBehaviorApplicationOutputMode;
   const lockedOntologyId = resolveLockedOntologyId();
   const ontologyUniqueIdentifier = outputMode === "WRITE_PROPERTY" ? lockedOntologyId : "";
-  patchApplicationOutputBinding(rowKey, {
+  patchApplicationOutputBinding(groupIndex, rowKey, {
     outputMode,
     ontologyUniqueIdentifier,
     propertyUniqueIdentifier: "",
@@ -1561,12 +1652,13 @@ function updateApplicationOutputMode(rowKey: string, value: string | number | bo
 
 /**
  * @description 更新写入对象属性时选中的对象，并加载属性选项。
+ * @param groupIndex 出参组序号。
  * @param rowKey 出参行键。
  * @param value 对象 uniqueIdentifier。
  */
-function updateApplicationOutputOntologyId(rowKey: string, value: string | number | boolean | undefined): void {
+function updateApplicationOutputOntologyId(groupIndex: number, rowKey: string, value: string | number | boolean | undefined): void {
   const ontologyUniqueIdentifier = typeof value === "string" ? value.trim() : "";
-  patchApplicationOutputBinding(rowKey, {
+  patchApplicationOutputBinding(groupIndex, rowKey, {
     ontologyUniqueIdentifier,
     propertyUniqueIdentifier: "",
   });
@@ -1575,12 +1667,13 @@ function updateApplicationOutputOntologyId(rowKey: string, value: string | numbe
 
 /**
  * @description 更新写入对象属性时选中的属性标识。
+ * @param groupIndex 出参组序号。
  * @param rowKey 出参行键。
  * @param value 属性 uniqueIdentifier。
  */
-function updateApplicationOutputPropertyId(rowKey: string, value: string | number | boolean | undefined): void {
+function updateApplicationOutputPropertyId(groupIndex: number, rowKey: string, value: string | number | boolean | undefined): void {
   const propertyUniqueIdentifier = typeof value === "string" ? value.trim() : "";
-  patchApplicationOutputBinding(rowKey, { propertyUniqueIdentifier });
+  patchApplicationOutputBinding(groupIndex, rowKey, { propertyUniqueIdentifier });
 }
 
 /** 应用行为按对象缓存的属性选项（value=uniqueIdentifier）。 */
@@ -1843,17 +1936,41 @@ function formatApplicationRelationMapping(row: { sourceName?: string; targetName
 }
 
 /**
- * @description 单选或取消单选应用行为绑定关系；再次点击已选项则清空。
+ * @description 判断应用行为绑定关系是否已勾选。
+ * @param relationId 关系 uniqueIdentifier。
+ * @returns 已选时为 true。
+ */
+function isApplicationRelationSelected(relationId: string): boolean {
+  const nextId = relationId.trim();
+  if (!nextId) return false;
+  return splitApplicationRelationIds(selectedRelationId.value).includes(nextId);
+}
+
+/**
+ * @description 按勾选结果增删应用行为绑定关系，并保持已有勾选顺序。
+ * @param relationId 关系 uniqueIdentifier。
+ * @param checked 是否勾选。
+ */
+function setApplicationRelationSelected(relationId: string, checked: unknown): void {
+  if (readonly.value) return;
+  const nextId = relationId.trim();
+  if (!nextId) return;
+  const currentIds = splitApplicationRelationIds(selectedRelationId.value);
+  const isChecked = checked === true;
+  if (isChecked === currentIds.includes(nextId)) return;
+  const nextIds = isChecked ? [...currentIds, nextId] : currentIds.filter((id) => id !== nextId);
+  selectedRelationId.value = joinApplicationRelationIds(nextIds);
+}
+
+/**
+ * @description 点击关系行时切换应用行为绑定关系勾选。
  * @param relationId 关系 uniqueIdentifier。
  */
 function selectApplicationRelationRow(relationId: string): void {
   if (readonly.value) return;
   const nextId = relationId.trim();
-  if (!nextId) {
-    selectedRelationId.value = "";
-    return;
-  }
-  selectedRelationId.value = selectedRelationId.value === nextId ? "" : nextId;
+  if (!nextId) return;
+  setApplicationRelationSelected(relationId, !isApplicationRelationSelected(nextId));
 }
 
 /**
@@ -2006,7 +2123,7 @@ function clearApplicationOperatorDetail(): void {
   applicationInputRows.value = [];
   applicationOutputRows.value = [];
   applicationInputBindings.value = {};
-  applicationOutputBindings.value = {};
+  applicationOutputBindingGroups.value = [];
   applicationDetailError.value = "";
   applicationDetailLoading.value = false;
 }
@@ -2176,13 +2293,13 @@ async function loadApplicationOperatorDetail(functionApi: string, version: strin
     applicationInputRows.value = inputRows;
     applicationOutputRows.value = outputRows;
     syncApplicationInputBindings(inputRows);
-    syncApplicationOutputBindings(outputRows);
+    applicationOutputBindingGroups.value = [createApplicationOutputBindingGroup(outputRows)];
   } catch (error) {
     if (requestToken !== applicationDetailToken) return;
     applicationInputRows.value = [];
     applicationOutputRows.value = [];
     applicationInputBindings.value = {};
-    applicationOutputBindings.value = {};
+    applicationOutputBindingGroups.value = [];
     applicationDetailError.value = error instanceof Error ? error.message : "函数详情加载失败";
   } finally {
     if (requestToken === applicationDetailToken) applicationDetailLoading.value = false;
@@ -2412,7 +2529,8 @@ function buildBehaviorDraft(nextStatus: SpaceBehaviorStatus): SpaceBehaviorDraft
     applicationInputRows: isApplication ? snapshotApplicationParamRows(applicationInputRows.value) : [],
     applicationOutputRows: isApplication ? snapshotApplicationParamRows(applicationOutputRows.value) : [],
     applicationInputBindings: isApplication ? { ...applicationInputBindings.value } : {},
-    applicationOutputBindings: isApplication ? { ...applicationOutputBindings.value } : {},
+    applicationOutputBindings: isApplication ? { ...(applicationOutputBindingGroups.value[0]?.bindings ?? {}) } : {},
+    applicationOutputBindingGroups: isApplication ? applicationOutputBindingGroups.value.map((group) => ({ ...group.bindings })) : undefined,
   };
 }
 
@@ -2512,18 +2630,23 @@ async function hydrateActionInfoSections(state: SpaceBehaviorActionInfoFormState
       ...applicationInputBindings.value,
       ...applied.applicationInputBindings,
     };
-    applicationOutputBindings.value = {
-      ...applicationOutputBindings.value,
-      ...applied.applicationOutputBindings,
-    };
+    if (applied.applicationOutputBindingGroups.length) {
+      applicationOutputBindingGroups.value = applied.applicationOutputBindingGroups.map((bindings) =>
+        createApplicationOutputBindingGroup(applicationOutputRows.value, bindings),
+      );
+    } else {
+      syncApplicationOutputBindingGroups(applicationOutputRows.value);
+    }
     const ontologyIds = new Set<string>();
     for (const binding of Object.values(applied.applicationInputBindings)) {
       const ontologyId = binding.ontologyUniqueIdentifier.trim();
       if (ontologyId) ontologyIds.add(ontologyId);
     }
-    for (const binding of Object.values(applied.applicationOutputBindings)) {
-      const ontologyId = binding.ontologyUniqueIdentifier.trim();
-      if (ontologyId) ontologyIds.add(ontologyId);
+    for (const group of applicationOutputBindingGroups.value) {
+      for (const binding of Object.values(group.bindings)) {
+        const ontologyId = binding.ontologyUniqueIdentifier.trim();
+        if (ontologyId) ontologyIds.add(ontologyId);
+      }
     }
     await Promise.all([...ontologyIds].map((ontologyId) => ensureApplicationPropertyOptions(ontologyId)));
   }
@@ -2988,6 +3111,10 @@ defineExpose({
   justify-content: space-between;
   gap: 12px;
   margin: 4px 0 8px;
+}
+
+.behavior-form-dialog__output-group + .behavior-form-dialog__output-group {
+  margin-top: 16px;
 }
 
 .behavior-form-dialog__attribute-title {

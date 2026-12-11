@@ -13,6 +13,8 @@ export interface ApplicationTestParamBindingSelection {
   storageGroup: string;
   /** 非 main 时默认必填；测试允许缺省时省略的数据行主键。 */
   dataPrimaryKey?: string | number | boolean | Record<string, unknown> | null;
+  /** 出参分组序号。缺省为第 0 组。 */
+  groupIndex?: number;
 }
 
 /** 应用行为测试关系两端快照（多选）。 */
@@ -65,7 +67,7 @@ export interface BuildApplicationTestRequestParamsInput {
   oneDimensionalParamKeys?: string[];
   /** CARTESIAN：按顶层参数轴拆分的候选；有值且 inputMode=CARTESIAN 时优先。 */
   cartesianAxes?: ApplicationTestCartesianAxisSnapshot[];
-  /** OUTPUT WRITE_PROPERTY 参数绑定（每参数一条；全请求共用）。 */
+  /** OUTPUT WRITE_PROPERTY 参数绑定。按 groupIndex 拆成 outputParams 数组。 */
   outputParamSelections: ApplicationTestParamBindingSelection[];
   /**
    * 关系两端：
@@ -263,21 +265,31 @@ function buildCartesianInputParamBindings(
 }
 
 /**
- * @description 将出参选择列表组装为 paramName → 单个绑定。
+ * @description 将出参选择按 groupIndex 组装为数组，每组一个参数键到实例绑定的映射。
  * @param selections 选择快照。
  * @param allowMissingDataPrimaryKeys 是否允许非 main 绑定省略数据行主键。
- * @returns 成功时返回 map；失败时返回 error。
+ * @returns 成功时返回分组数组；失败时返回 error。
  */
 function buildOutputParamBindings(
   selections: ApplicationTestParamBindingSelection[],
   allowMissingDataPrimaryKeys: boolean,
-): { ok: true; bindings: Record<string, TestOntologyActionEntityBinding> } | { ok: false; error: string } {
-  const bindings: Record<string, TestOntologyActionEntityBinding> = {};
+): { ok: true; bindings: Array<Record<string, TestOntologyActionEntityBinding>> } | { ok: false; error: string } {
+  const prepared: Array<{ key: string; groupIndex: number; binding: TestOntologyActionEntityBinding }> = [];
+  let maxGroupIndex = -1;
   for (const selection of selections) {
     const mapped = mapSelectionToEntityBinding(selection, "出参", allowMissingDataPrimaryKeys);
     if (!mapped.ok) return mapped;
-    const paramName = readRequestParamKey(selection);
-    bindings[paramName] = mapped.binding;
+    const groupIndex =
+      typeof selection.groupIndex === "number" && Number.isInteger(selection.groupIndex) && selection.groupIndex >= 0 ? selection.groupIndex : 0;
+    maxGroupIndex = Math.max(maxGroupIndex, groupIndex);
+    prepared.push({ key: readRequestParamKey(selection), groupIndex, binding: mapped.binding });
+  }
+  if (maxGroupIndex < 0) return { ok: true, bindings: [] };
+  const bindings = Array.from({ length: maxGroupIndex + 1 }, () => ({}) as Record<string, TestOntologyActionEntityBinding>);
+  for (const item of prepared) {
+    const group = bindings[item.groupIndex] ?? {};
+    group[item.key] = item.binding;
+    bindings[item.groupIndex] = group;
   }
   return { ok: true, bindings };
 }
@@ -428,7 +440,7 @@ export function buildApplicationTestRequestParams(input: BuildApplicationTestReq
     }
   }
 
-  if (Object.keys(outputBuilt.bindings).length) {
+  if (outputBuilt.bindings.some((group) => Object.keys(group).length > 0)) {
     request.outputParams = outputBuilt.bindings;
   }
 

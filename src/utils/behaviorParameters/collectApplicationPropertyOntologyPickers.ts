@@ -70,11 +70,14 @@ function pushOntologyPickerSeed(
   const requestParamKey = resolveRowRequestParamKey(row);
   const ontologyUniqueIdentifier = (row.ontologyUniqueIdentifier ?? "").trim();
   if (!paramName || !requestParamKey || !ontologyUniqueIdentifier) return;
-  const pickerKey = buildApplicationOntologyPickerKey(side, requestParamKey);
+  const groupIndex =
+    side === "output" ? (typeof row.groupIndex === "number" && Number.isInteger(row.groupIndex) && row.groupIndex >= 0 ? row.groupIndex : 0) : undefined;
+  const lookupKey = side === "output" ? `${requestParamKey}::${groupIndex}` : requestParamKey;
+  const pickerKey = buildApplicationOntologyPickerKey(side, lookupKey);
   if (seen.has(pickerKey)) return;
   seen.add(pickerKey);
   const label = (row.propertyDisplayName ?? "").trim() || paramName || ontologyUniqueIdentifier;
-  result.push({ pickerKey, side, paramName, requestParamKey, ontologyUniqueIdentifier, label });
+  result.push({ pickerKey, side, paramName, requestParamKey: lookupKey, ontologyUniqueIdentifier, label });
 }
 
 /**

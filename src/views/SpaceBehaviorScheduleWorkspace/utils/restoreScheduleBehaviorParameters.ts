@@ -137,14 +137,15 @@ export function restoreScheduleBehaviorParameters(
   const configuredOutputs = new Set(
     controller.applicationOntologyPickers.value.filter((picker) => picker.selectionMode === "single").map((picker) => picker.paramName),
   );
+  const outputParams = request.outputParams && !Array.isArray(request.outputParams) ? request.outputParams : undefined;
   if (
     Object.keys(request.inputParams ?? {}).some((name) => !configuredInputs.has(name)) ||
-    Object.keys(request.outputParams ?? {}).some((name) => !configuredOutputs.has(name))
+    Object.keys(outputParams ?? {}).some((name) => !configuredOutputs.has(name))
   )
     return "保存的实例绑定与当前行为参数定义不匹配";
 
   for (const picker of controller.applicationOntologyPickers.value) {
-    const outputBinding = request.outputParams?.[picker.paramName];
+    const outputBinding = outputParams?.[picker.paramName];
     const rawInputBindings = request.inputParams?.[picker.paramName];
     const bindings =
       picker.selectionMode === "multiple"

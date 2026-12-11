@@ -132,7 +132,13 @@ export function cloneBehaviorParameterSnapshot(snapshot: BehaviorParameterSnapsh
           }
         : {}),
       ...(snapshot.request.outputParams
-        ? { outputParams: Object.fromEntries(Object.entries(snapshot.request.outputParams).map(([key, binding]) => [key, cloneEntityBinding(binding)])) }
+        ? {
+            outputParams: Array.isArray(snapshot.request.outputParams)
+              ? snapshot.request.outputParams.map((group) =>
+                  Object.fromEntries(Object.entries(group).map(([key, binding]) => [key, cloneEntityBinding(binding)])),
+                )
+              : Object.fromEntries(Object.entries(snapshot.request.outputParams).map(([key, binding]) => [key, cloneEntityBinding(binding)])),
+          }
         : {}),
       ...(snapshot.request.entityPrimaryKeys
         ? {

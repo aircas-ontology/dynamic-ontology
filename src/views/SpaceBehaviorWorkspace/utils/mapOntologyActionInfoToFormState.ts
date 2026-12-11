@@ -15,6 +15,7 @@ import {
   stringifyBasicFilterConfig,
 } from "../../../utils/functionOperatorBasicFilter.ts";
 import { mapApplicationActionInfoBindingSeeds, type SpaceBehaviorApplicationBindingSeed } from "./applyApplicationActionInfoBindings.ts";
+import { joinActionInfoLinkIdentifiers, listActionInfoLinkMappings } from "../../../utils/behaviorParameters/listActionInfoLinkMappings.ts";
 
 /** 基础函数 writeBack 回填表单结果。 */
 interface BasicFunctionWriteBackFormState {
@@ -213,6 +214,15 @@ function mapRelationVisibilityWindows(windows: Array<{ startTime?: unknown; endT
 }
 
 /**
+ * @description 读取关系实例单条关系 id，不按逗号拆开。
+ * @param linkMapping 第一条关系绑定。
+ * @returns 关系 id。
+ */
+function readLinkMappingRelationId(linkMapping: { ontologyLinkUniqIdentifier?: string | null } | undefined): string {
+  return typeof linkMapping?.ontologyLinkUniqIdentifier === "string" ? linkMapping.ontologyLinkUniqIdentifier.trim() : "";
+}
+
+/**
  * @description 将行为详情接口 data 映射为编辑弹窗可回填状态。
  * @param data 行为详情。
  * @returns 表单状态；暂不支持编辑的类型会带 unsupportedEditReason。
@@ -270,14 +280,13 @@ export function mapOntologyActionInfoToFormState(data: GetOntologyActionInfoData
       ? stringifyBasicFilterConfig(mapActionFiltersToBasicFilterDocument(basicFunction?.filters ?? null))
       : stringifyBasicFilterConfig(createBlankBasicFilterDocument());
 
-  const linkMapping = data.linkMapping;
+  const linkMappings = listActionInfoLinkMappings(data.linkMapping);
+  const firstLinkMapping = linkMappings[0];
   const selectedRelationId =
-    (kind === "application" || subjectType === "LINK") && typeof linkMapping?.ontologyLinkUniqIdentifier === "string"
-      ? linkMapping.ontologyLinkUniqIdentifier.trim()
-      : "";
-  const relationTargetStatus = subjectType === "LINK" ? mapRelationTargetStatus(linkMapping?.targetStatus) : "";
+    kind === "application" ? joinActionInfoLinkIdentifiers(linkMappings) : subjectType === "LINK" ? readLinkMappingRelationId(firstLinkMapping) : "";
+  const relationTargetStatus = subjectType === "LINK" ? mapRelationTargetStatus(firstLinkMapping?.targetStatus) : "";
   const relationVisibilityWindows: SpaceBehaviorRelationVisibilityWindow[] =
-    subjectType === "LINK" ? mapRelationVisibilityWindows(linkMapping?.visibilityWindows) : [];
+    subjectType === "LINK" ? mapRelationVisibilityWindows(firstLinkMapping?.visibilityWindows) : [];
 
   const applicationBindingSeeds = kind === "application" ? mapApplicationActionInfoBindingSeeds(data.mappingIns, data.functionParams) : [];
 

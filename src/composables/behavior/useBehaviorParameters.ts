@@ -24,6 +24,7 @@ import { mergeBehaviorTestEntityRows } from "@/utils/behaviorParameters/createBe
 import type * as BehaviorApis from "@/apis";
 import type { BuildApplicationTestRequestParamsResult } from "@/utils/behaviorParameters/buildApplicationTestRequestParams";
 import { cloneBehaviorParameterSnapshot } from "@/utils/behaviorParameters/cloneBehaviorParameterSnapshot";
+import { formatActionInfoLinkSummary, joinActionInfoLinkIdentifiers, listActionInfoLinkMappings } from "@/utils/behaviorParameters/listActionInfoLinkMappings";
 import { buildApplicationTestRequestParams, type ApplicationTestParamBindingSelection } from "@/utils/behaviorParameters/buildApplicationTestRequestParams";
 import { coerceBehaviorTestParamValue } from "@/utils/behaviorParameters/coerceBehaviorTestParamValue";
 import {
@@ -104,6 +105,17 @@ export function useBehaviorParameters(
 
   /** 应用行为出参层级树（functionParams.fields）。 */
   const applicationOutputParamTree = computed(() => actionInfoViewState.value?.outputParamTree ?? []);
+  /** 出参分组序号。没有 mapping 行时仍保留第 0 组，避免树被藏起。 */
+  const applicationOutputGroupIndexes = computed(() => {
+    const rows = actionInfoViewState.value?.outputRows ?? [];
+    const indexes = new Set<number>();
+    for (const row of rows) {
+      const groupIndex = row.groupIndex;
+      indexes.add(typeof groupIndex === "number" && Number.isInteger(groupIndex) && groupIndex >= 0 ? groupIndex : 0);
+    }
+    if (indexes.size === 0) return [0];
+    return [...indexes].sort((left, right) => left - right);
+  });
 
   /** 应用行为 PROPERTY / WRITE_PROPERTY 对象实例选择器。 */
   const applicationOntologyPickers = ref<ApplicationOntologyEntityPicker[]>([]);
@@ -176,6 +188,8 @@ export function useBehaviorParameters(
 
   /** 应用行为详情是否配置了关系 linkMapping。 */
   const applicationHasLinkMapping = ref(false);
+  /** 应用行为详情中的关系回显文案。 */
+  const applicationLinkSummaries = ref<string[]>([]);
 
   const relationContextLoading = ref(false);
 
@@ -467,6 +481,7 @@ export function useBehaviorParameters(
     applicationListReadRules.value = {};
     applicationListReadRulePropertyOptions.value = {};
     applicationHasLinkMapping.value = false;
+    applicationLinkSummaries.value = [];
     configurationError.value = "";
     for (const key of Object.keys(applicationOntologyLoadTokens)) applicationOntologyLoadTokens[key] = (applicationOntologyLoadTokens[key] ?? 0) + 1;
     for (const key of Object.keys(applicationStorageGroupLoadTokens))
@@ -981,21 +996,24 @@ export function useBehaviorParameters(
    * @param rows 候选行。
    * @param ownerParamId 所属顶层 paramId。
    * @param paramName 参数名。
+   * @param groupIndex 出参分组序号；传入时只匹配该组。
    * @returns 匹配行；未找到为 null。
    */
   function findApplicationParamLeafRow(
     rows: SpaceBehaviorActionInfoViewParamRow[],
     ownerParamId: number | null,
     paramName: string,
+    groupIndex?: number,
   ): SpaceBehaviorActionInfoViewParamRow | null {
     const name = paramName.trim();
     if (!name) return null;
-    const exact = rows.find((row) => row.paramName === name && row.functionParamId === ownerParamId);
+    const scopedRows = typeof groupIndex === "number" ? rows.filter((row) => (row.groupIndex ?? 0) === groupIndex) : rows;
+    const exact = scopedRows.find((row) => row.paramName === name && row.functionParamId === ownerParamId);
     if (exact) return exact;
     if (ownerParamId === null) {
-      return rows.find((row) => row.paramName === name && row.functionParamId === null) ?? null;
+      return scopedRows.find((row) => row.paramName === name && row.functionParamId === null) ?? null;
     }
-    return rows.find((row) => row.paramName === name) ?? null;
+    return scopedRows.find((row) => row.paramName === name) ?? null;
   }
 
   /**
@@ -1607,7 +1625,10 @@ export function useBehaviorParameters(
         if (skipParamValidation) continue;
         return { ok: false, error: `${sideLabel}参数「${paramName}」缺少对象标识，无法测试` };
       }
-      const ontologyPicker = findApplicationOntologyPicker(requestParamKey, pickerSide);
+      const outputGroupIndex =
+        isOutputSide && typeof row.groupIndex === "number" && Number.isInteger(row.groupIndex) && row.groupIndex >= 0 ? row.groupIndex : 0;
+      const pickerLookupKey = isOutputSide ? `${requestParamKey}::${outputGroupIndex}` : requestParamKey;
+      const ontologyPicker = findApplicationOntologyPicker(pickerLookupKey, pickerSide);
       if (!ontologyPicker) {
         if (skipParamValidation) continue;
         return { ok: false, error: `${sideLabel}缺少参数「${paramName}」实例选择器` };
@@ -1642,6 +1663,7 @@ export function useBehaviorParameters(
             entityPrimaryKey: record.entityPrimaryKey,
             storageGroup,
             dataPrimaryKey: needsDataRow ? record.dataPrimaryKey : undefined,
+            ...(isOutputSide ? { groupIndex: outputGroupIndex } : {}),
           });
         }
         continue;
@@ -1692,6 +1714,7 @@ export function useBehaviorParameters(
           entityPrimaryKey: selectedEntity.savedPrimaryKey ?? selectedEntity.primaryKey,
           storageGroup,
           dataPrimaryKey,
+          ...(isOutputSide ? { groupIndex: outputGroupIndex } : {}),
         });
       }
     }
@@ -1942,6 +1965,7 @@ export function useBehaviorParameters(
     applicationListReadRules.value = {};
     applicationListReadRulePropertyOptions.value = {};
     applicationHasLinkMapping.value = false;
+    applicationLinkSummaries.value = [];
     clearRelationTestState();
     try {
       const response = await getOntologyActionInfoInterface({ actionApi, ontologySpaceId });
@@ -1984,7 +2008,9 @@ export function useBehaviorParameters(
       }));
       await Promise.all(pickerSeeds.map((seed) => loadApplicationOntologyEntityList(seed.requestParamKey, seed.side)));
       if (requestToken !== detailLoadToken.value) return;
-      const linkId = viewState.linkRelationId.trim();
+      const linkMappings = listActionInfoLinkMappings(response.data.linkMapping);
+      applicationLinkSummaries.value = linkMappings.map((item) => formatActionInfoLinkSummary(item));
+      const linkId = joinActionInfoLinkIdentifiers(linkMappings).split(",")[0] ?? "";
       if (linkId) {
         await loadApplicationLinkContext(linkId);
       }
@@ -2001,6 +2027,7 @@ export function useBehaviorParameters(
       applicationListReadRules.value = {};
       applicationListReadRulePropertyOptions.value = {};
       applicationHasLinkMapping.value = false;
+      applicationLinkSummaries.value = [];
       paramRows.value = [];
       resetParamValues([]);
       actionInfoViewState.value = null;
@@ -2288,7 +2315,8 @@ export function useBehaviorParameters(
       if (requestToken !== relationContextLoadToken.value) return;
       if (detailResponse.code !== 200 || !detailResponse.data) throw new Error(detailResponse.message || "行为详情加载失败");
       applyActionInfoViewState(detailResponse.data, actionApi);
-      const linkId = (detailResponse.data.linkMapping?.ontologyLinkUniqIdentifier ?? "").trim();
+      const linkMappings = listActionInfoLinkMappings(detailResponse.data.linkMapping);
+      const linkId = (linkMappings[0]?.ontologyLinkUniqIdentifier ?? "").trim();
       if (!linkId) throw new Error("行为未配置关系唯一标识，无法测试");
       ontologyLinkUniqIdentifier.value = linkId;
       const linkResponse = await getOntologyLinkByUniqueIdentifierInterface({ uniqueIdentifier: linkId });
@@ -2757,6 +2785,8 @@ export function useBehaviorParameters(
     applicationInputRows,
     applicationInputParamTree,
     applicationOutputParamTree,
+    applicationOutputGroupIndexes,
+    applicationLinkSummaries,
     findApplicationParamLeafRow,
     asApplicationInputRow,
     normalizeApplicationSourceType,

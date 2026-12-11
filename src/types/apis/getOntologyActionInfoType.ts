@@ -40,6 +40,10 @@ export interface GetOntologyActionInfoMappingIn {
   functionParamExpression?: string | null;
   /** 出参输出方式；部分详情响应会返回。 */
   outputMode?: CreateOntologyActionOutputMode | string | null;
+  /** 分组序号。出参按该字段拆组回显；缺省时按第 0 组。 */
+  groupIndex?: number | null;
+  /** 旧出参分组序号；详情仍返回时作为 groupIndex 的回退。 */
+  outputGroupIndex?: number | null;
   /** 属性存储分组；应用行为测试非 main 时需选子表行。 */
   storageGroup?: string | null;
 }
@@ -52,6 +56,7 @@ export interface GetOntologyActionInfoVisibilityWindow {
 
 /** 行为详情 linkMapping。 */
 export interface GetOntologyActionInfoLinkMapping {
+  /** 关系唯一标识。应用行为多选时为英文逗号拼接。 */
   ontologyLinkUniqIdentifier?: string | null;
   /** 关系展示名称。 */
   ontologyLinkName?: string | null;
@@ -202,7 +207,8 @@ export interface GetOntologyActionInfoData {
   functionApi?: string | null;
   functionDescription?: string | null;
   outputMode?: CreateOntologyActionOutputMode | string | null;
-  linkMapping?: GetOntologyActionInfoLinkMapping | null;
+  /** 应用行为为关系数组；关系实例等旧详情仍可能是单个对象。 */
+  linkMapping?: GetOntologyActionInfoLinkMapping | GetOntologyActionInfoLinkMapping[] | null;
   mappingIns?: GetOntologyActionInfoMappingIn[] | null;
   functionParams?: GetOntologyActionInfoFunctionParam[] | null;
   /** 行为树定义；仅 actionKind=TREE 时有值。 */

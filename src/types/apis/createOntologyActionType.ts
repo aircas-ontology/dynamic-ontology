@@ -98,6 +98,8 @@ export interface CreateOntologyActionMappingIn {
   functionParamExpression?: string;
   /** 出参输出方式；应用行为出参行使用。 */
   outputMode?: CreateOntologyActionOutputMode;
+  /** 分组序号，从 0 开始。入参固定为 0；出参按界面分组重复一整套叶子。 */
+  groupIndex?: number;
 }
 
 /** 关系实例行为持续时段。 */
@@ -108,6 +110,7 @@ export interface CreateOntologyActionVisibilityWindow {
 
 /** 关系实例 / 应用行为 linkMapping。 */
 export interface CreateOntologyActionLinkMapping {
+  /** 关系唯一标识。应用行为多选时按勾选顺序用英文逗号拼接；不选则不传 linkMapping。 */
   ontologyLinkUniqIdentifier: string;
   targetStatus?: "ENABLE" | "DISABLE" | "DELETE";
   visibilityWindows?: CreateOntologyActionVisibilityWindow[];

@@ -6,6 +6,7 @@ import type {
   SpaceBehaviorApplicationParamRowSnapshot,
   SpaceBehaviorDraft,
 } from "@/types";
+import { joinApplicationRelationIds, splitApplicationRelationIds } from "./joinApplicationRelationIds.ts";
 
 export type BuildApplicationCreateActionParamsResult = CreateOntologyActionParams | { error: string };
 
@@ -49,6 +50,7 @@ function buildApplicationInputMapping(
     functionParamId,
     category: "INPUT",
     sourceType,
+    groupIndex: 0,
     ...(parameterName ? { parameterName } : {}),
     ...(paramPath ? { paramPath } : {}),
   };
@@ -82,14 +84,28 @@ function buildApplicationInputMapping(
 }
 
 /**
+ * @description 读取提交用的出参分组；显式分组优先，否则把单份绑定当作第 0 组。
+ * @param draft 行为草稿。
+ * @returns 按 groupIndex 排列的出参绑定。
+ */
+function listApplicationOutputBindingGroups(draft: SpaceBehaviorDraft): Array<Record<string, SpaceBehaviorApplicationOutputBinding>> {
+  if (Array.isArray(draft.applicationOutputBindingGroups) && draft.applicationOutputBindingGroups.length > 0) {
+    return draft.applicationOutputBindingGroups;
+  }
+  return [draft.applicationOutputBindings];
+}
+
+/**
  * @description 组装单条应用行为出参 mappingIns。
  * @param row 出参行。
  * @param binding 出参绑定。
+ * @param groupIndex 出参分组序号。
  * @returns mapping 项；校验失败时返回 error。
  */
 function buildApplicationOutputMapping(
   row: SpaceBehaviorApplicationParamRowSnapshot,
   binding: SpaceBehaviorApplicationOutputBinding | undefined,
+  groupIndex: number,
 ): CreateOntologyActionMappingIn | { error: string } {
   const functionParamId = row.functionParamId;
   if (typeof functionParamId !== "number" || !Number.isInteger(functionParamId)) {
@@ -101,6 +117,7 @@ function buildApplicationOutputMapping(
     functionParamId,
     category: "OUTPUT",
     outputMode,
+    groupIndex,
     ...(parameterName ? { parameterName } : {}),
   };
 
@@ -111,10 +128,10 @@ function buildApplicationOutputMapping(
   const propertyUniqueIdentifier = binding?.propertyUniqueIdentifier.trim() ?? "";
   const ontologyUniqueIdentifier = binding?.ontologyUniqueIdentifier.trim() ?? "";
   if (!propertyUniqueIdentifier) {
-    return { error: `请为出参 ${parameterName || row.rowKey} 选择写入属性` };
+    return { error: `请为第 ${groupIndex + 1} 组出参 ${parameterName || row.rowKey} 选择写入属性` };
   }
   if (!ontologyUniqueIdentifier) {
-    return { error: `请为出参 ${parameterName || row.rowKey} 选择对象` };
+    return { error: `请为第 ${groupIndex + 1} 组出参 ${parameterName || row.rowKey} 选择对象` };
   }
   return {
     ...item,
@@ -143,7 +160,7 @@ export function buildApplicationCreateActionParams(draft: SpaceBehaviorDraft): B
     return { error: "请填写行为名称" };
   }
   const functionApi = draft.functionOperatorId.trim();
-  const ontologyLinkUniqIdentifier = draft.selectedRelationId.trim();
+  const ontologyLinkUniqIdentifier = joinApplicationRelationIds(splitApplicationRelationIds(draft.selectedRelationId));
 
   const mappingIns: CreateOntologyActionMappingIn[] = [];
   const inputRows = draft.applicationInputRows.filter((row) => !row.isObject);
@@ -154,10 +171,14 @@ export function buildApplicationCreateActionParams(draft: SpaceBehaviorDraft): B
   }
 
   const outputRows = draft.applicationOutputRows.filter((row) => !row.isObject);
-  for (const row of outputRows) {
-    const mapped = buildApplicationOutputMapping(row, draft.applicationOutputBindings[row.rowKey]);
-    if ("error" in mapped) return mapped;
-    mappingIns.push(mapped);
+  const outputGroups = listApplicationOutputBindingGroups(draft);
+  for (let groupIndex = 0; groupIndex < outputGroups.length; groupIndex += 1) {
+    const group = outputGroups[groupIndex] ?? {};
+    for (const row of outputRows) {
+      const mapped = buildApplicationOutputMapping(row, group[row.rowKey], groupIndex);
+      if ("error" in mapped) return mapped;
+      mappingIns.push(mapped);
+    }
   }
 
   if (inputRows.length > 0 && !mappingIns.some((item) => item.category === "INPUT")) {

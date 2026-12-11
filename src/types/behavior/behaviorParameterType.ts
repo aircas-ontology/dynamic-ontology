@@ -41,6 +41,8 @@ export interface SpaceBehaviorActionInfoViewParamRow {
   outputMode: string;
   /** mappingIns.storageGroup；应用行为测试非 main 时需选子表行。 */
   storageGroup: string;
+  /** mappingIns.groupIndex；缺省按第 0 组。 */
+  groupIndex?: number;
   /** 绑定摘要文案。 */
   bindSummary: string;
 }

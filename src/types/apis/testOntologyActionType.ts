@@ -57,9 +57,11 @@ export interface TestOntologyActionParams {
    */
   inputParams?: Record<string, TestOntologyActionEntityBinding[] | TestOntologyActionEntityBinding[][]>;
   /**
-   * 应用行为测试出参绑定：参数名 → 单个实例绑定（单选；全请求共用一份）。
+   * 应用行为测试出参绑定。
+   * 新结构为数组：下标即 groupIndex，每项是参数路径 → 单个实例绑定。
+   * 旧快照仍可能是参数路径 → 单个实例绑定。
    */
-  outputParams?: Record<string, TestOntologyActionEntityBinding>;
+  outputParams?: Record<string, TestOntologyActionEntityBinding> | Array<Record<string, TestOntologyActionEntityBinding>>;
   /** 分组表行主键；属性值修改/删除必填。 */
   dataPrimaryKey?: string | number | boolean | Record<string, unknown>;
   /** 关系对端实体主键；实例关系行为必填。 */

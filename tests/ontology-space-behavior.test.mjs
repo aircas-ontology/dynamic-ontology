@@ -45,8 +45,10 @@ import {
 import {
   applyApplicationActionInfoBindings,
   findApplicationParamRowForBindingSeed,
+  mapApplicationActionInfoBindingSeeds,
 } from "../src/views/SpaceBehaviorWorkspace/utils/applyApplicationActionInfoBindings.ts";
 import { mapOntologyActionInfoToFormState } from "../src/views/SpaceBehaviorWorkspace/utils/mapOntologyActionInfoToFormState.ts";
+import { joinApplicationRelationIds, splitApplicationRelationIds } from "../src/views/SpaceBehaviorWorkspace/utils/joinApplicationRelationIds.ts";
 import { mapOntologyActionInfoToViewState } from "../src/views/SpaceBehaviorWorkspace/utils/mapOntologyActionInfoToViewState.ts";
 import { coerceBehaviorTestParamValue } from "../src/views/SpaceBehaviorWorkspace/utils/coerceBehaviorTestParamValue.ts";
 import {
@@ -1063,10 +1065,11 @@ test("space behavior crud dialogs follow prototype create view edit and delete s
   assert.match(formSource, /selectApplicationRelationRow/);
   assert.match(formSource, /handleApplicationRelationRowClick/);
   assert.match(formSource, /formatApplicationRelationMapping/);
-  assert.match(formSource, /可选；从当前空间关系中单选一条，可再次点击取消/);
-  assert.match(formSource, /selectedRelationId\.value === nextId \? "" : nextId/);
+  assert.match(formSource, /可选；可多选当前空间关系，再次点击已选项可取消/);
+  assert.match(formSource, /isApplicationRelationSelected\(row\.id\)/);
+  assert.match(formSource, /joinApplicationRelationIds/);
   assert.match(formSource, /watch\(showApplicationRelationSection/);
-  assert.match(formSource, /@click\.stop="selectApplicationRelationRow\(row\.id\)"/);
+  assert.match(formSource, /setApplicationRelationSelected\(row\.id, checked\)/);
   assert.match(formSource, /buildApplicationCreateActionParams/);
   assert.match(formSource, /applicationInputBindings/);
   assert.match(formSource, /applicationOutputBindings/);
@@ -1374,9 +1377,62 @@ test("space behavior builds application test request params from form selections
       ],
       engine: [{ entityPrimaryKey: 2, dataPrimaryKeys: { engine: 9 } }],
     });
-    assert.deepEqual(withDataRows.request.outputParams, {
-      price: { entityPrimaryKey: 1 },
-    });
+    assert.deepEqual(withDataRows.request.outputParams, [{ price: { entityPrimaryKey: 1 } }]);
+  }
+
+  const groupedOutputs = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "manyFormOutput",
+    params: {},
+    inputParamSelections: [],
+    outputParamSelections: [
+      {
+        paramName: "order_amount",
+        requestParamKey: "result.order_amount",
+        ontologyUniqueIdentifier: "ont-a",
+        entityPrimaryKey: 0,
+        storageGroup: "main",
+        groupIndex: 0,
+      },
+      {
+        paramName: "order_no",
+        requestParamKey: "result.order_no",
+        ontologyUniqueIdentifier: "ont-a",
+        entityPrimaryKey: 1,
+        storageGroup: "main",
+        groupIndex: 0,
+      },
+      {
+        paramName: "order_amount",
+        requestParamKey: "result.order_amount",
+        ontologyUniqueIdentifier: "ont-a",
+        entityPrimaryKey: 2,
+        storageGroup: "main",
+        groupIndex: 1,
+      },
+      {
+        paramName: "order_no",
+        requestParamKey: "result.order_no",
+        ontologyUniqueIdentifier: "ont-a",
+        entityPrimaryKey: 2,
+        storageGroup: "main",
+        groupIndex: 1,
+      },
+    ],
+    linkEntitySelection: null,
+  });
+  assert.equal(groupedOutputs.ok, true);
+  if (groupedOutputs.ok) {
+    assert.deepEqual(groupedOutputs.request.outputParams, [
+      {
+        "result.order_amount": { entityPrimaryKey: 0 },
+        "result.order_no": { entityPrimaryKey: 1 },
+      },
+      {
+        "result.order_amount": { entityPrimaryKey: 2 },
+        "result.order_no": { entityPrimaryKey: 2 },
+      },
+    ]);
   }
 
   const withLink = buildApplicationTestRequestParams({
@@ -1493,7 +1549,7 @@ test("space behavior builds application test request params from form selections
     assert.equal(groupMode.request.inputMode, "GROUP");
     assert.deepEqual(groupMode.request.params, [{ time: "2026-11-26 11:00:00" }, { time: "2026-11-27 12:00:00" }]);
     assert.deepEqual(groupMode.request.entityPrimaryKeys, { from: [1, 2], to: [10, 20] });
-    assert.deepEqual(groupMode.request.outputParams, { deviceId: { entityPrimaryKey: 1 } });
+    assert.deepEqual(groupMode.request.outputParams, [{ deviceId: { entityPrimaryKey: 1 } }]);
     assert.deepEqual(groupMode.request.inputParams?.["tracks.deviceId"], [
       [{ entityPrimaryKey: 1, dataPrimaryKeys: { track: 11 } }],
       [{ entityPrimaryKey: 1, dataPrimaryKeys: { track: 12 } }],
@@ -1671,7 +1727,7 @@ test("space behavior builds application test request params from form selections
     assert.equal(cartesianMode.request.inputMode, "CARTESIAN");
     assert.deepEqual(cartesianMode.request.params, { time: "2026-11-26 11:00:00" });
     assert.deepEqual(cartesianMode.request.entityPrimaryKeys, { from: [1, 2], to: [10, 20] });
-    assert.deepEqual(cartesianMode.request.outputParams, { deviceId: { entityPrimaryKey: 1 } });
+    assert.deepEqual(cartesianMode.request.outputParams, [{ deviceId: { entityPrimaryKey: 1 } }]);
     assert.deepEqual(cartesianMode.request.inputParams?.["tracks.deviceId"], [
       [{ entityPrimaryKey: 1, dataPrimaryKeys: { track: 11 } }],
       [{ entityPrimaryKey: 1, dataPrimaryKeys: { track: 12 } }],
@@ -2102,12 +2158,19 @@ test("space behavior merges WRITE_PROPERTY output ontologies into application pi
   );
   assert.deepEqual(pickers, [
     { pickerKey: "input::name", side: "input", paramName: "name", requestParamKey: "name", ontologyUniqueIdentifier: "ont-a", label: "飞机名称" },
-    { pickerKey: "output::greeting", side: "output", paramName: "greeting", requestParamKey: "greeting", ontologyUniqueIdentifier: "ont-a", label: "问候语" },
     {
-      pickerKey: "output::env_remark",
+      pickerKey: "output::greeting::0",
+      side: "output",
+      paramName: "greeting",
+      requestParamKey: "greeting::0",
+      ontologyUniqueIdentifier: "ont-a",
+      label: "问候语",
+    },
+    {
+      pickerKey: "output::env_remark::0",
       side: "output",
       paramName: "env_remark",
-      requestParamKey: "env_remark",
+      requestParamKey: "env_remark::0",
       ontologyUniqueIdentifier: "ont-env",
       label: "环境备注",
     },
@@ -2167,10 +2230,10 @@ test("space behavior keeps separate pickers when input and WRITE_PROPERTY share 
       label: "标识",
     },
     {
-      pickerKey: "output::longitude",
+      pickerKey: "output::longitude::0",
       side: "output",
       paramName: "longitude",
-      requestParamKey: "longitude",
+      requestParamKey: "longitude::0",
       ontologyUniqueIdentifier: "ont-output",
       label: "经度",
     },
@@ -3707,6 +3770,154 @@ test("space behavior maps action info detail into edit form state", () => {
   assert.equal(applicationState.kind, "application");
   assert.equal(applicationState.unsupportedEditReason, "");
   assert.equal(applicationState.selectedRelationId, "link-1");
+  const applicationMultiRelationState = mapOntologyActionInfoToFormState({
+    id: 81,
+    actionApi: "act.ap.multi.link",
+    displayName: "应用行为多关系",
+    description: "",
+    ontologyUniqIdentifier: "",
+    categoryId: 14,
+    status: 1,
+    actionKind: "APPLICATION",
+    subjectType: null,
+    operation: null,
+    storageGroup: null,
+    functionApi: "act.fn.obj",
+    functionDescription: null,
+    outputMode: null,
+    linkMapping: {
+      ontologyLinkUniqIdentifier: " id-uuu, id-qqq ,id-uuu, ",
+    },
+    mappingIns: [],
+    functionParams: [],
+  });
+  assert.equal(applicationMultiRelationState.selectedRelationId, "id-uuu,id-qqq");
+  const applicationLinkArrayState = mapOntologyActionInfoToFormState({
+    id: 83,
+    actionApi: "manyFormOutput",
+    displayName: "多组输出",
+    description: "",
+    ontologyUniqIdentifier: "",
+    categoryId: 12,
+    status: 2,
+    actionKind: "APPLICATION",
+    subjectType: null,
+    operation: null,
+    storageGroup: null,
+    functionApi: "order",
+    functionDescription: null,
+    outputMode: null,
+    linkMapping: [
+      {
+        ontologyLinkUniqIdentifier: "id-uuu",
+        ontologyLinkName: "uuu",
+        ontologyNameFrom: "人员",
+        ontologyNameTo: "人员_nofk",
+      },
+      {
+        ontologyLinkUniqIdentifier: "id-qqq",
+        ontologyLinkName: "1qqq",
+        ontologyNameFrom: "人员",
+        ontologyNameTo: "人员_idvarchar",
+      },
+    ],
+    mappingIns: [
+      {
+        functionParamId: 10,
+        category: "OUTPUT",
+        parameterName: "order_amount",
+        outputMode: "WRITE_PROPERTY",
+        propertyUniqueIdentifier: "phone",
+        ontologyUniqueIdentifier: "person",
+        groupIndex: 0,
+      },
+      {
+        functionParamId: 10,
+        category: "OUTPUT",
+        parameterName: "order_no",
+        outputMode: "WRITE_PROPERTY",
+        propertyUniqueIdentifier: "name",
+        ontologyUniqueIdentifier: "person",
+        groupIndex: 1,
+      },
+    ],
+    functionParams: [],
+  });
+  assert.equal(applicationLinkArrayState.selectedRelationId, "id-uuu,id-qqq");
+  assert.equal(applicationLinkArrayState.applicationBindingSeeds.filter((seed) => seed.category === "OUTPUT")[1]?.outputGroupIndex, 1);
+  const applicationLinkArrayView = mapOntologyActionInfoToViewState({
+    id: 83,
+    actionApi: "manyFormOutput",
+    displayName: "多组输出",
+    description: "",
+    ontologyUniqIdentifier: "",
+    categoryId: 12,
+    status: 2,
+    actionKind: "APPLICATION",
+    subjectType: null,
+    operation: null,
+    storageGroup: null,
+    functionApi: "order",
+    functionDescription: null,
+    outputMode: null,
+    linkMapping: [
+      {
+        ontologyLinkUniqIdentifier: "id-uuu",
+        ontologyLinkName: "uuu",
+        ontologyNameFrom: "人员",
+        ontologyNameTo: "人员_nofk",
+      },
+      {
+        ontologyLinkUniqIdentifier: "id-qqq",
+        ontologyLinkName: "1qqq",
+        ontologyNameFrom: "人员",
+        ontologyNameTo: "人员_idvarchar",
+      },
+    ],
+    mappingIns: [
+      {
+        functionParamId: 10,
+        category: "OUTPUT",
+        parameterName: "order_amount",
+        outputMode: "WRITE_PROPERTY",
+        groupIndex: 0,
+      },
+      {
+        functionParamId: 10,
+        category: "OUTPUT",
+        parameterName: "order_no",
+        outputMode: "WRITE_PROPERTY",
+        groupIndex: 1,
+      },
+    ],
+    functionParams: [],
+  });
+  assert.equal(applicationLinkArrayView.linkRelationId, "id-uuu,id-qqq");
+  assert.equal(applicationLinkArrayView.linkRelationSummaries[0], "uuu：人员 → 人员_nofk");
+  assert.equal(applicationLinkArrayView.linkRelationSummaries[1], "1qqq：人员 → 人员_idvarchar");
+  assert.equal(applicationLinkArrayView.outputRows[1]?.groupIndex, 1);
+  const linkCommaState = mapOntologyActionInfoToFormState({
+    id: 82,
+    actionApi: "act.lk.comma",
+    displayName: "关系实例",
+    description: "",
+    ontologyUniqIdentifier: "onto-from",
+    categoryId: 14,
+    status: 1,
+    actionKind: "BASE",
+    subjectType: "LINK",
+    operation: "CREATE",
+    storageGroup: null,
+    functionApi: null,
+    functionDescription: null,
+    outputMode: null,
+    linkMapping: {
+      ontologyLinkUniqIdentifier: " link-1,link-2 ",
+    },
+    mappingIns: [],
+    functionParams: [],
+  });
+  assert.equal(linkCommaState.selectedRelationId, "link-1,link-2");
   assert.equal(applicationState.functionOperatorId, "act.fn.obj");
   assert.equal(applicationState.applicationBindingSeeds.length, 2);
   assert.equal(applicationState.applicationBindingSeeds[0]?.category, "INPUT");
@@ -4185,12 +4396,27 @@ test("space behavior maps category tree objects and enforces same-category multi
   assert.equal(airNode?.disabled, false);
 });
 
+test("application relation ids keep selection order when joined", () => {
+  assert.equal(joinApplicationRelationIds([" id-uuu ", "id-qqq", "id-uuu", "", " "]), "id-uuu,id-qqq");
+  assert.deepEqual(splitApplicationRelationIds(" id-uuu, id-qqq ,id-uuu, "), ["id-uuu", "id-qqq"]);
+  assert.deepEqual(splitApplicationRelationIds(" , "), []);
+});
+
 test("application behavior form treats function operator as optional", () => {
   const formSource = readSource("../src/views/SpaceBehaviorWorkspace/components/BehaviorFormDialog.vue");
+  assert.match(formSource, /可选；可多选当前空间关系，再次点击已选项可取消/);
+  assert.match(formSource, /isApplicationRelationSelected\(row\.id\)/);
+  assert.match(formSource, /setApplicationRelationSelected\(row\.id, checked\)/);
+  assert.match(formSource, /joinApplicationRelationIds/);
+  assert.match(formSource, /applicationOutputBindingGroups/);
+  assert.match(formSource, /添加一组/);
+  assert.match(formSource, /删除本组/);
   assert.match(formSource, /label="关联函数算子"/);
   assert.doesNotMatch(formSource, /label="关联函数算子" required/);
   assert.doesNotMatch(formSource, /请选择关联函数算子/);
   assert.match(formSource, /kind\.value === "application" && functionOperatorId\.value/);
+  assert.match(formSource, /formatApplicationPropertyOptionLabel/);
+  assert.match(formSource, /\$\{option\.label\} · \$\{storageGroup\}/);
 });
 
 test("space behavior builds application createAction params with linkMapping and mixed mappingIns", () => {
@@ -4338,6 +4564,7 @@ test("space behavior builds application createAction params with linkMapping and
         category: "INPUT",
         sourceType: "PROPERTY",
         parameterName: "name",
+        groupIndex: 0,
         propertyUniqueIdentifier: "prop-name",
         ontologyUniqueIdentifier: "onto-1",
       },
@@ -4346,6 +4573,7 @@ test("space behavior builds application createAction params with linkMapping and
         category: "INPUT",
         sourceType: "FIXED",
         parameterName: "max_mach",
+        groupIndex: 0,
         sourceConfig: "2.25",
       },
       {
@@ -4353,17 +4581,20 @@ test("space behavior builds application createAction params with linkMapping and
         category: "INPUT",
         sourceType: "EXTERNAL",
         parameterName: "note",
+        groupIndex: 0,
       },
       {
         functionParamId: 4001,
         category: "OUTPUT",
         outputMode: "RESULT_ONLY",
+        groupIndex: 0,
         parameterName: "greeting",
       },
       {
         functionParamId: 4002,
         category: "OUTPUT",
         outputMode: "WRITE_PROPERTY",
+        groupIndex: 0,
         parameterName: "new_speed",
         functionParamExpression: "$.data.new_speed",
         propertyUniqueIdentifier: "prop-speed",
@@ -4376,6 +4607,16 @@ test("space behavior builds application createAction params with linkMapping and
   assert.equal("error" in withoutRelation, false);
   if (!("error" in withoutRelation)) {
     assert.equal("linkMapping" in withoutRelation, false);
+  }
+  const multipleRelations = buildApplicationCreateActionParams({ ...baseDraft, selectedRelationId: " id-uuu, id-qqq ,id-uuu, " });
+  assert.equal("error" in multipleRelations, false);
+  if (!("error" in multipleRelations)) {
+    assert.deepEqual(multipleRelations.linkMapping, { ontologyLinkUniqIdentifier: "id-uuu,id-qqq" });
+  }
+  const blankRelations = buildApplicationCreateActionParams({ ...baseDraft, selectedRelationId: " , " });
+  assert.equal("error" in blankRelations, false);
+  if (!("error" in blankRelations)) {
+    assert.equal("linkMapping" in blankRelations, false);
   }
   const withoutOperator = buildApplicationCreateActionParams({ ...baseDraft, functionOperatorId: "" });
   assert.equal("error" in withoutOperator, false);
@@ -4737,4 +4978,157 @@ test("space behavior status operations allow only publish and unpublish by statu
     reason: "",
   });
   assert.equal(unpublished?.status, "draft");
+});
+
+test("application output groups repeat leaf mappings with outputGroupIndex", () => {
+  /**
+   * @description 组装一条写入对象属性的出参绑定。
+   * @param {string} propertyUniqueIdentifier 属性标识。
+   * @param {string} ontologyUniqueIdentifier 对象标识。
+   * @returns {object} 出参绑定。
+   */
+  function writeBinding(propertyUniqueIdentifier, ontologyUniqueIdentifier) {
+    return {
+      outputMode: "WRITE_PROPERTY",
+      ontologyUniqueIdentifier,
+      propertyUniqueIdentifier,
+    };
+  }
+
+  const created = buildApplicationCreateActionParams({
+    ...EMPTY_APPLICATION_DRAFT_FIELDS,
+    displayName: "多组出参",
+    behaviorApiName: "act.ap.orders",
+    kind: "application",
+    valueType: "attributeValue",
+    functionOperatorId: "fn.orders",
+    functionOperatorName: "",
+    functionOperatorVersion: "1.0.0",
+    description: "",
+    categoryId: "14",
+    status: "draft",
+    basicAction: "create",
+    ontologyIdentifier: "",
+    operatorParamBindings: {},
+    operatorParamIds: {},
+    selectedPropertyIds: [],
+    selectedPropertyValues: {},
+    selectedPropertyApiNames: {},
+    storageGroup: "",
+    selectedRelationId: "",
+    relationTargetStatus: "",
+    relationVisibilityWindows: [],
+    applicationOutputRows: [
+      {
+        rowKey: "out-result",
+        functionParamId: 2001,
+        paramName: "result",
+        paramPath: "",
+        fullPath: "result",
+        isObject: true,
+      },
+      {
+        rowKey: "out-amount",
+        functionParamId: 2001,
+        paramName: "order_amount",
+        paramPath: "result.order_amount",
+        fullPath: "result.order_amount",
+        isObject: false,
+      },
+    ],
+    applicationOutputBindings: writeBinding("phone", "person"),
+    applicationOutputBindingGroups: [writeBinding("phone", "person"), writeBinding("amount", "order")].map((binding) => ({ "out-amount": binding })),
+  });
+
+  assert.equal("error" in created, false);
+  if (!("error" in created)) {
+    assert.deepEqual(created.mappingIns, [
+      {
+        functionParamId: 2001,
+        category: "OUTPUT",
+        parameterName: "order_amount",
+        outputMode: "WRITE_PROPERTY",
+        groupIndex: 0,
+        functionParamExpression: "$.data.result.order_amount",
+        propertyUniqueIdentifier: "phone",
+        ontologyUniqueIdentifier: "person",
+      },
+      {
+        functionParamId: 2001,
+        category: "OUTPUT",
+        parameterName: "order_amount",
+        outputMode: "WRITE_PROPERTY",
+        groupIndex: 1,
+        functionParamExpression: "$.data.result.order_amount",
+        propertyUniqueIdentifier: "amount",
+        ontologyUniqueIdentifier: "order",
+      },
+    ]);
+  }
+});
+
+test("application output echo splits mappingIns by outputGroupIndex", () => {
+  const outputRow = {
+    rowKey: "OUTPUT:result.order_amount",
+    functionParamId: 2001,
+    paramName: "order_amount",
+    paramPath: "",
+    fullPath: "result.order_amount",
+    paramType: "STRING",
+    typeLabel: "字符串",
+    depth: 1,
+    isObject: false,
+    hasChildren: false,
+  };
+  const inputRow = {
+    rowKey: "INPUT:order_no",
+    functionParamId: 1001,
+    paramName: "order_no",
+    paramPath: "",
+    fullPath: "order_no",
+    paramType: "STRING",
+    typeLabel: "字符串",
+    depth: 0,
+    isObject: false,
+    hasChildren: false,
+  };
+  const seeds = mapApplicationActionInfoBindingSeeds(
+    [
+      {
+        functionParamId: 2001,
+        category: "OUTPUT",
+        parameterName: "order_amount",
+        outputMode: "WRITE_PROPERTY",
+        propertyUniqueIdentifier: "phone",
+        ontologyUniqueIdentifier: "person",
+      },
+      {
+        functionParamId: 2001,
+        category: "OUTPUT",
+        parameterName: "order_amount",
+        outputMode: "WRITE_PROPERTY",
+        groupIndex: 1,
+        propertyUniqueIdentifier: "amount",
+        ontologyUniqueIdentifier: "order",
+      },
+      {
+        functionParamId: 1001,
+        category: "INPUT",
+        parameterName: "order_no",
+        sourceType: "PROPERTY",
+        propertyUniqueIdentifier: "prop-no",
+        ontologyUniqueIdentifier: "onto-order",
+      },
+    ],
+    [],
+  );
+  const applied = applyApplicationActionInfoBindings(seeds, [inputRow], [outputRow]);
+  const inputSeed = seeds.find((seed) => seed.category === "INPUT");
+
+  assert.equal(applied.applicationOutputBindingGroups.length, 2);
+  assert.equal(applied.applicationOutputBindingGroups[0]?.["OUTPUT:result.order_amount"]?.propertyUniqueIdentifier, "phone");
+  assert.equal(applied.applicationOutputBindingGroups[1]?.["OUTPUT:result.order_amount"]?.propertyUniqueIdentifier, "amount");
+  assert.equal(applied.applicationOutputBindings["OUTPUT:result.order_amount"]?.propertyUniqueIdentifier, "phone");
+  assert.equal(applied.applicationInputBindings["INPUT:order_no"]?.propertyUniqueIdentifier, "prop-no");
+  assert.equal(Object.hasOwn(inputSeed ?? {}, "outputGroupIndex"), false);
 });

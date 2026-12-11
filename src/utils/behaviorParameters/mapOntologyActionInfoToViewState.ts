@@ -2,10 +2,12 @@ import type {
   BehaviorApplicationParamTreeNode,
   GetOntologyActionInfoData,
   GetOntologyActionInfoFunctionParam,
+  GetOntologyActionInfoLinkMapping,
   GetOntologyActionInfoMappingIn,
   SpaceBehaviorStatus,
 } from "@/types";
 import type { SpaceBehaviorActionInfoViewParamRow } from "@/types";
+import { formatActionInfoLinkSummary, joinActionInfoLinkIdentifiers, listActionInfoLinkMappings } from "./listActionInfoLinkMappings.ts";
 export type { SpaceBehaviorActionInfoViewParamRow } from "@/types";
 
 /** 行为查看详情展示状态。 */
@@ -34,6 +36,10 @@ export interface SpaceBehaviorActionInfoViewState {
   /** 关系终点对象名称。 */
   linkOntologyNameTo: string;
   linkTargetStatus: string;
+  /** 详情关系列表。兼容单个对象时长度为 1。 */
+  linkMappings: GetOntologyActionInfoLinkMapping[];
+  /** 每条关系的回显文案。 */
+  linkRelationSummaries: string[];
   inputRows: SpaceBehaviorActionInfoViewParamRow[];
   outputRows: SpaceBehaviorActionInfoViewParamRow[];
   /** 按 functionParams.fields 构建的入参树，供详情/测试层级回显。 */
@@ -334,8 +340,20 @@ function mapMappingToViewRow(
     functionParamExpression: (item.functionParamExpression ?? "").trim(),
     outputMode: (item.outputMode ?? "").trim(),
     storageGroup: (item.storageGroup ?? "").trim(),
+    groupIndex: readMappingGroupIndex(item),
     bindSummary: buildBindSummary(item, category),
   };
+}
+
+/**
+ * @description 读取 mapping 分组序号。缺省、负数和非整数归入第 0 组。
+ * @param item mapping 行。
+ * @returns 从 0 开始的分组序号。
+ */
+function readMappingGroupIndex(item: GetOntologyActionInfoMappingIn): number {
+  const value = item.groupIndex ?? item.outputGroupIndex;
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0) return value;
+  return 0;
 }
 
 /**
@@ -357,7 +375,8 @@ export function mapOntologyActionInfoToViewState(data: GetOntologyActionInfoData
     else inputRows.push(row);
   });
 
-  const linkMapping = data.linkMapping;
+  const linkMappings = listActionInfoLinkMappings(data.linkMapping);
+  const linkMapping = linkMappings[0];
   const inputParamTree = buildFunctionParamTree(functionParams, mappingIns, "INPUT");
   const outputParamTree = buildFunctionParamTree(functionParams, mappingIns, "OUTPUT");
   return {
@@ -375,12 +394,17 @@ export function mapOntologyActionInfoToViewState(data: GetOntologyActionInfoData
     functionApi: (data.functionApi ?? "").trim(),
     functionDescription: (data.functionDescription ?? "").trim(),
     outputMode: (data.outputMode ?? "").trim(),
-    linkRelationId: (linkMapping?.ontologyLinkUniqIdentifier ?? "").trim(),
-    linkRelationName: (linkMapping?.ontologyLinkName ?? "").trim(),
+    linkRelationId: joinActionInfoLinkIdentifiers(linkMappings),
+    linkRelationName: linkMappings
+      .map((item) => (item.ontologyLinkName ?? "").trim())
+      .filter(Boolean)
+      .join("、"),
     linkRelationApiName: (linkMapping?.ontologyLinkApiName ?? "").trim(),
     linkOntologyNameFrom: (linkMapping?.ontologyNameFrom ?? "").trim(),
     linkOntologyNameTo: (linkMapping?.ontologyNameTo ?? "").trim(),
     linkTargetStatus: (linkMapping?.targetStatus ?? "").trim(),
+    linkMappings,
+    linkRelationSummaries: linkMappings.map((item) => formatActionInfoLinkSummary(item)),
     inputRows,
     outputRows,
     inputParamTree: inputParamTree.length > 0 ? inputParamTree : synthesizeParamTreeFromRows(inputRows, "INPUT"),
