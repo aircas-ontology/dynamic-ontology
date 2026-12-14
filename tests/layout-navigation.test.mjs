@@ -65,7 +65,8 @@ test("sidebar opens a draggable resizable embed panel from a bottom launcher but
   assert.match(navigation, /<Teleport to="body">/);
   assert.match(navigation, /<iframe\b[^>]*class="navigation-menu__embed-frame"/);
   assert.match(navigation, /function resolveSidebarEmbedUrl/);
-  assert.match(navigation, /buildAgentScopeEmbedUrl\(DOMAIN_CONFIG,\s*\{\s*username: getLoginUsername\(\),\s*\}\)/);
+  assert.match(navigation, /buildAgentScopeEmbedUrl\(DOMAIN_CONFIG,\s*\{[\s\S]*?username: getLoginUsername\(\)[\s\S]*?accessToken: getAccessTokenHeader\(\)/);
+  assert.match(navigation, /getAccessTokenHeader/);
   assert.match(navigation, /sidebarEmbedUrl\.value = resolveSidebarEmbedUrl\(\)/);
   assert.match(navigation, /getLoginUsername/);
   assert.doesNotMatch(navigation, /AGENT_SCOPE_USER/);

@@ -84,7 +84,7 @@
 import { computed, onBeforeUnmount, ref } from "vue";
 import { useRoute } from "vue-router";
 import { Box, Close, Collection, Document, Expand, Files, Fold, Minus, Monitor, Search } from "@element-plus/icons-vue";
-import { getLoginUsername } from "@/utils/authToken";
+import { getAccessTokenHeader, getLoginUsername } from "@/utils/authToken";
 import { buildAgentScopeEmbedUrl } from "../utils/buildAgentScopeEmbedUrl";
 
 const EMBED_MIN_WIDTH = 480;
@@ -155,12 +155,13 @@ function applyEmbedGeometry(next: { left: number; top: number; width: number; he
 }
 
 /**
- * @description 按当前登录用户与配置拼装本体助手 iframe 地址。
+ * @description 按当前登录用户、access-token 与配置拼装本体助手 iframe 地址。
  * @returns 完整嵌入地址；基址或用户名缺失时可能为空。
  */
 function resolveSidebarEmbedUrl(): string {
   return buildAgentScopeEmbedUrl(DOMAIN_CONFIG, {
     username: getLoginUsername(),
+    accessToken: getAccessTokenHeader(),
   });
 }
 
