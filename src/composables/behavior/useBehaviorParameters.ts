@@ -766,6 +766,123 @@ export function useBehaviorParameters(
   }
 
   /**
+   * @description 解析 WRITE_PROPERTY 出参行的分组序号。
+   * @param row 出参行。
+   * @returns 非负整数分组序号。
+   */
+  function resolveApplicationWritePropertyGroupIndex(row: SpaceBehaviorActionInfoViewParamRow): number {
+    return typeof row.groupIndex === "number" && Number.isInteger(row.groupIndex) && row.groupIndex >= 0 ? row.groupIndex : 0;
+  }
+
+  /**
+   * @description 组装出参实例选择器查找键：`requestParamKey::groupIndex`。
+   * @param row 出参行。
+   * @param groupIndex 可选；缺省取行上 groupIndex。
+   * @returns 查找键。
+   */
+  function resolveApplicationOutputPickerLookupKey(row: SpaceBehaviorActionInfoViewParamRow, groupIndex?: number): string {
+    const requestParamKey = resolveApplicationRequestParamKey(row);
+    const resolvedGroupIndex = typeof groupIndex === "number" ? groupIndex : resolveApplicationWritePropertyGroupIndex(row);
+    return `${requestParamKey}::${resolvedGroupIndex}`;
+  }
+
+  /**
+   * @description 组装同对象 WRITE_PROPERTY 共享表单分组键：groupIndex + functionParamId + ontologyUniqueIdentifier。
+   * @param row 出参行。
+   * @returns 分组键；缺少对象标识时为空串。
+   */
+  function buildApplicationSharedWritePropertyFormGroupKey(row: SpaceBehaviorActionInfoViewParamRow): string {
+    const ontologyId = (row.ontologyUniqueIdentifier ?? "").trim();
+    if (!ontologyId) return "";
+    const ownerId = row.functionParamId == null ? "null" : String(row.functionParamId);
+    const groupIndex = resolveApplicationWritePropertyGroupIndex(row);
+    return `${groupIndex}::${ownerId}::${ontologyId}`;
+  }
+
+  /**
+   * @description 列出与当前行同属一对象共享表单的 WRITE_PROPERTY 出参兄弟行。
+   * @param row 出参行。
+   * @returns 兄弟行列表；非 WRITE_PROPERTY 或缺分组键时仅含自身。
+   */
+  function listApplicationSharedWritePropertyFormSiblingRows(row: SpaceBehaviorActionInfoViewParamRow): SpaceBehaviorActionInfoViewParamRow[] {
+    if ((row.outputMode ?? "").trim().toUpperCase() !== "WRITE_PROPERTY") return [row];
+    const groupKey = buildApplicationSharedWritePropertyFormGroupKey(row);
+    if (!groupKey) return [row];
+    return applicationWritePropertyOutputRows.value.filter(
+      (item) => (item.outputMode ?? "").trim().toUpperCase() === "WRITE_PROPERTY" && buildApplicationSharedWritePropertyFormGroupKey(item) === groupKey,
+    );
+  }
+
+  /**
+   * @description 判断当前出参行是否为同对象共享表单的展示首叶。
+   * @param row 出参行。
+   * @returns 首叶为 true。
+   */
+  function isApplicationSharedWritePropertyFormLeader(row: SpaceBehaviorActionInfoViewParamRow): boolean {
+    const siblings = listApplicationSharedWritePropertyFormSiblingRows(row);
+    const leader = siblings[0];
+    if (!leader) return true;
+    return resolveApplicationOutputPickerLookupKey(leader) === resolveApplicationOutputPickerLookupKey(row);
+  }
+
+  /**
+   * @description 格式化同对象出参共享表单提示（如「共用：预测经度、预测纬度」）；单属性时为空。
+   * @param row 出参行。
+   * @returns 提示文案。
+   */
+  function formatApplicationSharedWritePropertyFormHint(row: SpaceBehaviorActionInfoViewParamRow): string {
+    const siblings = listApplicationSharedWritePropertyFormSiblingRows(row);
+    if (siblings.length <= 1) return "";
+    const labels = siblings.map((item) => (item.propertyDisplayName || item.paramName || "").trim()).filter(Boolean);
+    return labels.length ? `共用：${labels.join("、")}` : "";
+  }
+
+  /**
+   * @description 格式化非首叶跟随提示，说明与首叶共用出参实例。
+   * @param row 出参行。
+   * @returns 提示文案。
+   */
+  function formatApplicationSharedWritePropertyFollowerHint(row: SpaceBehaviorActionInfoViewParamRow): string {
+    const siblings = listApplicationSharedWritePropertyFormSiblingRows(row);
+    const leader = siblings[0];
+    if (!leader || siblings.length <= 1) return "";
+    const leaderLabel = (leader.propertyDisplayName || leader.paramName || "").trim() || "首个属性";
+    return `与「${leaderLabel}」共用写回实例`;
+  }
+
+  /**
+   * @description 将同对象 WRITE_PROPERTY 共享表单的实例选择同步到组内全部出参 picker；不改变请求字段格式。
+   * @param sourcePickerLookupKey 当前已写入的出参查找键（`requestParamKey::groupIndex` 或完整 pickerKey）。
+   */
+  function syncApplicationSharedWritePropertyFormState(sourcePickerLookupKey: string): void {
+    const rawLookup = sourcePickerLookupKey.trim();
+    if (!rawLookup) return;
+    const sourceLookup = rawLookup.startsWith("output::") ? rawLookup.slice("output::".length) : rawLookup;
+    const sourcePicker = findApplicationOntologyPicker(sourceLookup, "output");
+    if (!sourcePicker) return;
+    const sourceRow =
+      applicationWritePropertyOutputRows.value.find((item) => resolveApplicationOutputPickerLookupKey(item) === sourceLookup) ??
+      applicationWritePropertyOutputRows.value.find((item) => resolveApplicationOutputPickerLookupKey(item) === sourcePicker.requestParamKey) ??
+      null;
+    if (!sourceRow) return;
+    const siblings = listApplicationSharedWritePropertyFormSiblingRows(sourceRow);
+    if (siblings.length <= 1) return;
+
+    for (const sibling of siblings) {
+      const siblingLookup = resolveApplicationOutputPickerLookupKey(sibling);
+      if (!siblingLookup || siblingLookup === sourceLookup) continue;
+      patchApplicationOntologyPicker(
+        siblingLookup,
+        {
+          selectedRowKeys: [...sourcePicker.selectedRowKeys],
+          selectedEntities: sourcePicker.selectedEntities.map((entity) => ({ ...entity })),
+        },
+        "output",
+      );
+    }
+  }
+
+  /**
    * @description 解析请求键对应的一级参数名（`.` 前段）。
    * @param requestParamKey 完整参数路径。
    * @returns 一级参数名。
@@ -2027,6 +2144,7 @@ export function useBehaviorParameters(
       if (picker.selectionMode === "multiple") clearApplicationStorageGroupSelectionsForParam(requestParamKey);
       syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope);
       if (!side || side === "input") syncApplicationSharedPropertyFormState(requestParamKey, bindingScope);
+      if (side === "output") syncApplicationSharedWritePropertyFormState(paramName);
       return;
     }
     const optionByKey = new Map(listApplicationOntologySelectOptions(picker).map((item) => [item.rowKey, item]));
@@ -2044,6 +2162,7 @@ export function useBehaviorParameters(
     if (picker.selectionMode === "multiple") syncApplicationStorageGroupSlotsForParam(requestParamKey);
     syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope);
     if (!side || side === "input") syncApplicationSharedPropertyFormState(requestParamKey, bindingScope);
+    if (side === "output") syncApplicationSharedWritePropertyFormState(paramName);
   }
 
   /**
@@ -3011,6 +3130,13 @@ export function useBehaviorParameters(
     formatApplicationSharedPropertyFollowerHint,
     syncApplicationSharedPropertyFormState,
     syncApplicationSharedPropertyFormListReadRules,
+    resolveApplicationOutputPickerLookupKey,
+    buildApplicationSharedWritePropertyFormGroupKey,
+    listApplicationSharedWritePropertyFormSiblingRows,
+    isApplicationSharedWritePropertyFormLeader,
+    formatApplicationSharedWritePropertyFormHint,
+    formatApplicationSharedWritePropertyFollowerHint,
+    syncApplicationSharedWritePropertyFormState,
     applicationWritePropertyOutputRows,
     showRelationLinkForm,
     relationContextLoading,

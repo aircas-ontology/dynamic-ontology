@@ -2579,6 +2579,30 @@ test("application behavior test merges shared property entity and listReadRule f
   assert.match(composableSource, /updateApplicationListReadRuleDraft[\s\S]*syncApplicationSharedPropertyFormListReadRules/);
 });
 
+test("application behavior test merges shared WRITE_PROPERTY entity forms under one object", () => {
+  const configSource = readSource("../src/components/BehaviorParameterConfig/BehaviorParameterConfig.vue");
+  const composableSource = readSource("../src/composables/behavior/useBehaviorParameters.ts");
+  assert.match(composableSource, /buildApplicationSharedWritePropertyFormGroupKey/);
+  assert.match(composableSource, /listApplicationSharedWritePropertyFormSiblingRows/);
+  assert.match(composableSource, /isApplicationSharedWritePropertyFormLeader/);
+  assert.match(composableSource, /formatApplicationSharedWritePropertyFormHint/);
+  assert.match(composableSource, /formatApplicationSharedWritePropertyFollowerHint/);
+  assert.match(composableSource, /syncApplicationSharedWritePropertyFormState/);
+  assert.match(composableSource, /resolveApplicationOutputPickerLookupKey/);
+  assert.match(composableSource, /groupIndex/);
+  assert.match(composableSource, /ontologyUniqueIdentifier/);
+  assert.match(composableSource, /functionParamId/);
+  assert.match(configSource, /isApplicationSharedWritePropertyFormLeader\(leafRow\)/);
+  assert.match(configSource, /formatApplicationSharedWritePropertyFormHint\(leafRow\)/);
+  assert.match(configSource, /formatApplicationSharedWritePropertyFollowerHint\(leafRow\)/);
+  assert.match(configSource, /共用/);
+  assert.match(composableSource, /updateApplicationOntologyEntitySelection[\s\S]*syncApplicationSharedWritePropertyFormState/);
+  assert.match(
+    composableSource,
+    /side === "output"[\s\S]*syncApplicationSharedWritePropertyFormState|syncApplicationSharedWritePropertyFormState[\s\S]*side === "output"/,
+  );
+});
+
 test("space behavior maps action info detail into view drawer state", () => {
   const propertyView = mapOntologyActionInfoToViewState({
     id: 8,
