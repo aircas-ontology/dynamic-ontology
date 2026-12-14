@@ -12,7 +12,6 @@
         >
           <el-radio-button label="GROUP" value="GROUP">分组</el-radio-button>
           <el-radio-button label="OBJECT" value="OBJECT">对象</el-radio-button>
-          <el-radio-button label="CARTESIAN" value="CARTESIAN">笛卡尔</el-radio-button>
         </el-radio-group>
       </section>
 

@@ -2507,8 +2507,8 @@ test("application behavior parameter config exposes CARTESIAN mode controls", ()
   const configSource = readSource("../src/components/BehaviorParameterConfig/BehaviorParameterConfig.vue");
   const treeSource = readSource("../src/components/BehaviorParameterConfig/BehaviorApplicationParamTree.vue");
   const composableSource = readSource("../src/composables/behavior/useBehaviorParameters.ts");
-  assert.match(configSource, /label="CARTESIAN"/);
-  assert.doesNotMatch(configSource, /label="CARTESIAN"[^>]*disabled|value="CARTESIAN" disabled/);
+  assert.doesNotMatch(configSource, /<el-radio-button[^>]*value="CARTESIAN"/);
+  assert.doesNotMatch(configSource, />笛卡尔</);
   assert.match(configSource, /applicationInputMode === 'CARTESIAN'/);
   assert.match(configSource, /cartesian-enabled|cartesianEnabled/);
   assert.match(configSource, /addCartesianAxisCandidate/);
@@ -2551,6 +2551,32 @@ test("application behavior parameter config exposes OBJECT mode and listReadRule
   assert.match(composableSource, /请至少选择关系 From 或 To 一端实例/);
   assert.match(composableSource, /请至少选择第 \$\{index \+ 1\} 组关系 From 或 To 一端实例/);
   assert.match(composableSource, /selectedFromEntityRows\.value\.length > 0 \|\| selectedToEntityRows\.value\.length > 0/);
+});
+
+test("application behavior test merges shared property entity and listReadRule forms under one object", () => {
+  const leafSource = readSource("../src/components/BehaviorParameterConfig/BehaviorApplicationInputLeaf.vue");
+  const composableSource = readSource("../src/composables/behavior/useBehaviorParameters.ts");
+  assert.match(composableSource, /buildApplicationSharedPropertyFormGroupKey/);
+  assert.match(composableSource, /listApplicationSharedPropertyFormSiblingRows/);
+  assert.match(composableSource, /isApplicationSharedPropertyFormLeader/);
+  assert.match(composableSource, /formatApplicationSharedPropertyFormHint/);
+  assert.match(composableSource, /syncApplicationSharedPropertyFormState/);
+  assert.match(composableSource, /syncApplicationSharedPropertyFormListReadRules/);
+  assert.match(composableSource, /functionParamId/);
+  assert.match(composableSource, /ontologyUniqueIdentifier/);
+  assert.match(composableSource, /normalizeStorageGroup\(row\.storageGroup\)/);
+  assert.match(leafSource, /isApplicationSharedPropertyFormLeader\(leafRow\)/);
+  assert.match(leafSource, /formatApplicationSharedPropertyFormHint\(leafRow\)/);
+  assert.match(leafSource, /共用/);
+  assert.match(
+    leafSource,
+    /isApplicationSharedPropertyFormLeader\(leafRow\)[\s\S]*shouldShowApplicationListReadRuleForm|shouldShowApplicationListReadRuleForm[\s\S]*isApplicationSharedPropertyFormLeader\(leafRow\)/,
+  );
+  assert.match(composableSource, /updateApplicationOntologyEntitySelection[\s\S]*syncApplicationSharedPropertyFormState/);
+  assert.match(composableSource, /updateApplicationStorageGroupRowSelection[\s\S]*syncApplicationSharedPropertyFormState/);
+  assert.match(composableSource, /addApplicationInputBindingRecords[\s\S]*syncApplicationSharedPropertyFormState/);
+  assert.match(composableSource, /removeApplicationInputBindingRecord[\s\S]*syncApplicationSharedPropertyFormState/);
+  assert.match(composableSource, /updateApplicationListReadRuleDraft[\s\S]*syncApplicationSharedPropertyFormListReadRules/);
 });
 
 test("space behavior maps action info detail into view drawer state", () => {

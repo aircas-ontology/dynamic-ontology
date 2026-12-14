@@ -604,6 +604,168 @@ export function useBehaviorParameters(
   }
 
   /**
+   * @description 按请求键查找应用行为 PROPERTY 入参行。
+   * @param requestParamKey 完整参数路径。
+   * @returns 入参行；未找到为 null。
+   */
+  function findApplicationInputRowByRequestParamKey(requestParamKey: string): SpaceBehaviorActionInfoViewParamRow | null {
+    const key = requestParamKey.trim();
+    if (!key) return null;
+    return applicationInputRows.value.find((item) => resolveApplicationRequestParamKey(item) === key) ?? null;
+  }
+
+  /**
+   * @description 组装同对象共享表单分组键：functionParamId + ontologyUniqueIdentifier + storageGroup。
+   * @param row 入参行。
+   * @returns 分组键；缺少对象标识时为空串。
+   */
+  function buildApplicationSharedPropertyFormGroupKey(row: SpaceBehaviorActionInfoViewParamRow): string {
+    const ontologyId = (row.ontologyUniqueIdentifier ?? "").trim();
+    if (!ontologyId) return "";
+    const ownerId = row.functionParamId == null ? "null" : String(row.functionParamId);
+    const storageGroup = normalizeStorageGroup(row.storageGroup);
+    return `${ownerId}::${ontologyId}::${storageGroup}`;
+  }
+
+  /**
+   * @description 列出与当前行同属一对象共享表单的 PROPERTY 入参兄弟行（保持 applicationInputRows 顺序）。
+   * @param row 入参行。
+   * @returns 兄弟行列表；非 PROPERTY 或缺分组键时仅含自身。
+   */
+  function listApplicationSharedPropertyFormSiblingRows(row: SpaceBehaviorActionInfoViewParamRow): SpaceBehaviorActionInfoViewParamRow[] {
+    if (normalizeApplicationSourceType(row.sourceType) !== "PROPERTY") return [row];
+    const groupKey = buildApplicationSharedPropertyFormGroupKey(row);
+    if (!groupKey) return [row];
+    return applicationInputRows.value.filter(
+      (item) => normalizeApplicationSourceType(item.sourceType) === "PROPERTY" && buildApplicationSharedPropertyFormGroupKey(item) === groupKey,
+    );
+  }
+
+  /**
+   * @description 判断当前入参行是否为同对象共享表单的展示首叶。
+   * @param row 入参行。
+   * @returns 首叶为 true。
+   */
+  function isApplicationSharedPropertyFormLeader(row: SpaceBehaviorActionInfoViewParamRow): boolean {
+    const siblings = listApplicationSharedPropertyFormSiblingRows(row);
+    const leader = siblings[0];
+    if (!leader) return true;
+    return resolveApplicationRequestParamKey(leader) === resolveApplicationRequestParamKey(row);
+  }
+
+  /**
+   * @description 格式化同对象共享表单提示（如「共用：经度、纬度」）；单属性时为空。
+   * @param row 入参行。
+   * @returns 提示文案。
+   */
+  function formatApplicationSharedPropertyFormHint(row: SpaceBehaviorActionInfoViewParamRow): string {
+    const siblings = listApplicationSharedPropertyFormSiblingRows(row);
+    if (siblings.length <= 1) return "";
+    const labels = siblings.map((item) => (item.propertyDisplayName || item.paramName || "").trim()).filter(Boolean);
+    return labels.length ? `共用：${labels.join("、")}` : "";
+  }
+
+  /**
+   * @description 格式化非首叶跟随提示，说明与首叶共用实例与子表规则。
+   * @param row 入参行。
+   * @returns 提示文案。
+   */
+  function formatApplicationSharedPropertyFollowerHint(row: SpaceBehaviorActionInfoViewParamRow): string {
+    const siblings = listApplicationSharedPropertyFormSiblingRows(row);
+    const leader = siblings[0];
+    if (!leader || siblings.length <= 1) return "";
+    const leaderLabel = (leader.propertyDisplayName || leader.paramName || "").trim() || "首个属性";
+    return `与「${leaderLabel}」共用实例与子表读取规则`;
+  }
+
+  /**
+   * @description 将同对象共享表单的实例选择、子表槽位与绑定记录同步到组内全部参数键；不改变请求字段格式。
+   * @param sourceRequestParamKey 当前已写入的参数路径。
+   * @param bindingScope GROUP 组键或 CARTESIAN 轴候选作用域。
+   */
+  function syncApplicationSharedPropertyFormState(sourceRequestParamKey: string, bindingScope?: ApplicationInputBindingScope): void {
+    const sourceKey = sourceRequestParamKey.trim();
+    const sourceRow = findApplicationInputRowByRequestParamKey(sourceKey);
+    if (!sourceRow || normalizeApplicationSourceType(sourceRow.sourceType) !== "PROPERTY") return;
+    const siblings = listApplicationSharedPropertyFormSiblingRows(sourceRow);
+    if (siblings.length <= 1) return;
+
+    const sourceOntologyPicker = findApplicationOntologyPicker(sourceKey, "input");
+    const storageGroup = normalizeStorageGroup(sourceRow.storageGroup);
+    const needsDataRow = Boolean(storageGroup) && !isMainStorageGroup(storageGroup);
+    const sourceStoragePicker = needsDataRow ? findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(sourceKey, storageGroup)) : null;
+
+    for (const sibling of siblings) {
+      const siblingKey = resolveApplicationRequestParamKey(sibling);
+      if (!siblingKey || siblingKey === sourceKey) continue;
+      if (sourceOntologyPicker) {
+        patchApplicationOntologyPicker(
+          siblingKey,
+          {
+            selectedRowKeys: [...sourceOntologyPicker.selectedRowKeys],
+            selectedEntities: sourceOntologyPicker.selectedEntities.map((entity) => ({ ...entity })),
+          },
+          "input",
+        );
+        syncApplicationStorageGroupSlotsForParam(siblingKey);
+        if (sourceStoragePicker) {
+          const siblingStoragePicker = findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(siblingKey, storageGroup));
+          if (siblingStoragePicker) {
+            for (const sourceSlot of sourceStoragePicker.entitySlots) {
+              patchApplicationStorageGroupEntitySlot(siblingStoragePicker.pickerKey, sourceSlot.entityRowKey, {
+                selectedRowKey: sourceSlot.selectedRowKey,
+                selectedDataRow: sourceSlot.selectedDataRow ? { ...sourceSlot.selectedDataRow, props: sourceSlot.selectedDataRow.props } : null,
+                rows: sourceSlot.rows.map((item) => ({ ...item, props: item.props })),
+                total: sourceSlot.total,
+                page: sourceSlot.page,
+                pageSize: sourceSlot.pageSize,
+                loading: sourceSlot.loading,
+                error: sourceSlot.error,
+                entityPrimaryKey: sourceSlot.entityPrimaryKey,
+                entityDisplayName: sourceSlot.entityDisplayName,
+              });
+            }
+          }
+        }
+      } else {
+        clearApplicationInputParamDraft(siblingKey);
+      }
+    }
+
+    const recordsMap = readApplicationInputBindingRecordsMap(bindingScope);
+    if (recordsMap) {
+      const sourceRecords = listApplicationInputBindingRecords(sourceKey, bindingScope).map((record) => ({ ...record }));
+      const nextRecords: Record<string, ApplicationInputBindingRecord[]> = { ...recordsMap };
+      for (const sibling of siblings) {
+        const siblingKey = resolveApplicationRequestParamKey(sibling);
+        if (!siblingKey) continue;
+        nextRecords[siblingKey] = sourceRecords.map((record) => ({ ...record }));
+      }
+      writeApplicationInputBindingRecordsMap(bindingScope, nextRecords);
+    }
+  }
+
+  /**
+   * @description 将子表读取规则草稿同步到同对象共享表单组内全部参数键。
+   * @param sourceRequestParamKey 当前已写入的参数路径。
+   */
+  function syncApplicationSharedPropertyFormListReadRules(sourceRequestParamKey: string): void {
+    const sourceKey = sourceRequestParamKey.trim();
+    const sourceRow = findApplicationInputRowByRequestParamKey(sourceKey);
+    if (!sourceRow || normalizeApplicationSourceType(sourceRow.sourceType) !== "PROPERTY") return;
+    const siblings = listApplicationSharedPropertyFormSiblingRows(sourceRow);
+    if (siblings.length <= 1) return;
+    const sourceDraft = applicationListReadRules.value[sourceKey] ?? createEmptyListReadRuleDraft();
+    const nextRules: Record<string, ApplicationListReadRuleDraft> = { ...applicationListReadRules.value };
+    for (const sibling of siblings) {
+      const siblingKey = resolveApplicationRequestParamKey(sibling);
+      if (!siblingKey) continue;
+      nextRules[siblingKey] = { ...sourceDraft };
+    }
+    applicationListReadRules.value = nextRules;
+  }
+
+  /**
    * @description 解析请求键对应的一级参数名（`.` 前段）。
    * @param requestParamKey 完整参数路径。
    * @returns 一级参数名。
@@ -727,6 +889,7 @@ export function useBehaviorParameters(
         sort: nextSort,
       },
     };
+    syncApplicationSharedPropertyFormListReadRules(key);
   }
 
   /**
@@ -1409,6 +1572,7 @@ export function useBehaviorParameters(
       [key]: [...existing, ...pending],
     });
     clearApplicationInputParamDraft(key);
+    syncApplicationSharedPropertyFormState(key, scope);
     if (skippedDuplicate > 0) {
       reportParameterError(`已添加 ${pending.length} 条，跳过 ${skippedDuplicate} 条重复项`);
     }
@@ -1429,6 +1593,7 @@ export function useBehaviorParameters(
       ...recordsMap,
       [key]: next,
     });
+    syncApplicationSharedPropertyFormState(key, scope);
   }
 
   /**
@@ -1572,10 +1737,12 @@ export function useBehaviorParameters(
     const picker = findApplicationStorageGroupPicker(pickerKey);
     const slot = findApplicationStorageGroupEntitySlot(picker, entityRowKey);
     if (!picker || !slot) return;
+    const requestParamKey = picker.requestParamKey || picker.paramName;
     const nextKey = selectedRowKey.trim();
     if (!nextKey) {
       patchApplicationStorageGroupEntitySlot(pickerKey, entityRowKey, { selectedRowKey: "", selectedDataRow: null });
-      syncApplicationInputSingleBindingFromDraft(picker.requestParamKey || picker.paramName, bindingScope);
+      syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope);
+      syncApplicationSharedPropertyFormState(requestParamKey, bindingScope);
       return;
     }
     const matched =
@@ -1584,7 +1751,8 @@ export function useBehaviorParameters(
       selectedRowKey: nextKey,
       selectedDataRow: matched,
     });
-    syncApplicationInputSingleBindingFromDraft(picker.requestParamKey || picker.paramName, bindingScope);
+    syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope);
+    syncApplicationSharedPropertyFormState(requestParamKey, bindingScope);
   }
 
   /**
@@ -1848,6 +2016,7 @@ export function useBehaviorParameters(
   ): void {
     const picker = findApplicationOntologyPicker(paramName, side);
     if (!picker) return;
+    const requestParamKey = picker.requestParamKey || picker.paramName;
     const rawKeys = Array.isArray(selectedRowKeys) ? selectedRowKeys : selectedRowKeys ? [String(selectedRowKeys)] : [];
     const nextKeys = rawKeys
       .map((item) => String(item ?? "").trim())
@@ -1855,8 +2024,9 @@ export function useBehaviorParameters(
       .slice(0, 1);
     if (nextKeys.length === 0) {
       patchApplicationOntologyPicker(paramName, { selectedRowKeys: [], selectedEntities: [] }, side);
-      if (picker.selectionMode === "multiple") clearApplicationStorageGroupSelectionsForParam(picker.requestParamKey || picker.paramName);
-      syncApplicationInputSingleBindingFromDraft(picker.requestParamKey || picker.paramName, bindingScope);
+      if (picker.selectionMode === "multiple") clearApplicationStorageGroupSelectionsForParam(requestParamKey);
+      syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope);
+      if (!side || side === "input") syncApplicationSharedPropertyFormState(requestParamKey, bindingScope);
       return;
     }
     const optionByKey = new Map(listApplicationOntologySelectOptions(picker).map((item) => [item.rowKey, item]));
@@ -1871,8 +2041,9 @@ export function useBehaviorParameters(
       },
       side,
     );
-    if (picker.selectionMode === "multiple") syncApplicationStorageGroupSlotsForParam(picker.requestParamKey || picker.paramName);
-    syncApplicationInputSingleBindingFromDraft(picker.requestParamKey || picker.paramName, bindingScope);
+    if (picker.selectionMode === "multiple") syncApplicationStorageGroupSlotsForParam(requestParamKey);
+    syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope);
+    if (!side || side === "input") syncApplicationSharedPropertyFormState(requestParamKey, bindingScope);
   }
 
   /**
@@ -2833,6 +3004,13 @@ export function useBehaviorParameters(
     listApplicationListReadRulePropertyOptions,
     ensureApplicationListReadRulePropertyOptions,
     resolveApplicationRequestParamKey,
+    buildApplicationSharedPropertyFormGroupKey,
+    listApplicationSharedPropertyFormSiblingRows,
+    isApplicationSharedPropertyFormLeader,
+    formatApplicationSharedPropertyFormHint,
+    formatApplicationSharedPropertyFollowerHint,
+    syncApplicationSharedPropertyFormState,
+    syncApplicationSharedPropertyFormListReadRules,
     applicationWritePropertyOutputRows,
     showRelationLinkForm,
     relationContextLoading,
