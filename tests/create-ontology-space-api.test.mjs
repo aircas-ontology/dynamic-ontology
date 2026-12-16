@@ -23,12 +23,14 @@ test("create ontology space api types follow the contract params and numeric dat
 
 test("create ontology space api issues a POST to the manage domain space uri with the typed response contract", () => {
   const apiSource = readSource("../src/apis/ontologyManageApi.ts");
-  assert.match(apiSource, /export function createOntologySpaceInterface\(params: CreateOntologySpaceParams\): Promise<ApiResponse<CreateOntologySpaceData>>/);
-  assert.match(apiSource, /request<CreateOntologySpaceData>\(\{/);
-  assert.match(apiSource, /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/space"/);
-  assert.match(apiSource, /method:\s*"post"/);
-  assert.match(apiSource, /data: params,/);
-  assert.doesNotMatch(apiSource, /timeout:/);
+  const fn = apiSource.match(/export function createOntologySpaceInterface[\s\S]*?\n\}/);
+  assert.ok(fn, "missing create ontology space interface");
+  assert.match(fn[0], /Promise<ApiResponse<CreateOntologySpaceData>>/);
+  assert.match(fn[0], /request<CreateOntologySpaceData>\(\{/);
+  assert.match(fn[0], /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/space"/);
+  assert.match(fn[0], /method:\s*"post"/);
+  assert.match(fn[0], /data: params,/);
+  assert.doesNotMatch(fn[0], /timeout:/);
   assert.match(apiSource, /import type \{[\s\S]*CreateOntologySpaceData[\s\S]*\} from "@\/types"/);
   assert.match(apiSource, /@description/);
   assert.doesNotMatch(apiSource, /method:\s*"get"[^\n]*\n[\s\S]*createOntologySpaceInterface/);

@@ -27,7 +27,8 @@
         <p v-if="controller.formatApplicationSharedPropertyFormHint(leafRow)" class="behavior-test-dialog__shared-property-hint" role="status">
           {{ controller.formatApplicationSharedPropertyFormHint(leafRow) }}
         </p>
-        <template v-if="!objectMode">
+        <p v-if="objectMode" class="behavior-test-dialog__state" role="status">对象模式自动遍历实例，无需选择绑定。</p>
+        <template v-else>
           <div class="behavior-test-dialog__param-value-stack">
             <div
               v-if="controller.findApplicationOntologyPicker(controller.resolveApplicationRequestParamKey(leafRow), 'input')"
@@ -58,6 +59,7 @@
                       value ? [String(value)] : [],
                       'input',
                       bindingScope,
+                      bindingInputTab === 'list-read-rule' ? { allowMissingDataRow: true } : undefined,
                     )
                 "
               >
@@ -95,7 +97,21 @@
                   </p>
                 </template>
               </el-select>
-              <template v-if="controller.findApplicationStorageGroupPickerForRow(leafRow)">
+              <el-tabs
+                v-if="controller.needsApplicationDataRowSelection(leafRow)"
+                v-model="bindingInputTab"
+                class="behavior-test-dialog__binding-tabs"
+                @tab-change="(name) => handleApplicationBindingInputTabChange(leafRow, name)"
+              >
+                <el-tab-pane label="手动选择实例与行" name="manual" />
+                <el-tab-pane label="按子表读取规则" name="list-read-rule" />
+              </el-tabs>
+              <template
+                v-if="
+                  (!controller.needsApplicationDataRowSelection(leafRow) || bindingInputTab === 'manual') &&
+                  controller.findApplicationStorageGroupPickerForRow(leafRow)
+                "
+              >
                 <div
                   v-for="slot in controller.findApplicationStorageGroupPickerForRow(leafRow)?.entitySlots || []"
                   :key="slot.entityRowKey"
@@ -103,8 +119,9 @@
                 >
                   <span class="behavior-test-dialog__entity-data-slot-label">{{ slot.entityDisplayName }}</span>
                   <el-select
-                    class="behavior-test-dialog__entity-select"
-                    :model-value="slot.selectedRowKey || ''"
+                    class="behavior-test-dialog__entity-select behavior-test-dialog__entity-select--multi"
+                    :model-value="slot.selectedRowKeys?.length ? slot.selectedRowKeys : slot.selectedRowKey ? [slot.selectedRowKey] : []"
+                    multiple
                     filterable
                     clearable
                     :loading="slot.loading"
@@ -114,7 +131,7 @@
                         controller.updateApplicationStorageGroupRowSelection(
                           controller.findApplicationStorageGroupPickerForRow(leafRow)?.pickerKey || '',
                           slot.entityRowKey,
-                          String(value ?? ''),
+                          Array.isArray(value) ? value.map((item) => String(item ?? '')) : [],
                           bindingScope,
                         )
                     "
@@ -155,11 +172,20 @@
                   placeholder="请先选择上一级表单"
                 />
               </template>
-              <div v-if="controller.shouldAllowApplicationInputMultiBinding(leafRow)" class="behavior-test-dialog__param-draft-actions">
+              <div
+                v-if="controller.shouldAllowApplicationInputMultiBinding(leafRow) && !controller.needsApplicationDataRowSelection(leafRow)"
+                class="behavior-test-dialog__param-draft-actions"
+              >
                 <el-button
                   type="primary"
                   plain
-                  @click="controller.addApplicationInputBindingRecords(controller.resolveApplicationRequestParamKey(leafRow), bindingScope)"
+                  @click="
+                    controller.addApplicationInputBindingRecords(
+                      controller.resolveApplicationRequestParamKey(leafRow),
+                      bindingScope,
+                      bindingInputTab === 'list-read-rule' ? { allowMissingDataRow: true } : undefined,
+                    )
+                  "
                   >添加</el-button
                 >
                 <el-tag
@@ -179,9 +205,11 @@
             <span v-else class="behavior-test-dialog__state">缺少对象标识，无法选择实例</span>
           </div>
         </template>
-        <p v-else class="behavior-test-dialog__state" role="status">对象模式自动遍历实例，无需选择绑定。</p>
 
-        <div v-if="controller.shouldShowApplicationListReadRuleForm(leafRow, bindingScope)" class="behavior-test-dialog__list-read-rule">
+        <div
+          v-if="controller.needsApplicationDataRowSelection(leafRow) && (objectMode || bindingInputTab === 'list-read-rule')"
+          class="behavior-test-dialog__list-read-rule"
+        >
           <p class="behavior-test-dialog__list-read-rule-title">子表读取规则</p>
           <div class="behavior-test-dialog__list-read-rule-fields">
             <el-input
@@ -243,12 +271,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import type { useBehaviorParameters } from "@/composables/behavior/useBehaviorParameters";
 import type { SpaceBehaviorActionInfoViewParamRow } from "@/types";
 
 /** GROUP 组键或 CARTESIAN 轴候选作用域。 */
 type ApplicationInputBindingScope = string | { groupKey?: string; axisParamName?: string; candidateKey?: string };
+
+/** 手动绑定与子表读取规则 Tab。 */
+type ApplicationBindingInputTab = "manual" | "list-read-rule";
 
 const props = defineProps<{
   controller: ReturnType<typeof useBehaviorParameters>;
@@ -261,13 +292,35 @@ const props = defineProps<{
 /** 叶子行包装为 0/1 元素数组。 */
 const leafRows = computed(() => (props.leafRow ? [props.leafRow] : []));
 
+/** 首叶同时具备手动绑定与子表规则时的当前 Tab。 */
+const bindingInputTab = ref<ApplicationBindingInputTab>("manual");
+
+/**
+ * @description 切换手动绑定 / 子表读取规则 Tab；进入规则页时收敛为仅实体绑定。
+ * @param leafRow 当前入参行。
+ * @param name Tab 名称。
+ */
+function handleApplicationBindingInputTabChange(leafRow: SpaceBehaviorActionInfoViewParamRow, name: string | number): void {
+  const nextTab: ApplicationBindingInputTab = name === "list-read-rule" ? "list-read-rule" : "manual";
+  bindingInputTab.value = nextTab;
+  if (nextTab !== "list-read-rule") return;
+  props.controller.prepareApplicationListReadRuleEntityBinding(props.controller.resolveApplicationRequestParamKey(leafRow), props.bindingScope);
+  void props.controller.ensureApplicationListReadRulePropertyOptions(leafRow);
+}
+
 watch(
   () => props.leafRow,
   (row) => {
     if (!row) return;
     if (!props.controller.isApplicationSharedPropertyFormLeader(row)) return;
-    if (!props.controller.shouldShowApplicationListReadRuleForm(row, props.bindingScope)) return;
-    void props.controller.ensureApplicationListReadRulePropertyOptions(row);
+    if (!props.controller.needsApplicationDataRowSelection(row)) {
+      bindingInputTab.value = "manual";
+      return;
+    }
+    if (bindingInputTab.value === "list-read-rule") {
+      props.controller.prepareApplicationListReadRuleEntityBinding(props.controller.resolveApplicationRequestParamKey(row), props.bindingScope);
+      void props.controller.ensureApplicationListReadRulePropertyOptions(row);
+    }
   },
   { immediate: true },
 );
@@ -305,6 +358,16 @@ watch(
   color: var(--aircas-color-text-secondary);
   font-size: 12px;
   line-height: 1.4;
+}
+.behavior-test-dialog__binding-tabs {
+  width: 100%;
+  margin-bottom: 4px;
+  :deep(.el-tabs__header) {
+    margin-bottom: 8px;
+  }
+  :deep(.el-tabs__content) {
+    display: none;
+  }
 }
 .behavior-test-dialog__param-value-stack {
   display: flex;
@@ -347,6 +410,20 @@ watch(
 }
 .behavior-test-dialog__entity-select {
   width: 100%;
+}
+.behavior-test-dialog__entity-select--multi {
+  :deep(.el-select__selection) {
+    flex-wrap: wrap;
+  }
+  :deep(.el-tag) {
+    max-width: 100%;
+  }
+  :deep(.el-select__tags-text) {
+    display: inline;
+    overflow: visible;
+    text-overflow: unset;
+    white-space: normal;
+  }
 }
 .behavior-test-dialog__select-footer {
   display: flex;

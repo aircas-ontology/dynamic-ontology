@@ -29,6 +29,8 @@ test("import ontology space api posts the file as multipart form data to the pre
   assert.match(fn[0], /formData\.append\("file", params\.file\)/);
   assert.match(fn[0], /data:\s*formData/);
   assert.match(fn[0], /Content-Type.*multipart\/form-data/);
+  assert.match(fn[0], /timeout:\s*msPerDay/);
+  assert.match(apiSource, /import \{ msPerDay \} from "@\/utils\/constants"/);
   assert.match(apiSource, /import type \{[\s\S]*ImportOntologySpaceData[\s\S]*ImportOntologySpaceParams[\s\S]*\} from "@\/types"/);
 });
 

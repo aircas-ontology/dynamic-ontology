@@ -27,13 +27,17 @@ test("export ontology space api types cover the required spaceId and exportType 
 
 test("export ontology space api gets the prefixed space export uri as a blob", () => {
   const apiSource = readSource("../src/apis/ontologyManageApi.ts");
-  assert.match(apiSource, /export async function getExportOntologySpaceInterface\(params: ExportOntologySpaceParams\): Promise<ExportOntologySpaceFile>/);
-  assert.match(apiSource, /requestFull<Blob>\(\{/);
-  assert.match(apiSource, /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/space\/export"/);
-  assert.match(apiSource, /method:\s*"get"/);
+  const fn = apiSource.match(/export async function getExportOntologySpaceInterface[\s\S]*?\n\}/);
+  assert.ok(fn, "missing export ontology space interface");
+  assert.match(fn[0], /Promise<ExportOntologySpaceFile>/);
+  assert.match(fn[0], /requestFull<Blob>\(\{/);
+  assert.match(fn[0], /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/space\/export"/);
+  assert.match(fn[0], /method:\s*"get"/);
+  assert.match(fn[0], /params,/);
+  assert.match(fn[0], /responseType:\s*"blob"/);
+  assert.match(fn[0], /timeout:\s*msPerDay/);
   assert.match(apiSource, /params\.exportType 导出类型，必填。SCHEMA 表示仅结构，INSTANCE 表示含实例数据。/);
-  assert.match(apiSource, /params,/);
-  assert.match(apiSource, /responseType:\s*"blob"/);
+  assert.match(apiSource, /import \{ msPerDay \} from "@\/utils\/constants"/);
   assert.match(apiSource, /import type \{[\s\S]*ExportOntologySpaceFile[\s\S]*ExportOntologySpaceParams[\s\S]*\} from "@\/types"/);
 });
 

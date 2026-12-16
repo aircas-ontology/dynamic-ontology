@@ -19,6 +19,7 @@ import type {
   UpdateOntologyObjectData,
   UpdateOntologyObjectParams,
 } from "@/types";
+import { msPerDay } from "@/utils/constants";
 import { request, requestFull, RequestError } from "@/utils/request";
 
 /**
@@ -111,6 +112,7 @@ export async function getExportOntologyInterface(params: ExportOntologyParams): 
     method: "get",
     params,
     responseType: "blob",
+    timeout: msPerDay,
   });
   if (!(response.data instanceof Blob)) {
     throw new RequestError("导出失败，请重试。");
@@ -187,6 +189,7 @@ export function postImportOntologiesInterface(params: ImportOntologiesParams): P
     method: "post",
     data: formData,
     headers: { "Content-Type": "multipart/form-data" },
+    timeout: msPerDay,
   });
 }
 

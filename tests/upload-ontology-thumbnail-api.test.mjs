@@ -19,15 +19,14 @@ test("upload ontology thumbnail types expose file params and string data", () =>
 
 test("upload ontology thumbnail api posts FormData image to the manage domain thumbnail uri", () => {
   const apiSource = readSource("../src/apis/ontologyManageApi.ts");
-  assert.match(
-    apiSource,
-    /export function postUploadOntologyThumbnailInterface\(params: UploadOntologyThumbnailParams\): Promise<ApiResponse<UploadOntologyThumbnailData>>/,
-  );
-  assert.match(apiSource, /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/file\/thumbnail"/);
-  assert.match(apiSource, /method:\s*"post"/);
-  assert.match(apiSource, /FormData/);
-  assert.match(apiSource, /append\(\s*"image"/);
-  assert.doesNotMatch(apiSource, /timeout:/);
+  const fn = apiSource.match(/export function postUploadOntologyThumbnailInterface[\s\S]*?\n\}/);
+  assert.ok(fn, "missing upload ontology thumbnail interface");
+  assert.match(fn[0], /Promise<ApiResponse<UploadOntologyThumbnailData>>/);
+  assert.match(fn[0], /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/file\/thumbnail"/);
+  assert.match(fn[0], /method:\s*"post"/);
+  assert.match(fn[0], /FormData/);
+  assert.match(fn[0], /append\(\s*"image"/);
+  assert.doesNotMatch(fn[0], /timeout:/);
   assert.match(apiSource, /@description/);
 });
 

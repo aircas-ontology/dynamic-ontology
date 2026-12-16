@@ -11,14 +11,13 @@ const readSource = (relativePath) => {
 test("relation category tree api issues a GET to link_category tree uri with spaceId", () => {
   const apiSource = readSource("../src/apis/ontologyManageApi.ts");
   const barrelSource = readSource("../src/apis/index.ts");
-  assert.match(
-    apiSource,
-    /export function getOntologyRelationCategoryTreeInterface\(\s*params: OntologyRelationCategoryTreeParams,?\s*\): Promise<ApiResponse<OntologyRelationCategoryTreeData>>/,
-  );
-  assert.match(apiSource, /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/link_category\/tree"/);
-  assert.match(apiSource, /method:\s*"get"/);
-  assert.match(apiSource, /params,/);
-  assert.doesNotMatch(apiSource, /timeout:/);
+  const fn = apiSource.match(/export function getOntologyRelationCategoryTreeInterface[\s\S]*?\n\}/);
+  assert.ok(fn, "missing relation category tree interface");
+  assert.match(fn[0], /Promise<ApiResponse<OntologyRelationCategoryTreeData>>/);
+  assert.match(fn[0], /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/link_category\/tree"/);
+  assert.match(fn[0], /method:\s*"get"/);
+  assert.match(fn[0], /params,/);
+  assert.doesNotMatch(fn[0], /timeout:/);
   assert.match(apiSource, /@param \{string\} params\.spaceId/);
   assert.match(apiSource, /@param \{string\} \[params\.ontologyUniqueIdentifierFrom\]/);
   assert.match(barrelSource, /getOntologyRelationCategoryTreeInterface/);

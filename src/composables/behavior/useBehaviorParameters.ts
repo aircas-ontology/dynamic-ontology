@@ -712,9 +712,9 @@ export function useBehaviorParameters(
           const siblingStoragePicker = findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(siblingKey, storageGroup));
           if (siblingStoragePicker) {
             for (const sourceSlot of sourceStoragePicker.entitySlots) {
+              const selectedRows = listApplicationStorageGroupSlotSelectedRows(sourceSlot);
               patchApplicationStorageGroupEntitySlot(siblingStoragePicker.pickerKey, sourceSlot.entityRowKey, {
-                selectedRowKey: sourceSlot.selectedRowKey,
-                selectedDataRow: sourceSlot.selectedDataRow ? { ...sourceSlot.selectedDataRow, props: sourceSlot.selectedDataRow.props } : null,
+                ...buildApplicationStorageGroupSlotSelectionPatch(selectedRows),
                 rows: sourceSlot.rows.map((item) => ({ ...item, props: item.props })),
                 total: sourceSlot.total,
                 page: sourceSlot.page,
@@ -958,7 +958,7 @@ export function useBehaviorParameters(
     }
     const storagePicker = findApplicationStorageGroupPickerForRow(row);
     if (!storagePicker) return false;
-    return storagePicker.entitySlots.some((slot) => Boolean(slot.selectedRowKey?.trim()) || Boolean(slot.selectedDataRow));
+    return storagePicker.entitySlots.some((slot) => listApplicationStorageGroupSlotSelectedRows(slot).length > 0);
   }
 
   /**
@@ -1392,16 +1392,47 @@ export function useBehaviorParameters(
   }
 
   /**
+   * @description 由已选数据行生成槽位选择字段（多选为主，兼容单选镜像字段）。
+   * @param selectedRows 已选数据行。
+   * @returns 槽位选择补丁。
+   */
+  function buildApplicationStorageGroupSlotSelectionPatch(
+    selectedRows: BehaviorTestEntityDataRow[],
+  ): Pick<ApplicationStorageGroupEntitySlot, "selectedRowKeys" | "selectedDataRows" | "selectedRowKey" | "selectedDataRow"> {
+    const rows = selectedRows.filter((item) => Boolean(item.rowKey?.trim()));
+    return {
+      selectedRowKeys: rows.map((item) => item.rowKey),
+      selectedDataRows: rows.map((item) => ({ ...item })),
+      selectedRowKey: rows[0]?.rowKey ?? "",
+      selectedDataRow: rows[0] ? { ...rows[0] } : null,
+    };
+  }
+
+  /**
+   * @description 读取槽位已选数据行（兼容仅填充单选镜像字段的旧状态）。
+   * @param slot 数据行槽位。
+   * @returns 已选数据行列表。
+   */
+  function listApplicationStorageGroupSlotSelectedRows(slot: ApplicationStorageGroupEntitySlot | null | undefined): BehaviorTestEntityDataRow[] {
+    if (!slot) return [];
+    if (Array.isArray(slot.selectedDataRows) && slot.selectedDataRows.length > 0) {
+      return slot.selectedDataRows;
+    }
+    if (slot.selectedDataRow && slot.selectedRowKey?.trim()) return [slot.selectedDataRow];
+    return [];
+  }
+
+  /**
    * @description 组装存储分组槽位下拉选项；已选行不在当前页时前置保留。
    * @param slot 数据行槽位。
    * @returns 选项列表。
    */
   function listApplicationStorageGroupSlotOptions(slot: ApplicationStorageGroupEntitySlot | null | undefined): BehaviorTestEntityDataRow[] {
     if (!slot) return [];
-    const selected = slot.selectedDataRow;
-    if (!selected || !slot.selectedRowKey) return slot.rows;
-    if (slot.rows.some((item) => item.rowKey === selected.rowKey)) return slot.rows;
-    return [selected, ...slot.rows];
+    const selectedRows = listApplicationStorageGroupSlotSelectedRows(slot);
+    if (selectedRows.length === 0) return slot.rows;
+    const offPage = selectedRows.filter((item) => !slot.rows.some((row) => row.rowKey === item.rowKey));
+    return offPage.length ? [...offPage, ...slot.rows] : slot.rows;
   }
 
   /**
@@ -1525,16 +1556,18 @@ export function useBehaviorParameters(
   }
 
   /**
-   * @description GROUP 非 List：将当前草稿选择同步为组内至多一条绑定记录。
+   * @description 按当前单实例草稿与多选子表行同步绑定记录；非 main 场景不再依赖「添加」叠多实例。
    * @param requestParamKey 完整参数路径。
-   * @param scope GROUP 组键。
+   * @param scope GROUP 组键或 CARTESIAN 轴候选作用域。
+   * @param options.allowMissingDataRow 允许仅绑定实例、不带数据行（子表读取规则 Tab）。
    */
-  function syncApplicationInputSingleBindingFromDraft(requestParamKey: string, scope?: ApplicationInputBindingScope): void {
+  function syncApplicationInputBindingsFromEntityAndDataRows(
+    requestParamKey: string,
+    scope?: ApplicationInputBindingScope,
+    options?: { allowMissingDataRow?: boolean },
+  ): void {
     const key = requestParamKey.trim();
-    if (!key || applicationInputMode.value !== "GROUP") return;
-    if (isApplicationTopLevelListParam(key)) return;
-    const normalized = normalizeApplicationInputBindingScope(scope);
-    if (!normalized.groupKey || normalized.axisParamName) return;
+    if (!key) return;
     const recordsMap = readApplicationInputBindingRecordsMap(scope);
     if (!recordsMap) return;
     const picker = findApplicationOntologyPicker(key, "input");
@@ -1550,32 +1583,111 @@ export function useBehaviorParameters(
       null;
     const storageGroup = normalizeStorageGroup(inputRow?.storageGroup ?? "");
     const needsDataRow = !isMainStorageGroup(storageGroup) && Boolean(storageGroup);
-    let dataPrimaryKey: ApplicationInputBindingRecord["dataPrimaryKey"];
-    let dataPrimaryKeyLabel = "";
-    if (needsDataRow) {
-      const storagePicker = findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(key, storageGroup));
-      const slot = storagePicker ? findApplicationStorageGroupEntitySlot(storagePicker, selectedEntity.rowKey) : null;
-      if (slot?.selectedDataRow) {
-        dataPrimaryKey = slot.selectedDataRow.dataPrimaryKey;
-        dataPrimaryKeyLabel = slot.selectedDataRow.dataPrimaryKeyLabel.trim();
-      } else if (!allowEmptyDataRow) {
+    const allowMissingDataRow = allowEmptyDataRow || options?.allowMissingDataRow === true;
+    const entityPrimaryKey = selectedEntity.savedPrimaryKey ?? selectedEntity.primaryKey;
+    const entityDisplayName = selectedEntity.displayName.trim() || "未命名实体";
+
+    if (!needsDataRow) {
+      if (isApplicationTopLevelListParam(key) && applicationInputMode.value === "GROUP") return;
+      writeApplicationInputBindingRecordsMap(scope, {
+        ...recordsMap,
+        [key]: [
+          {
+            recordKey: buildApplicationInputBindingRecordKey(entityPrimaryKey, undefined),
+            entityPrimaryKey,
+            entityDisplayName,
+          },
+        ],
+      });
+      return;
+    }
+
+    const storagePicker = findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(key, storageGroup));
+    const slot = storagePicker ? findApplicationStorageGroupEntitySlot(storagePicker, selectedEntity.rowKey) : null;
+    const selectedRows = listApplicationStorageGroupSlotSelectedRows(slot);
+    if (selectedRows.length === 0) {
+      if (!allowMissingDataRow) {
         writeApplicationInputBindingRecordsMap(scope, { ...recordsMap, [key]: [] });
         return;
       }
+      writeApplicationInputBindingRecordsMap(scope, {
+        ...recordsMap,
+        [key]: [
+          {
+            recordKey: buildApplicationInputBindingRecordKey(entityPrimaryKey, undefined),
+            entityPrimaryKey,
+            entityDisplayName,
+            dataPrimaryKey: undefined,
+            dataPrimaryKeyLabel: "",
+          },
+        ],
+      });
+      return;
     }
-    const entityPrimaryKey = selectedEntity.savedPrimaryKey ?? selectedEntity.primaryKey;
+
     writeApplicationInputBindingRecordsMap(scope, {
       ...recordsMap,
-      [key]: [
-        {
-          recordKey: buildApplicationInputBindingRecordKey(entityPrimaryKey, dataPrimaryKey),
-          entityPrimaryKey,
-          entityDisplayName: selectedEntity.displayName.trim() || "未命名实体",
-          dataPrimaryKey,
-          dataPrimaryKeyLabel,
-        },
-      ],
+      [key]: selectedRows.map((row) => ({
+        recordKey: buildApplicationInputBindingRecordKey(entityPrimaryKey, row.dataPrimaryKey),
+        entityPrimaryKey,
+        entityDisplayName,
+        dataPrimaryKey: row.dataPrimaryKey,
+        dataPrimaryKeyLabel: row.dataPrimaryKeyLabel.trim(),
+      })),
     });
+  }
+
+  /**
+   * @description GROUP 非 List：将当前草稿选择同步为组内绑定记录（兼容旧调用名）。
+   * @param requestParamKey 完整参数路径。
+   * @param scope GROUP 组键。
+   * @param options.allowMissingDataRow 允许仅绑定实例。
+   */
+  function syncApplicationInputSingleBindingFromDraft(
+    requestParamKey: string,
+    scope?: ApplicationInputBindingScope,
+    options?: { allowMissingDataRow?: boolean },
+  ): void {
+    const key = requestParamKey.trim();
+    if (!key || applicationInputMode.value !== "GROUP") return;
+    const normalized = normalizeApplicationInputBindingScope(scope);
+    if (!normalized.groupKey || normalized.axisParamName) return;
+    syncApplicationInputBindingsFromEntityAndDataRows(key, scope, options);
+  }
+
+  /**
+   * @description 进入「按子表读取规则」：清空子表数据行选择，并将已有/草稿绑定收敛为仅实体主键，供规则作用于实例行。
+   * @param requestParamKey 完整参数路径。
+   * @param scope GROUP 组键或 CARTESIAN 轴候选作用域。
+   */
+  function prepareApplicationListReadRuleEntityBinding(requestParamKey: string, scope?: ApplicationInputBindingScope): void {
+    const key = requestParamKey.trim();
+    if (!key) return;
+    clearApplicationStorageGroupSelectionsForParam(key);
+    syncApplicationStorageGroupSlotsForParam(key);
+    const recordsMap = readApplicationInputBindingRecordsMap(scope);
+    if (recordsMap) {
+      const existing = listApplicationInputBindingRecords(key, scope);
+      if (existing.length > 0) {
+        const first = existing[0];
+        if (first) {
+          writeApplicationInputBindingRecordsMap(scope, {
+            ...recordsMap,
+            [key]: [
+              {
+                recordKey: buildApplicationInputBindingRecordKey(first.entityPrimaryKey, undefined),
+                entityPrimaryKey: first.entityPrimaryKey,
+                entityDisplayName: first.entityDisplayName,
+                dataPrimaryKey: undefined,
+                dataPrimaryKeyLabel: "",
+              },
+            ],
+          });
+        }
+      }
+    }
+    syncApplicationInputBindingsFromEntityAndDataRows(key, scope, { allowMissingDataRow: true });
+    syncApplicationSharedPropertyFormState(key, scope);
   }
 
   /**
@@ -1602,7 +1714,7 @@ export function useBehaviorParameters(
    * @param requestParamKey 完整参数路径。
    * @param scope GROUP 组键或 CARTESIAN 轴候选作用域。
    */
-  function addApplicationInputBindingRecords(requestParamKey: string, scope?: ApplicationInputBindingScope): void {
+  function addApplicationInputBindingRecords(requestParamKey: string, scope?: ApplicationInputBindingScope, options?: { allowMissingDataRow?: boolean }): void {
     configurationError.value = "";
     const key = requestParamKey.trim();
     const recordsMap = readApplicationInputBindingRecordsMap(scope);
@@ -1627,8 +1739,9 @@ export function useBehaviorParameters(
       null;
     const storageGroup = normalizeStorageGroup(inputRow?.storageGroup ?? "");
     const needsDataRow = !isMainStorageGroup(storageGroup) && Boolean(storageGroup);
+    const allowMissingDataRow = allowEmptyDataRow || options?.allowMissingDataRow === true;
     const storagePicker = needsDataRow ? findApplicationStorageGroupPicker(buildApplicationStorageGroupPickerKey(key, storageGroup)) : null;
-    if (needsDataRow && !storagePicker) {
+    if (needsDataRow && !allowMissingDataRow && !storagePicker) {
       reportParameterError(`请先选择参数「${key}」存储分组「${storageGroup}」的数据行`);
       return;
     }
@@ -1643,39 +1756,51 @@ export function useBehaviorParameters(
         reportParameterError(`请先选择「${picker.label || key}」实例`);
         return;
       }
-      let dataPrimaryKey: ApplicationInputBindingRecord["dataPrimaryKey"];
-      let dataPrimaryKeyLabel = "";
-      if (needsDataRow && storagePicker) {
+      const entityPrimaryKey = entity.savedPrimaryKey ?? entity.primaryKey;
+      const entityDisplayName = entity.displayName.trim() || "未命名实体";
+      if (needsDataRow && storagePicker && !allowMissingDataRow) {
         const slot = findApplicationStorageGroupEntitySlot(storagePicker, entity.rowKey);
         if (!slot) {
-          reportParameterError(`请先为实例「${entity.displayName.trim() || "未命名实体"}」选择存储分组「${storageGroup}」的数据行`);
+          reportParameterError(`请先为实例「${entityDisplayName}」选择存储分组「${storageGroup}」的数据行`);
           return;
         }
         if (slot.loading) {
           reportParameterError("请等待数据行列表加载完成后再添加");
           return;
         }
-        if (!slot.selectedDataRow) {
-          if (!allowEmptyDataRow) {
-            reportParameterError(`请先为实例「${slot.entityDisplayName}」选择存储分组「${storageGroup}」的数据行`);
-            return;
-          }
-        } else {
-          dataPrimaryKey = slot.selectedDataRow.dataPrimaryKey;
-          dataPrimaryKeyLabel = slot.selectedDataRow.dataPrimaryKeyLabel.trim();
+        const selectedRows = listApplicationStorageGroupSlotSelectedRows(slot);
+        if (selectedRows.length === 0) {
+          reportParameterError(`请先为实例「${slot.entityDisplayName}」选择存储分组「${storageGroup}」的数据行`);
+          return;
         }
+        for (const dataRow of selectedRows) {
+          const recordKey = buildApplicationInputBindingRecordKey(entityPrimaryKey, dataRow.dataPrimaryKey);
+          if (existingKeys.has(recordKey) || pending.some((item) => item.recordKey === recordKey)) {
+            skippedDuplicate += 1;
+            continue;
+          }
+          pending.push({
+            recordKey,
+            entityPrimaryKey,
+            entityDisplayName,
+            dataPrimaryKey: dataRow.dataPrimaryKey,
+            dataPrimaryKeyLabel: dataRow.dataPrimaryKeyLabel.trim(),
+          });
+        }
+        continue;
       }
-      const recordKey = buildApplicationInputBindingRecordKey(entity.savedPrimaryKey ?? entity.primaryKey, dataPrimaryKey);
+      const dataPrimaryKey: ApplicationInputBindingRecord["dataPrimaryKey"] = undefined;
+      const recordKey = buildApplicationInputBindingRecordKey(entityPrimaryKey, dataPrimaryKey);
       if (existingKeys.has(recordKey) || pending.some((item) => item.recordKey === recordKey)) {
         skippedDuplicate += 1;
         continue;
       }
       pending.push({
         recordKey,
-        entityPrimaryKey: entity.savedPrimaryKey ?? entity.primaryKey,
-        entityDisplayName: entity.displayName.trim() || "未命名实体",
+        entityPrimaryKey,
+        entityDisplayName,
         dataPrimaryKey,
-        dataPrimaryKeyLabel,
+        dataPrimaryKeyLabel: "",
       });
     }
 
@@ -1743,8 +1868,7 @@ export function useBehaviorParameters(
           total: 0,
           page: 1,
           pageSize: 10,
-          selectedRowKey: "",
-          selectedDataRow: null,
+          ...buildApplicationStorageGroupSlotSelectionPatch([]),
         };
       });
       patchApplicationStorageGroupPicker(storagePicker.pickerKey, { entitySlots: nextSlots });
@@ -1785,8 +1909,7 @@ export function useBehaviorParameters(
         error: "",
         rows: [],
         total: 0,
-        selectedRowKey: "",
-        selectedDataRow: null,
+        ...buildApplicationStorageGroupSlotSelectionPatch([]),
       });
       return;
     }
@@ -1808,13 +1931,18 @@ export function useBehaviorParameters(
       const pageData = response.data ?? null;
       const rows = mapOntologyEntityRowDetailPageToDataRows(pageData, picker.storageGroup);
       const latestSlot = findApplicationStorageGroupEntitySlot(findApplicationStorageGroupPicker(key), entityKey);
-      const selectedOnPage = latestSlot?.selectedRowKey ? (rows.find((item) => item.rowKey === latestSlot.selectedRowKey) ?? null) : null;
+      const previousSelected = listApplicationStorageGroupSlotSelectedRows(latestSlot);
+      const optionByKey = new Map(rows.map((item) => [item.rowKey, item]));
+      for (const item of previousSelected) optionByKey.set(item.rowKey, item);
+      const nextSelected = (latestSlot?.selectedRowKeys?.length ? latestSlot.selectedRowKeys : previousSelected.map((item) => item.rowKey))
+        .map((rowKey) => optionByKey.get(rowKey))
+        .filter((item): item is BehaviorTestEntityDataRow => Boolean(item));
       patchApplicationStorageGroupEntitySlot(key, entityKey, {
         loading: false,
         error: "",
         rows,
         total: typeof pageData?.total === "number" ? pageData.total : 0,
-        selectedDataRow: selectedOnPage ?? latestSlot?.selectedDataRow ?? null,
+        ...buildApplicationStorageGroupSlotSelectionPatch(nextSelected),
       });
     } catch (error) {
       if (applicationStorageGroupLoadTokens[tokenKey] !== requestToken) return;
@@ -1839,36 +1967,37 @@ export function useBehaviorParameters(
   }
 
   /**
-   * @description 更新应用行为存储分组数据行下拉选中值。
+   * @description 更新应用行为存储分组数据行下拉选中值（支持多选）。
    * @param pickerKey 选择器键。
    * @param entityRowKey 实体行键。
-   * @param selectedRowKey 选中行键；空串表示清空。
-   * @param bindingScope GROUP 非 List 时同步组内单条绑定。
+   * @param selectedRowKeys 选中行键或键列表；空表示清空。
+   * @param bindingScope GROUP/CARTESIAN 作用域。
    */
   function updateApplicationStorageGroupRowSelection(
     pickerKey: string,
     entityRowKey: string,
-    selectedRowKey: string,
+    selectedRowKeys: string | string[] | null | undefined,
     bindingScope?: ApplicationInputBindingScope,
   ): void {
     const picker = findApplicationStorageGroupPicker(pickerKey);
     const slot = findApplicationStorageGroupEntitySlot(picker, entityRowKey);
     if (!picker || !slot) return;
     const requestParamKey = picker.requestParamKey || picker.paramName;
-    const nextKey = selectedRowKey.trim();
-    if (!nextKey) {
-      patchApplicationStorageGroupEntitySlot(pickerKey, entityRowKey, { selectedRowKey: "", selectedDataRow: null });
-      syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope);
+    const nextKeys = (Array.isArray(selectedRowKeys) ? selectedRowKeys : selectedRowKeys ? [String(selectedRowKeys)] : [])
+      .map((item) => String(item ?? "").trim())
+      .filter(Boolean);
+    if (nextKeys.length === 0) {
+      patchApplicationStorageGroupEntitySlot(pickerKey, entityRowKey, buildApplicationStorageGroupSlotSelectionPatch([]));
+      syncApplicationInputBindingsFromEntityAndDataRows(requestParamKey, bindingScope);
       syncApplicationSharedPropertyFormState(requestParamKey, bindingScope);
       return;
     }
-    const matched =
-      listApplicationStorageGroupSlotOptions(slot).find((item) => item.rowKey === nextKey) ?? slot.rows.find((item) => item.rowKey === nextKey) ?? null;
-    patchApplicationStorageGroupEntitySlot(pickerKey, entityRowKey, {
-      selectedRowKey: nextKey,
-      selectedDataRow: matched,
-    });
-    syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope);
+    const optionByKey = new Map(listApplicationStorageGroupSlotOptions(slot).map((item) => [item.rowKey, item]));
+    for (const row of slot.rows) optionByKey.set(row.rowKey, row);
+    for (const row of listApplicationStorageGroupSlotSelectedRows(slot)) optionByKey.set(row.rowKey, row);
+    const matchedRows = nextKeys.map((rowKey) => optionByKey.get(rowKey)).filter((item): item is BehaviorTestEntityDataRow => Boolean(item));
+    patchApplicationStorageGroupEntitySlot(pickerKey, entityRowKey, buildApplicationStorageGroupSlotSelectionPatch(matchedRows));
+    syncApplicationInputBindingsFromEntityAndDataRows(requestParamKey, bindingScope);
     syncApplicationSharedPropertyFormState(requestParamKey, bindingScope);
   }
 
@@ -1973,7 +2102,6 @@ export function useBehaviorParameters(
           if (skipParamValidation) continue;
           return { ok: false, error: `请先选择「${ontologyPicker.label || paramName}」实例` };
         }
-        let dataPrimaryKey: ApplicationTestParamBindingSelection["dataPrimaryKey"];
         if (needsDataRow && storagePicker) {
           const slot = findApplicationStorageGroupEntitySlot(storagePicker, selectedEntity.rowKey);
           if (!slot) {
@@ -1984,13 +2112,34 @@ export function useBehaviorParameters(
             if (skipParamValidation) continue;
             return { ok: false, error: "请等待数据行列表加载完成后再测试" };
           }
-          if (!slot.selectedDataRow) {
+          const selectedRows = listApplicationStorageGroupSlotSelectedRows(slot);
+          if (selectedRows.length === 0) {
             if (!allowMissingDataPrimaryKeys) {
               return { ok: false, error: `请先为实例「${slot.entityDisplayName}」选择存储分组「${storageGroup}」的数据行` };
             }
-          } else {
-            dataPrimaryKey = slot.selectedDataRow.dataPrimaryKey;
+            selections.push({
+              paramName,
+              requestParamKey,
+              ontologyUniqueIdentifier: ontologyId,
+              entityPrimaryKey: selectedEntity.savedPrimaryKey ?? selectedEntity.primaryKey,
+              storageGroup,
+              dataPrimaryKey: undefined,
+              ...(isOutputSide ? { groupIndex: outputGroupIndex } : {}),
+            });
+            continue;
           }
+          for (const dataRow of selectedRows) {
+            selections.push({
+              paramName,
+              requestParamKey,
+              ontologyUniqueIdentifier: ontologyId,
+              entityPrimaryKey: selectedEntity.savedPrimaryKey ?? selectedEntity.primaryKey,
+              storageGroup,
+              dataPrimaryKey: dataRow.dataPrimaryKey,
+              ...(isOutputSide ? { groupIndex: outputGroupIndex } : {}),
+            });
+          }
+          continue;
         }
         selections.push({
           paramName,
@@ -1998,7 +2147,7 @@ export function useBehaviorParameters(
           ontologyUniqueIdentifier: ontologyId,
           entityPrimaryKey: selectedEntity.savedPrimaryKey ?? selectedEntity.primaryKey,
           storageGroup,
-          dataPrimaryKey,
+          dataPrimaryKey: undefined,
           ...(isOutputSide ? { groupIndex: outputGroupIndex } : {}),
         });
       }
@@ -2130,6 +2279,7 @@ export function useBehaviorParameters(
     selectedRowKeys: string[] | string | null | undefined,
     side?: ApplicationOntologyPickerSide,
     bindingScope?: ApplicationInputBindingScope,
+    options?: { allowMissingDataRow?: boolean },
   ): void {
     const picker = findApplicationOntologyPicker(paramName, side);
     if (!picker) return;
@@ -2139,10 +2289,17 @@ export function useBehaviorParameters(
       .map((item) => String(item ?? "").trim())
       .filter(Boolean)
       .slice(0, 1);
+    const syncOptions = options?.allowMissingDataRow === true ? { allowMissingDataRow: true } : undefined;
+    const inputRow =
+      applicationInputRows.value.find((item) => resolveApplicationRequestParamKey(item) === requestParamKey) ??
+      applicationInputRows.value.find((item) => (item.paramName ?? "").trim() === requestParamKey) ??
+      null;
+    const needsDataRow = Boolean(inputRow && needsApplicationDataRowSelection(inputRow));
     if (nextKeys.length === 0) {
       patchApplicationOntologyPicker(paramName, { selectedRowKeys: [], selectedEntities: [] }, side);
       if (picker.selectionMode === "multiple") clearApplicationStorageGroupSelectionsForParam(requestParamKey);
-      syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope);
+      if (needsDataRow) syncApplicationInputBindingsFromEntityAndDataRows(requestParamKey, bindingScope, syncOptions);
+      else syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope, syncOptions);
       if (!side || side === "input") syncApplicationSharedPropertyFormState(requestParamKey, bindingScope);
       if (side === "output") syncApplicationSharedWritePropertyFormState(paramName);
       return;
@@ -2160,7 +2317,8 @@ export function useBehaviorParameters(
       side,
     );
     if (picker.selectionMode === "multiple") syncApplicationStorageGroupSlotsForParam(requestParamKey);
-    syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope);
+    if (needsDataRow) syncApplicationInputBindingsFromEntityAndDataRows(requestParamKey, bindingScope, syncOptions);
+    else syncApplicationInputSingleBindingFromDraft(requestParamKey, bindingScope, syncOptions);
     if (!side || side === "input") syncApplicationSharedPropertyFormState(requestParamKey, bindingScope);
     if (side === "output") syncApplicationSharedWritePropertyFormState(paramName);
   }
@@ -3095,6 +3253,7 @@ export function useBehaviorParameters(
     addApplicationInputBindingRecords,
     shouldAllowApplicationInputMultiBinding,
     syncApplicationInputSingleBindingFromDraft,
+    syncApplicationInputBindingsFromEntityAndDataRows,
     readApplicationInputSingleBindingEntityRowKey,
     formatApplicationInputBindingRecordsHint,
     listApplicationInputBindingRecords,
@@ -3117,7 +3276,9 @@ export function useBehaviorParameters(
     ensureApplicationCartesianAxesInitialized,
     listApplicationCartesianAxisNames,
     applicationListReadRules,
+    needsApplicationDataRowSelection,
     shouldShowApplicationListReadRuleForm,
+    prepareApplicationListReadRuleEntityBinding,
     findApplicationListReadRuleDraft,
     updateApplicationListReadRuleDraft,
     listApplicationListReadRulePropertyOptions,

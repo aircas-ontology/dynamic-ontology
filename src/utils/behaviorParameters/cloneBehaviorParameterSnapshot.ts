@@ -182,14 +182,24 @@ export function cloneBehaviorParameterSnapshot(snapshot: BehaviorParameterSnapsh
     })),
     storagePickers: snapshot.storagePickers.map((picker) => ({
       ...picker,
-      entitySlots: picker.entitySlots.map((slot) => ({
-        ...slot,
-        loading: false,
-        error: "",
-        entityPrimaryKey: structuredClone(toRaw(slot.entityPrimaryKey)),
-        rows: slot.rows.map((row) => ({ ...row, dataPrimaryKey: structuredClone(toRaw(row.dataPrimaryKey)) })),
-        selectedDataRow: slot.selectedDataRow ? { ...slot.selectedDataRow, dataPrimaryKey: structuredClone(toRaw(slot.selectedDataRow.dataPrimaryKey)) } : null,
-      })),
+      entitySlots: picker.entitySlots.map((slot) => {
+        const selectedDataRows = (
+          Array.isArray(slot.selectedDataRows) && slot.selectedDataRows.length > 0 ? slot.selectedDataRows : slot.selectedDataRow ? [slot.selectedDataRow] : []
+        ).map((row) => ({ ...row, dataPrimaryKey: structuredClone(toRaw(row.dataPrimaryKey)) }));
+        const selectedRowKeys =
+          Array.isArray(slot.selectedRowKeys) && slot.selectedRowKeys.length > 0 ? [...slot.selectedRowKeys] : selectedDataRows.map((row) => row.rowKey);
+        return {
+          ...slot,
+          loading: false,
+          error: "",
+          entityPrimaryKey: structuredClone(toRaw(slot.entityPrimaryKey)),
+          rows: slot.rows.map((row) => ({ ...row, dataPrimaryKey: structuredClone(toRaw(row.dataPrimaryKey)) })),
+          selectedRowKeys,
+          selectedDataRows,
+          selectedRowKey: selectedRowKeys[0] ?? "",
+          selectedDataRow: selectedDataRows[0] ? { ...selectedDataRows[0] } : null,
+        };
+      }),
     })),
     fromEntities: snapshot.fromEntities.map(cloneEntityRow),
     toEntities: snapshot.toEntities.map(cloneEntityRow),

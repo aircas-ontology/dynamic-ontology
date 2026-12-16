@@ -2536,7 +2536,7 @@ test("application behavior parameter config exposes OBJECT mode and listReadRule
     /applicationInputMode === 'OBJECT'[\s\S]*:flatten-list-groups="true"|ariaLabel="OBJECT 行为入参列表"[\s\S]*:flatten-list-groups="true"/,
   );
   assert.match(configSource, /object-mode|objectMode/);
-  assert.match(leafSource, /shouldShowApplicationListReadRuleForm/);
+  assert.match(leafSource, /needsApplicationDataRowSelection/);
   assert.match(leafSource, /子表读取规则/);
   assert.match(leafSource, /updateApplicationListReadRuleDraft/);
   assert.match(leafSource, /el-option label="DESC" value="DESC"/);
@@ -2545,12 +2545,49 @@ test("application behavior parameter config exposes OBJECT mode and listReadRule
   assert.match(composableSource, /inputMode: "OBJECT"/);
   assert.match(composableSource, /listReadRules/);
   assert.match(composableSource, /collectApplicationListReadRulesForRequest/);
+  assert.match(composableSource, /shouldShowApplicationListReadRuleForm/);
   assert.match(composableSource, /draft\.sort === "DESC" \? "DESC" : "ASC"/);
   assert.doesNotMatch(configSource, /对象模式将自动遍历关系两端全部实例，无需手动选择/);
   assert.match(configSource, /applicationInputMode === 'OBJECT'[\s\S]*updateApplicationCartesianFromSelection[\s\S]*updateApplicationCartesianToSelection/);
   assert.match(composableSource, /请至少选择关系 From 或 To 一端实例/);
   assert.match(composableSource, /请至少选择第 \$\{index \+ 1\} 组关系 From 或 To 一端实例/);
   assert.match(composableSource, /selectedFromEntityRows\.value\.length > 0 \|\| selectedToEntityRows\.value\.length > 0/);
+});
+
+test("application behavior input leaf switches manual binding and listReadRules with tabs", () => {
+  const leafSource = readSource("../src/components/BehaviorParameterConfig/BehaviorApplicationInputLeaf.vue");
+  const composableSource = readSource("../src/composables/behavior/useBehaviorParameters.ts");
+  assert.match(leafSource, /el-tabs/);
+  assert.match(leafSource, /el-tab-pane/);
+  assert.match(leafSource, /手动选择实例与行/);
+  assert.doesNotMatch(leafSource, /label="手动选择实例"/);
+  assert.match(leafSource, /按子表读取规则/);
+  assert.match(leafSource, /bindingInputTab/);
+  assert.match(leafSource, /needsApplicationDataRowSelection\(leafRow\)/);
+  assert.match(leafSource, /name="manual"/);
+  assert.match(leafSource, /name="list-read-rule"/);
+  assert.match(leafSource, /prepareApplicationListReadRuleEntityBinding/);
+  assert.match(leafSource, /allowMissingDataRow:\s*true/);
+  assert.match(leafSource, /multiple/);
+  assert.match(leafSource, /selectedRowKeys/);
+  assert.doesNotMatch(leafSource, /collapse-tags/);
+  assert.match(leafSource, /behavior-test-dialog__entity-select--multi/);
+  assert.match(leafSource, /shouldAllowApplicationInputMultiBinding\(leafRow\)\s*&&\s*!controller\.needsApplicationDataRowSelection\(leafRow\)/);
+  assert.match(leafSource, /updateApplicationOntologyEntitySelection[\s\S]*el-tabs[\s\S]*手动选择实例与行/);
+  assert.match(
+    leafSource,
+    /bindingInputTab === 'list-read-rule'[\s\S]*findApplicationOntologyPicker|findApplicationOntologyPicker[\s\S]*bindingInputTab === 'list-read-rule'/,
+  );
+  assert.match(
+    leafSource,
+    /bindingInputTab === 'manual'[\s\S]*findApplicationStorageGroupPickerForRow|findApplicationStorageGroupPickerForRow[\s\S]*bindingInputTab === 'manual'/,
+  );
+  assert.match(composableSource, /prepareApplicationListReadRuleEntityBinding/);
+  assert.match(composableSource, /allowMissingDataRow/);
+  assert.match(composableSource, /needsApplicationDataRowSelection/);
+  assert.match(composableSource, /syncApplicationInputBindingsFromEntityAndDataRows/);
+  assert.match(composableSource, /selectedRowKeys/);
+  assert.match(composableSource, /selectedDataRows/);
 });
 
 test("application behavior test merges shared property entity and listReadRule forms under one object", () => {
@@ -2570,7 +2607,7 @@ test("application behavior test merges shared property entity and listReadRule f
   assert.match(leafSource, /共用/);
   assert.match(
     leafSource,
-    /isApplicationSharedPropertyFormLeader\(leafRow\)[\s\S]*shouldShowApplicationListReadRuleForm|shouldShowApplicationListReadRuleForm[\s\S]*isApplicationSharedPropertyFormLeader\(leafRow\)/,
+    /isApplicationSharedPropertyFormLeader\(leafRow\)[\s\S]*needsApplicationDataRowSelection|needsApplicationDataRowSelection[\s\S]*isApplicationSharedPropertyFormLeader\(leafRow\)/,
   );
   assert.match(composableSource, /updateApplicationOntologyEntitySelection[\s\S]*syncApplicationSharedPropertyFormState/);
   assert.match(composableSource, /updateApplicationStorageGroupRowSelection[\s\S]*syncApplicationSharedPropertyFormState/);

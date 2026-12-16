@@ -31,6 +31,8 @@ test("import ontologies api posts the file as multipart form data to the prefixe
   assert.match(fn[0], /formData\.append\("file", params\.file\)/);
   assert.match(fn[0], /data:\s*formData/);
   assert.match(fn[0], /Content-Type.*multipart\/form-data/);
+  assert.match(fn[0], /timeout:\s*msPerDay/);
+  assert.match(apiSource, /import \{ msPerDay \} from "@\/utils\/constants"/);
   assert.match(apiSource, /import type \{[\s\S]*ImportOntologiesData[\s\S]*ImportOntologiesParams[\s\S]*\} from "@\/types"/);
 });
 

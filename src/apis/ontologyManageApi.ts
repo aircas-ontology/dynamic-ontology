@@ -42,6 +42,7 @@ import type {
   UploadOntologyThumbnailData,
   UploadOntologyThumbnailParams,
 } from "@/types";
+import { msPerDay } from "@/utils/constants";
 import { request, requestFull, RequestError } from "@/utils/request";
 
 /**
@@ -148,6 +149,7 @@ export function postImportOntologySpaceInterface(params: ImportOntologySpacePara
     method: "post",
     data: formData,
     headers: { "Content-Type": "multipart/form-data" },
+    timeout: msPerDay,
   });
 }
 
@@ -283,6 +285,7 @@ export async function getExportOntologySpaceInterface(params: ExportOntologySpac
     method: "get",
     params,
     responseType: "blob",
+    timeout: msPerDay,
   });
   if (!(response.data instanceof Blob)) {
     throw new RequestError("导出失败，请重试。");

@@ -10,12 +10,14 @@ const readSource = (relativePath) => {
 
 test("ontology space list api issues a GET to the manage domain space uri with the typed response contract", () => {
   const apiSource = readSource("../src/apis/ontologyManageApi.ts");
-  assert.match(apiSource, /export function getOntologySpaceListInterface\(params: \{ type: number \}\): Promise<ApiResponse<OntologySpaceListData>>/);
-  assert.match(apiSource, /request<OntologySpaceListData>\(\{/);
-  assert.match(apiSource, /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/space"/);
-  assert.match(apiSource, /method:\s*"get"/);
-  assert.doesNotMatch(apiSource, /timeout:/);
-  assert.doesNotMatch(apiSource, /requestTimeoutMs/);
+  const fn = apiSource.match(/export function getOntologySpaceListInterface[\s\S]*?\n\}/);
+  assert.ok(fn, "missing ontology space list interface");
+  assert.match(fn[0], /Promise<ApiResponse<OntologySpaceListData>>/);
+  assert.match(fn[0], /request<OntologySpaceListData>\(\{/);
+  assert.match(fn[0], /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/space"/);
+  assert.match(fn[0], /method:\s*"get"/);
+  assert.doesNotMatch(fn[0], /timeout:/);
+  assert.doesNotMatch(fn[0], /requestTimeoutMs/);
   assert.match(apiSource, /import type \{[\s\S]*OntologySpaceListData[\s\S]*\} from "@\/types"/);
   assert.match(apiSource, /@description/);
   assert.doesNotMatch(apiSource, /LOGIN_URL/);

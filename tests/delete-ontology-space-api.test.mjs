@@ -20,11 +20,13 @@ test("delete ontology space api types follow the contract spaceId only", () => {
 
 test("delete ontology space api issues a DELETE to the manage domain space uri with path param", () => {
   const apiSource = readSource("../src/apis/ontologyManageApi.ts");
-  assert.match(apiSource, /export function deleteOntologySpaceInterface\(params: DeleteOntologySpaceParams\): Promise<ApiResponse<DeleteOntologySpaceData>>/);
-  assert.match(apiSource, /request<DeleteOntologySpaceData>\(\{/);
-  assert.match(apiSource, /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/space\/" \+ params\.spaceId/);
-  assert.match(apiSource, /method:\s*"delete"/);
-  assert.doesNotMatch(apiSource, /timeout:/);
+  const fn = apiSource.match(/export function deleteOntologySpaceInterface[\s\S]*?\n\}/);
+  assert.ok(fn, "missing delete ontology space interface");
+  assert.match(fn[0], /Promise<ApiResponse<DeleteOntologySpaceData>>/);
+  assert.match(fn[0], /request<DeleteOntologySpaceData>\(\{/);
+  assert.match(fn[0], /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL \+ "\/ontology\/space\/" \+ params\.spaceId/);
+  assert.match(fn[0], /method:\s*"delete"/);
+  assert.doesNotMatch(fn[0], /timeout:/);
   assert.match(apiSource, /import type \{[\s\S]*DeleteOntologySpaceData[\s\S]*\} from "@\/types"/);
   assert.match(apiSource, /@description/);
 });

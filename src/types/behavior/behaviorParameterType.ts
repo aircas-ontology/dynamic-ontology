@@ -125,7 +125,13 @@ export interface ApplicationStorageGroupEntitySlot {
   total: number;
   page: number;
   pageSize: number;
+  /** 多选数据行键；单实例可对应多行。 */
+  selectedRowKeys: string[];
+  /** 多选数据行；与 selectedRowKeys 对齐。 */
+  selectedDataRows: BehaviorTestEntityDataRow[];
+  /** 兼容字段：等同 selectedRowKeys[0]。 */
   selectedRowKey: string;
+  /** 兼容字段：等同 selectedDataRows[0]。 */
   selectedDataRow: BehaviorTestEntityDataRow | null;
 }
 

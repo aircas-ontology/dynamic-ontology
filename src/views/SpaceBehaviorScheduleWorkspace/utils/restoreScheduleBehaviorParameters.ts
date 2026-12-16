@@ -1,6 +1,7 @@
 import type { useBehaviorParameters } from "@/composables/behavior/useBehaviorParameters";
 import type {
   ApplicationInputBindingRecord,
+  ApplicationStorageGroupEntitySlot,
   BehaviorParameterSnapshot,
   BehaviorTestEntityRow,
   TestOntologyActionEntityBinding,
@@ -153,16 +154,28 @@ export function restoreScheduleBehaviorParameters(
         : outputBinding
           ? [outputBinding]
           : [];
-    const selected = bindings.map((binding) => resolveSavedEntity(binding.entityPrimaryKey, [...picker.rows, ...picker.selectedEntities]));
+    const selectedRaw = bindings.map((binding) => resolveSavedEntity(binding.entityPrimaryKey, [...picker.rows, ...picker.selectedEntities]));
+    const selected: BehaviorTestEntityRow[] = [];
+    const seenEntityRowKeys = new Set<string>();
+    for (const entity of selectedRaw) {
+      if (seenEntityRowKeys.has(entity.rowKey)) continue;
+      seenEntityRowKeys.add(entity.rowKey);
+      selected.push(entity);
+    }
     snapshot.ontologyPickers.push({ ...picker, selectedEntities: selected, selectedRowKeys: selected.map((row) => row.rowKey) });
     if (picker.selectionMode === "multiple") {
       const inputRow = controller.applicationInputRows.value.find((row) => row.paramName === picker.paramName);
-      const records: ApplicationInputBindingRecord[] = bindings.map((binding, index) => {
+      const records: ApplicationInputBindingRecord[] = bindings.map((binding) => {
         const dataPrimaryKey = binding.dataPrimaryKeys?.[inputRow?.storageGroup ?? ""];
+        const matched =
+          selected.find((item) => (item.savedPrimaryKey ?? item.primaryKey) === binding.entityPrimaryKey) ??
+          selected.find(
+            (item) => controller.formatPrimaryKeyLabel(item.savedPrimaryKey ?? item.primaryKey) === controller.formatPrimaryKeyLabel(binding.entityPrimaryKey),
+          );
         return {
           recordKey: controller.buildApplicationInputBindingRecordKey(binding.entityPrimaryKey, dataPrimaryKey),
           entityPrimaryKey: binding.entityPrimaryKey,
-          entityDisplayName: selected[index]?.displayName || controller.formatPrimaryKeyLabel(binding.entityPrimaryKey),
+          entityDisplayName: matched?.displayName || controller.formatPrimaryKeyLabel(binding.entityPrimaryKey),
           dataPrimaryKey,
           dataPrimaryKeyLabel: dataPrimaryKey === undefined ? "" : controller.formatPrimaryKeyLabel(dataPrimaryKey),
         };
@@ -178,28 +191,54 @@ export function restoreScheduleBehaviorParameters(
     const bindings = flattenInputParamBindings(
       (request.inputParams?.[picker.paramName] as TestOntologyActionEntityBinding[] | TestOntologyActionEntityBinding[][] | undefined) ?? [],
     );
-    snapshot.storagePickers.push({
-      ...picker,
-      entitySlots: bindings.map((binding, index) => {
-        const dataKey = binding.dataPrimaryKeys?.[picker.storageGroup];
-        const label = dataKey === undefined ? "" : controller.formatPrimaryKeyLabel(dataKey);
-        return {
-          entityRowKey: selected[index]?.rowKey || controller.formatPrimaryKeyLabel(binding.entityPrimaryKey),
+    const slotsByEntityRowKey = new Map<string, ApplicationStorageGroupEntitySlot>();
+    for (const binding of bindings) {
+      const matched =
+        selected.find((item) => (item.savedPrimaryKey ?? item.primaryKey) === binding.entityPrimaryKey) ??
+        selected.find(
+          (item) => controller.formatPrimaryKeyLabel(item.savedPrimaryKey ?? item.primaryKey) === controller.formatPrimaryKeyLabel(binding.entityPrimaryKey),
+        );
+      const entityRowKey = matched?.rowKey || controller.formatPrimaryKeyLabel(binding.entityPrimaryKey);
+      let slot = slotsByEntityRowKey.get(entityRowKey);
+      if (!slot) {
+        slot = {
+          entityRowKey,
           entityPrimaryKey: binding.entityPrimaryKey,
-          entityDisplayName: selected[index]?.displayName || "",
+          entityDisplayName: matched?.displayName || "",
           loading: false,
           error: "",
           rows: [],
           total: 0,
           page: 1,
           pageSize: 10,
-          selectedRowKey: label,
-          selectedDataRow:
-            dataKey === undefined
-              ? null
-              : { rowKey: label, storageGroup: picker.storageGroup, dataPrimaryKey: dataKey, dataPrimaryKeyLabel: label, propertySummary: "" },
+          selectedRowKeys: [],
+          selectedDataRows: [],
+          selectedRowKey: "",
+          selectedDataRow: null,
         };
-      }),
+        slotsByEntityRowKey.set(entityRowKey, slot);
+      }
+      const dataKey = binding.dataPrimaryKeys?.[picker.storageGroup];
+      if (dataKey === undefined) continue;
+      const label = controller.formatPrimaryKeyLabel(dataKey);
+      if (!label || slot.selectedRowKeys.includes(label)) continue;
+      const dataRow = {
+        rowKey: label,
+        storageGroup: picker.storageGroup,
+        dataPrimaryKey: dataKey,
+        dataPrimaryKeyLabel: label,
+        propertySummary: "",
+      };
+      slot.selectedRowKeys.push(label);
+      slot.selectedDataRows.push(dataRow);
+      if (!slot.selectedRowKey) {
+        slot.selectedRowKey = label;
+        slot.selectedDataRow = dataRow;
+      }
+    }
+    snapshot.storagePickers.push({
+      ...picker,
+      entitySlots: Array.from(slotsByEntityRowKey.values()),
     });
   }
   const linkEntityPrimaryKeys =
