@@ -33,6 +33,7 @@ const DOMAIN_CONFIG = {
 
   SHOW_STANDARD_CONTENT: true, // false 时隐藏韧性标准应用数、属性填充率、标准应用情况
 
-  AGENT_SCOPE_URL: "http://172.16.18.181:18080/", // Agent iframe 地址
+  // AGENT_SCOPE_URL: "http://172.16.18.181:18080/", // Agent iframe 地址
+  AGENT_SCOPE_URL: "http://localhost:5173/", // Agent iframe 地址
   AGENT_SCOPE_SERVE: "http://172.16.18.181:18000/", // Agent 服务 地址
 };

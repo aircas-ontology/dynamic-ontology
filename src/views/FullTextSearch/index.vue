@@ -1,6 +1,6 @@
 <template>
   <div class="full-text-search">
-    <OntologyGlobalSearchField placement="page" ariaLabel="全文检索" placeholder="检索空间、对象、实例、属性..." />
+    <OntologyGlobalSearchField placement="page" ariaLabel="全文检索" placeholder="检索空间、对象、关系、实例、属性..." />
   </div>
 </template>
 

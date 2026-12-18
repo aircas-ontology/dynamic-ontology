@@ -66,6 +66,9 @@ test("sidebar opens a draggable resizable embed panel from a bottom launcher but
   assert.match(navigation, /<iframe\b[^>]*class="navigation-menu__embed-frame"/);
   assert.match(navigation, /function resolveSidebarEmbedUrl/);
   assert.match(navigation, /buildAgentScopeEmbedUrl\(DOMAIN_CONFIG,\s*\{[\s\S]*?username: getLoginUsername\(\)[\s\S]*?accessToken: getAccessTokenHeader\(\)/);
+  assert.match(navigation, /parentOrigin: window\.location\.origin/);
+  assert.match(navigation, /searchAndOpenOntologyKeyword/);
+  assert.match(navigation, /ONTOLOGY_ASSISTANT_SEARCH_MESSAGE/);
   assert.match(navigation, /getAccessTokenHeader/);
   assert.match(navigation, /sidebarEmbedUrl\.value = resolveSidebarEmbedUrl\(\)/);
   assert.match(navigation, /getLoginUsername/);

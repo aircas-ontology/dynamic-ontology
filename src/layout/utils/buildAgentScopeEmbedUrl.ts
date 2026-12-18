@@ -12,6 +12,23 @@ export interface AgentScopeEmbedOptions {
   username?: string | null;
   /** 系统请求头 access-token 的值，写入 token 查询参数。 */
   accessToken?: string | null;
+  /** 宿主页面源，写入 parent 查询参数，供 iframe 回传跳转消息。 */
+  parentOrigin?: string | null;
+}
+
+/**
+ * @description 把宿主地址收成 origin，避免把路径写进 postMessage 的目标源。
+ * @param value 调用方传入的宿主地址。
+ * @returns 合法 origin；缺失或非法时返回空串。
+ */
+function readEmbedParentOrigin(value: string | null | undefined): string {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) return "";
+  try {
+    return new URL(text).origin;
+  } catch {
+    return "";
+  }
 }
 
 /**
@@ -28,9 +45,11 @@ export function buildAgentScopeEmbedUrl(config: AgentScopeEmbedConfig, options: 
     const user = typeof options.username === "string" ? options.username.trim() : "";
     const server = typeof config.AGENT_SCOPE_SERVE === "string" ? config.AGENT_SCOPE_SERVE.trim() : "";
     const accessToken = typeof options.accessToken === "string" ? options.accessToken.trim() : "";
+    const parentOrigin = readEmbedParentOrigin(options.parentOrigin);
     if (user) url.searchParams.set("user", user);
     if (server) url.searchParams.set("server", server);
     if (accessToken) url.searchParams.set("token", accessToken);
+    if (parentOrigin) url.searchParams.set("parent", parentOrigin);
     return url.toString();
   } catch {
     return "";

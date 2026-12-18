@@ -6,7 +6,7 @@
       <span class="header-bar__version">{{ version }}</span>
     </div>
     <div v-if="showHeaderSearch" class="header-bar__search">
-      <OntologyGlobalSearchField placement="overlay" ariaLabel="全局搜索" placeholder="检索空间、对象、实例、属性..." />
+      <OntologyGlobalSearchField placement="overlay" ariaLabel="全局搜索" placeholder="检索空间、对象、关系、实例、属性..." />
     </div>
     <div class="header-bar__tools">
       <button type="button" class="header-bar__tool" :aria-label="dark ? '切换浅色主题' : '切换深色主题'" @click="toggleTheme">

@@ -32,6 +32,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { Search } from "@element-plus/icons-vue";
 
 import { useOntologyGlobalSearch } from "@/composables/ontology/useOntologyGlobalSearch";
@@ -47,11 +48,12 @@ const props = withDefaults(
   }>(),
   {
     placement: "page",
-    placeholder: "检索空间、对象、实例、属性...",
+    placeholder: "检索空间、对象、关系、实例、属性...",
     ariaLabel: "全文检索",
   },
 );
 
+const route = useRoute();
 const { keyword, searchType, results, status, errorMessage, searchOntologyGlobal, clearOntologyGlobalSearch, openOntologyGlobalSearchItem } =
   useOntologyGlobalSearch();
 
@@ -124,6 +126,20 @@ function handleDocumentPointerDown(event: MouseEvent): void {
     overlayVisible.value = false;
   }
 }
+
+watch(
+  () => [route.query.keyword, route.query.searchType],
+  async () => {
+    if (props.placement !== "page") return;
+    const queryKeyword = typeof route.query.keyword === "string" ? route.query.keyword.trim() : "";
+    if (!queryKeyword) return;
+    keyword.value = queryKeyword;
+    const typeCode = Number(route.query.searchType);
+    searchType.value = typeCode === 1 || typeCode === 2 || typeCode === 3 || typeCode === 4 || typeCode === 5 ? typeCode : "";
+    await searchOntologyGlobal();
+  },
+  { immediate: true },
+);
 
 watch(status, (next) => {
   if (props.placement === "overlay" && next !== "idle" && keyword.value.trim()) {

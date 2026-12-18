@@ -4,6 +4,7 @@ import { ElMessage } from "element-plus";
 
 import { postOntologyGlobalSearchInterface } from "@/apis";
 import type { OntologyGlobalSearchItem, OntologyGlobalSearchTypeCode } from "@/types";
+import { ontologySearchTypeCode, pickOntologyGlobalSearchHit } from "@/utils/pickOntologyGlobalSearchHit";
 import {
   resolveOntologyGlobalSearchInstanceRoute,
   resolveOntologyGlobalSearchObjectRoute,
@@ -105,6 +106,48 @@ export function useOntologyGlobalSearch() {
     return true;
   }
 
+  /**
+   * @description 用全文检索按名称和类型查找，唯一同名结果则跳转，多条则打开全文检索页。
+   * @param keyword 点击的名称。
+   * @param typeLabel 空间、对象、关系、属性或实例。
+   */
+  async function searchAndOpenOntologyKeyword(keyword: string, typeLabel: string): Promise<void> {
+    const trimmed = keyword.trim();
+    if (!trimmed) return;
+    const searchType = ontologySearchTypeCode(typeLabel);
+    try {
+      const response = await postOntologyGlobalSearchInterface({
+        keyword: trimmed,
+        ...(searchType !== undefined ? { searchType } : {}),
+        sizs: 20,
+      });
+      if (response.code !== 200) {
+        ElMessage.error(response.message.trim() || "检索失败，请稍后重试。");
+        return;
+      }
+      const list = Array.isArray(response.data) ? response.data : [];
+      const picked = pickOntologyGlobalSearchHit(list, trimmed, typeLabel);
+      if (picked.status === "one") {
+        await openOntologyGlobalSearchItem(picked.item);
+        return;
+      }
+      if (picked.status === "many") {
+        ElMessage.info(`「${trimmed}」有 ${picked.count} 条同名结果，请在全文检索中选择`);
+        await router.push({
+          name: "FullTextSearch",
+          query: {
+            keyword: trimmed,
+            ...(searchType !== undefined ? { searchType: String(searchType) } : {}),
+          },
+        });
+        return;
+      }
+      ElMessage.info(`未找到与「${trimmed}」完全同名的${typeLabel || "结果"}`);
+    } catch (cause: unknown) {
+      ElMessage.error(cause instanceof Error && cause.message.trim() ? cause.message : "检索失败，请稍后重试。");
+    }
+  }
+
   return {
     keyword,
     searchType,
@@ -114,5 +157,6 @@ export function useOntologyGlobalSearch() {
     searchOntologyGlobal,
     clearOntologyGlobalSearch,
     openOntologyGlobalSearchItem,
+    searchAndOpenOntologyKeyword,
   };
 }

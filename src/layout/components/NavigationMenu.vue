@@ -71,7 +71,14 @@
           </div>
         </header>
         <div class="navigation-menu__embed-body">
-          <iframe v-if="sidebarEmbedUrl" class="navigation-menu__embed-frame" :src="sidebarEmbedUrl" title="本体助手" referrerpolicy="no-referrer" />
+          <iframe
+            v-if="sidebarEmbedUrl"
+            ref="embedFrameRef"
+            class="navigation-menu__embed-frame"
+            :src="sidebarEmbedUrl"
+            title="本体助手"
+            referrerpolicy="no-referrer"
+          />
           <div v-if="embedInteracting" class="navigation-menu__embed-shield" aria-hidden="true" />
         </div>
         <button type="button" class="navigation-menu__embed-resize" aria-label="调整本体助手大小" @pointerdown.stop="startEmbedResize" />
@@ -81,16 +88,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { Box, Close, Collection, Document, Expand, Files, Fold, Minus, Monitor, Search } from "@element-plus/icons-vue";
+import { useOntologyGlobalSearch } from "@/composables/ontology/useOntologyGlobalSearch";
 import { getAccessTokenHeader, getLoginUsername } from "@/utils/authToken";
 import { buildAgentScopeEmbedUrl } from "../utils/buildAgentScopeEmbedUrl";
+import { ONTOLOGY_ASSISTANT_SEARCH_MESSAGE, parseOntologyAssistantSearchRequest } from "../utils/parseOntologyAssistantSearchItem";
 
 const EMBED_MIN_WIDTH = 480;
 const EMBED_MIN_HEIGHT = 320;
 const collapsed = defineModel<boolean>("collapsed", { default: true });
 const route = useRoute();
+const { searchAndOpenOntologyKeyword } = useOntologyGlobalSearch();
+const embedFrameRef = ref<HTMLIFrameElement | null>(null);
 
 /** 打开面板时按 DOMAIN_CONFIG 与当前登录用户拼装的本体助手 iframe 地址。 */
 const sidebarEmbedUrl = ref("");
@@ -162,7 +173,37 @@ function resolveSidebarEmbedUrl(): string {
   return buildAgentScopeEmbedUrl(DOMAIN_CONFIG, {
     username: getLoginUsername(),
     accessToken: getAccessTokenHeader(),
+    parentOrigin: window.location.origin,
   });
+}
+
+/**
+ * @description 读取本体助手页面源，用于校验 postMessage 来源。
+ * @returns 助手 origin；地址缺失或非法时返回空串。
+ */
+function resolveAssistantOrigin(): string {
+  const base = typeof DOMAIN_CONFIG.AGENT_SCOPE_URL === "string" ? DOMAIN_CONFIG.AGENT_SCOPE_URL.trim() : "";
+  if (!base) return "";
+  try {
+    return new URL(base).origin;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * @description 接收助手结果点击，按名称和类型走全文检索后再跳转。
+ * @param event 来自 iframe 的消息。
+ */
+function handleAssistantMessage(event: MessageEvent): void {
+  const origin = resolveAssistantOrigin();
+  const frame = embedFrameRef.value;
+  if (!origin || event.origin !== origin || !frame || event.source !== frame.contentWindow) return;
+  const data = event.data as { type?: unknown; item?: unknown } | null;
+  if (!data || data.type !== ONTOLOGY_ASSISTANT_SEARCH_MESSAGE) return;
+  const request = parseOntologyAssistantSearchRequest(data.item ?? data);
+  if (!request) return;
+  void searchAndOpenOntologyKeyword(request.keyword, request.searchType);
 }
 
 /** @description 打开或恢复嵌入面板；已打开时保持可见。 */
@@ -273,7 +314,12 @@ function stopEmbedInteraction(): void {
   window.removeEventListener("pointercancel", handleEmbedPointerUp);
 }
 
+onMounted(() => {
+  window.addEventListener("message", handleAssistantMessage);
+});
+
 onBeforeUnmount(() => {
+  window.removeEventListener("message", handleAssistantMessage);
   stopEmbedInteraction();
 });
 </script>
