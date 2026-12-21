@@ -9,6 +9,7 @@
       </section>
       <AiAssistantDrawer v-if="!isEmbedded" v-model="assistantVisible" />
     </div>
+    <OntologyAssistantLauncher v-if="!isEmbedded" />
   </div>
 </template>
 <script setup lang="ts">
@@ -18,6 +19,7 @@ import HeaderBar from "./components/HeaderBar.vue";
 import NavigationMenu from "./components/NavigationMenu.vue";
 import BreadcrumbBar from "./components/BreadcrumbBar.vue";
 import AiAssistantDrawer from "./components/AiAssistantDrawer.vue";
+import OntologyAssistantLauncher from "./components/OntologyAssistantLauncher.vue";
 const collapsed = ref(true);
 /** 侧栏入口已改为嵌入页；抽屉保留但不从导航打开。 */
 const assistantVisible = ref(false);

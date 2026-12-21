@@ -110,10 +110,11 @@ export function useOntologyGlobalSearch() {
    * @description 用全文检索按名称和类型查找，唯一同名结果则跳转，多条则打开全文检索页。
    * @param keyword 点击的名称。
    * @param typeLabel 空间、对象、关系、属性或实例。
+   * @returns 是否已跳进空间、对象、实例、属性或关系页面。
    */
-  async function searchAndOpenOntologyKeyword(keyword: string, typeLabel: string): Promise<void> {
+  async function searchAndOpenOntologyKeyword(keyword: string, typeLabel: string): Promise<boolean> {
     const trimmed = keyword.trim();
-    if (!trimmed) return;
+    if (!trimmed) return false;
     const searchType = ontologySearchTypeCode(typeLabel);
     try {
       const response = await postOntologyGlobalSearchInterface({
@@ -123,13 +124,12 @@ export function useOntologyGlobalSearch() {
       });
       if (response.code !== 200) {
         ElMessage.error(response.message.trim() || "检索失败，请稍后重试。");
-        return;
+        return false;
       }
       const list = Array.isArray(response.data) ? response.data : [];
       const picked = pickOntologyGlobalSearchHit(list, trimmed, typeLabel);
       if (picked.status === "one") {
-        await openOntologyGlobalSearchItem(picked.item);
-        return;
+        return openOntologyGlobalSearchItem(picked.item);
       }
       if (picked.status === "many") {
         ElMessage.info(`「${trimmed}」有 ${picked.count} 条同名结果，请在全文检索中选择`);
@@ -140,12 +140,13 @@ export function useOntologyGlobalSearch() {
             ...(searchType !== undefined ? { searchType: String(searchType) } : {}),
           },
         });
-        return;
+        return false;
       }
       ElMessage.info(`未找到与「${trimmed}」完全同名的${typeLabel || "结果"}`);
     } catch (cause: unknown) {
       ElMessage.error(cause instanceof Error && cause.message.trim() ? cause.message : "检索失败，请稍后重试。");
     }
+    return false;
   }
 
   return {
