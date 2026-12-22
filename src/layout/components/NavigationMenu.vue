@@ -37,16 +37,23 @@
         <el-icon><Document /></el-icon>
         <template #title>应用管理</template>
       </el-menu-item>
+      <el-menu-item v-if="showUserPermissionMenu" index="/workspace/user-permission" :route="{ name: 'UserPermission' }">
+        <el-icon><User /></el-icon>
+        <template #title>用户权限</template>
+      </el-menu-item>
     </el-menu>
   </aside>
 </template>
 
 <script setup lang="ts">
 import { useRoute } from "vue-router";
-import { Box, Collection, Document, Expand, Files, Fold, Monitor, Search } from "@element-plus/icons-vue";
+import { Box, Collection, Document, Expand, Files, Fold, Monitor, Search, User } from "@element-plus/icons-vue";
+import { getLoginUsername } from "@/utils/authToken";
+import { isUserPermissionAdmin } from "@/utils/userPermissionAdmin";
 
 const collapsed = defineModel<boolean>("collapsed", { default: true });
 const route = useRoute();
+const showUserPermissionMenu = isUserPermissionAdmin(getLoginUsername());
 </script>
 
 <style scoped lang="scss">

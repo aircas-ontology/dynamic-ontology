@@ -21,9 +21,9 @@
         </el-icon>
       </button>
       <el-dropdown trigger="click" @command="logoutCurrentSession">
-        <button type="button" class="header-bar__user" aria-label="访客菜单">
+        <button type="button" class="header-bar__user" aria-label="用户菜单">
           <el-icon :size="20"><UserFilled /></el-icon>
-          <span>访客</span>
+          <span :title="displayUsername">{{ displayUsername }}</span>
         </button>
         <template #dropdown>
           <el-dropdown-menu>
@@ -42,12 +42,22 @@ import { useRoute, useRouter } from "vue-router";
 import { Bell, Moon, Sunny, UserFilled } from "@element-plus/icons-vue";
 import OntologyGlobalSearchField from "@/components/OntologyGlobalSearchField/OntologyGlobalSearchField.vue";
 import { LOGIN_ROUTE_NAME } from "@/router/authGuard";
-import { clearLoginToken } from "@/utils/authToken";
+import { clearLoginToken, getLoginUsername } from "@/utils/authToken";
 
 const version = SYSTEM_CONFIG.version;
 const route = useRoute();
 const router = useRouter();
 const { isDark: dark, toggleTheme } = useDocumentTheme();
+
+/**
+ * @description 读取当前登录用户名用于顶栏展示；会话中无用户名时回退为访客。
+ * @returns 展示用用户名。
+ */
+function resolveHeaderDisplayUsername(): string {
+  return getLoginUsername() ?? "访客";
+}
+
+const displayUsername = resolveHeaderDisplayUsername();
 
 /**
  * @description 全文检索页已有页面内检索框，顶栏不再重复展示。
@@ -56,7 +66,7 @@ const showHeaderSearch = computed(() => route.name !== "FullTextSearch");
 
 /**
  * @description 退出当前会话：清除浏览器中的登录令牌，并替换到登录页，避免返回已退出的页面。
- * @param command 访客菜单命令，仅处理 logout。
+ * @param command 用户菜单命令，仅处理 logout。
  */
 function logoutCurrentSession(command: string) {
   if (command !== "logout") return;
@@ -171,6 +181,13 @@ function logoutCurrentSession(command: string) {
   height: 32px;
   border-radius: 50%;
   background: var(--aircas-color-active);
+}
+
+.header-bar__user span {
+  max-width: 8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 900px) {

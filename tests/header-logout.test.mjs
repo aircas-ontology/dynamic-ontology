@@ -8,7 +8,8 @@ test("header visitor menu logs out by clearing the session token and returning t
   assert.match(headerSource, /<el-dropdown\b/);
 
   assert.doesNotMatch(headerSource, /popper-class="aircas-[^" ]+"/);
-  assert.match(headerSource, /访客/);
+  assert.match(headerSource, /getLoginUsername/);
+  assert.match(headerSource, /aria-label="用户菜单"/);
   assert.match(headerSource, /退出登录/);
   assert.match(headerSource, /clearLoginToken\(\)/);
   assert.match(headerSource, /LOGIN_ROUTE_NAME/);

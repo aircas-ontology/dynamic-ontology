@@ -19,12 +19,14 @@ test("space collection delegates table and card rendering", () => {
   assert.match(source, /el-pagination/);
 });
 
-test("welcome panel emphasizes the guest name and uses a solid create button", () => {
+test("welcome panel emphasizes the login username and uses a solid create button", () => {
   const source = readFileSync(new URL("../src/views/OntologySpaceManagement/components/WelcomePanel.vue", import.meta.url), "utf8");
-  assert.match(source, /<span>访客<\/span>/);
+  assert.match(source, /getLoginUsername/);
+  assert.match(source, /欢迎回来，<span>\{\{\s*displayUsername\s*\}\}<\/span>/);
+  assert.doesNotMatch(source, /<span>访客<\/span>/);
   assert.match(source, /h1 span[\s\S]*color: var\(--aircas-color-primary\)/);
   assert.match(source, /welcome-panel__create/);
-  assert.match(source, /<el-button class="welcome-panel__create" type="primary"/);
+  assert.match(source, /<el-button[^>]*class="welcome-panel__create"[^>]*type="primary"/);
 });
 
 test("overview welcome and stat cards share prototype height and overlay background", () => {

@@ -811,5 +811,21 @@ export type {
   SpaceRelationWorkspaceData,
 } from "./pages/ontologySpaceRelationType";
 export { RELATION_CARDINALITIES, ROOT_RELATION_CATEGORY_ID } from "./pages/ontologySpaceRelationType";
+export type {
+  UserPermissionAccessLevel,
+  UserPermissionCreateStatus,
+  UserPermissionCreateUserDraft,
+  UserPermissionListStatus,
+  UserPermissionResourceAccess,
+  UserPermissionResourceKey,
+  UserPermissionResourceOption,
+  UserPermissionRoleAudience,
+  UserPermissionRoleItem,
+  UserPermissionRoleKind,
+  UserPermissionSpaceOption,
+  UserPermissionSpaceRoleAssignment,
+  UserPermissionUserItem,
+  UserPermissionUserKind,
+} from "./pages/userPermissionType";
 export type { EcefState, EciState, SatelliteState } from "./satellite/stateType";
 export type { StorageGuard } from "./shared/guardsType";

@@ -1,4 +1,6 @@
 import type { RouteRecordRaw } from "vue-router";
+import { getLoginUsername } from "../../utils/authToken.ts";
+import { resolveUserPermissionRouteRedirect } from "../../utils/userPermissionAdmin.ts";
 
 export const workspaceRoutes: RouteRecordRaw[] = [
   {
@@ -173,6 +175,13 @@ export const workspaceRoutes: RouteRecordRaw[] = [
         name: "ApplicationManagement",
         component: () => import("@/views/ApplicationManagement/index.vue"),
         meta: { title: "应用管理" },
+      },
+      {
+        path: "user-permission",
+        name: "UserPermission",
+        component: () => import("@/views/UserPermission/index.vue"),
+        meta: { title: "用户权限" },
+        beforeEnter: () => resolveUserPermissionRouteRedirect(getLoginUsername()),
       },
     ],
   },

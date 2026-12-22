@@ -19,6 +19,13 @@ test("menu includes full text search entry with named route", () => {
   assert.match(source, /name:\s*['"]FullTextSearch['"]/);
 });
 
+test("menu includes user permission entry after application management", () => {
+  const source = readFileSync(new URL("../src/layout/components/NavigationMenu.vue", import.meta.url), "utf8");
+  assert.match(source, /应用管理[\s\S]*用户权限/);
+  assert.match(source, /name:\s*['"]UserPermission['"]/);
+  assert.match(source, /v-if="showUserPermissionMenu"/);
+});
+
 test("browse menus use distinct icons and precede management entries", () => {
   const source = readFileSync(new URL("../src/layout/components/NavigationMenu.vue", import.meta.url), "utf8");
   assert.match(source, /ontology-space-browse[\s\S]*ontology-space-management[\s\S]*theme-space-browse[\s\S]*theme-space-management/);
