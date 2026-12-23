@@ -56,32 +56,41 @@ test("theme space object details keep the theme breadcrumb context", () => {
   assert.match(objectDetail, /route\.query\.from === "theme-space-management"/);
 });
 
-test("main content opens a draggable resizable embed panel from a semi-hidden launcher", () => {
+test("chat launcher opens a resizable assistant popup with a collapsed globe drawer", () => {
   const layout = readFileSync(new URL("../src/layout/index.vue", import.meta.url), "utf8");
   const navigation = readFileSync(new URL("../src/layout/components/NavigationMenu.vue", import.meta.url), "utf8");
   const launcher = readFileSync(new URL("../src/layout/components/OntologyAssistantLauncher.vue", import.meta.url), "utf8");
+  const split = readFileSync(new URL("../src/layout/components/OntologySplitWorkspace.vue", import.meta.url), "utf8");
+  const runtimeConfig = readFileSync(new URL("../src/types/global/runtimeConfigType.ts", import.meta.url), "utf8");
 
   assert.match(layout, /<OntologyAssistantLauncher v-if="!isEmbedded" \/>/);
   assert.doesNotMatch(navigation, /embed-launcher/);
   assert.doesNotMatch(navigation, /embed-panel/);
   assert.match(launcher, /class="ontology-assistant-launcher"/);
   assert.match(launcher, /class="ontology-assistant-launcher__panel"/);
+  assert.match(launcher, /<OntologySplitWorkspace\b/);
   assert.match(launcher, /<Teleport to="body">/);
-  assert.match(launcher, /<iframe\b[^>]*class="ontology-assistant-launcher__frame"/);
   assert.match(launcher, /function resolveAssistantEmbedUrl/);
+  assert.match(launcher, /function resolveGlobeEmbedUrl/);
   assert.match(launcher, /buildAgentScopeEmbedUrl\(DOMAIN_CONFIG,\s*\{[\s\S]*?username: getLoginUsername\(\)[\s\S]*?accessToken: getAccessTokenHeader\(\)/);
+  assert.match(launcher, /buildCesiumGlobeEmbedUrl\(DOMAIN_CONFIG\)/);
   assert.match(launcher, /parentOrigin: window\.location\.origin/);
   assert.match(launcher, /searchAndOpenOntologyKeyword/);
   assert.match(launcher, /if \(opened\) minimizeEmbedPanel\(\)/);
   assert.match(launcher, /ONTOLOGY_ASSISTANT_SEARCH_MESSAGE/);
   assert.match(launcher, /getAccessTokenHeader/);
-  assert.match(launcher, /embedUrl\.value = resolveAssistantEmbedUrl\(\)/);
+  assert.match(launcher, /assistantEmbedUrl\.value = resolveAssistantEmbedUrl\(\)/);
+  assert.match(launcher, /globeEmbedUrl\.value = resolveGlobeEmbedUrl\(\)/);
   assert.match(launcher, /getLoginUsername/);
   assert.doesNotMatch(launcher, /AGENT_SCOPE_USER/);
   assert.doesNotMatch(launcher, /http:\/\/172\.16\.18\.181:18080\//);
-  assert.match(launcher, /function minimizeEmbedPanel/);
   assert.match(launcher, /function startEmbedDrag/);
   assert.match(launcher, /function startEmbedResize/);
+  assert.match(launcher, /function minimizeEmbedPanel/);
+  assert.match(launcher, /function closeEmbedPanel/);
+  assert.match(launcher, /aria-label="调整本体助手大小"/);
+  assert.match(launcher, /aria-label="最小化本体助手"/);
+  assert.match(launcher, /aria-label="关闭本体助手"/);
   assert.match(launcher, /function startLauncherDrag/);
   assert.match(launcher, /function resolveNearestLauncherDockSide/);
   assert.match(launcher, /function dockLauncherIfNearEdge/);
@@ -93,8 +102,11 @@ test("main content opens a draggable resizable embed panel from a semi-hidden la
   assert.match(launcher, /is-dock-right/);
   assert.match(launcher, /is-dock-top/);
   assert.match(launcher, /is-dock-bottom/);
-  assert.match(launcher, /window\.innerHeight \* 0\.8/);
-  assert.match(launcher, /is-minimized/);
+  assert.match(launcher, /EMBED_MIN_WIDTH = 480/);
+  assert.match(launcher, /EMBED_MIN_HEIGHT = 320/);
+  assert.match(launcher, /M5 6\.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3v-3H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z/);
+  assert.doesNotMatch(launcher, /aria-label="打开地球分屏"/);
+  assert.doesNotMatch(launcher, /function hideSplitWorkspace/);
   assert.doesNotMatch(launcher, /<el-dialog\b/);
   assert.doesNotMatch(navigation, /ai-assistant-launcher/);
   assert.doesNotMatch(navigation, /assistantVisible/);
@@ -106,6 +118,36 @@ test("main content opens a draggable resizable embed panel from a semi-hidden la
   assert.match(launcher, /translateX\(-50%\)/);
   assert.match(launcher, /translateY\(50%\)/);
   assert.match(launcher, /translateY\(-50%\)/);
+  const panelStyle = launcher.match(/\.ontology-assistant-launcher__panel \{[^}]*\}/)?.[0] ?? "";
+  assert.match(panelStyle, /position:\s*fixed;/);
+  assert.match(panelStyle, /min-width:\s*480px;/);
+  assert.match(panelStyle, /min-height:\s*320px;/);
+
+  assert.match(runtimeConfig, /readonly CESIUM_GLOBE_URL\?: string;/);
+  assert.match(split, /class="ontology-split-workspace"/);
+  assert.match(split, /<iframe\b[^>]*class="ontology-split-workspace__assistant-frame"/);
+  assert.match(split, /<iframe\b[^>]*class="ontology-split-workspace__globe-frame"/);
+  assert.match(split, /function collapseAssistantPane/);
+  assert.match(split, /function collapseGlobePane/);
+  assert.match(split, /function expandAssistantPane/);
+  assert.match(split, /function expandGlobePane/);
+  assert.match(split, /resolveOntologySplitPaneState/);
+  assert.match(split, /syncSplitPaneState\("left"\)/);
+  assert.match(split, /syncSplitPaneState\("right"\)/);
+  assert.match(split, /is-collapsed/);
+  assert.match(split, /is-hidden/);
+  assert.match(split, /const rightCollapsed = ref\(true\)/);
+  assert.match(split, /rightCollapsed\.value = true/);
+  assert.match(split, /aria-label="展开地球"/);
+  assert.match(split, /ontology-split-workspace__globe-icon/);
+  assert.doesNotMatch(split, /aria-label="关闭分屏"/);
+  assert.doesNotMatch(split, /shouldClose/);
+  assert.doesNotMatch(split, /emit\("close"\)/);
+  const splitStyle = split.match(/\.ontology-split-workspace \{[^}]*\}/)?.[0] ?? "";
+  assert.match(splitStyle, /position:\s*relative;/);
+  assert.doesNotMatch(splitStyle, /position:\s*fixed;/);
+  const domainConfig = readFileSync(new URL("../public/configs/domainConfig.js", import.meta.url), "utf8");
+  assert.match(domainConfig, /CESIUM_GLOBE_URL:\s*"http:\/\/192\.168\.147\.119:9100\/"/);
 });
 
 test("AI assistant drawer remains available without a sidebar launcher entry", () => {

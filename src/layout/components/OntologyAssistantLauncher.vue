@@ -47,7 +47,7 @@
         </div>
       </header>
       <div class="ontology-assistant-launcher__body">
-        <iframe v-if="embedUrl" ref="embedFrameRef" class="ontology-assistant-launcher__frame" :src="embedUrl" title="本体助手" referrerpolicy="no-referrer" />
+        <OntologySplitWorkspace ref="splitWorkspaceRef" :hidden="embedMinimized" :assistant-url="assistantEmbedUrl" :globe-url="globeEmbedUrl" />
         <div v-if="embedInteracting" class="ontology-assistant-launcher__shield" aria-hidden="true" />
       </div>
       <button type="button" class="ontology-assistant-launcher__resize" aria-label="调整本体助手大小" @pointerdown.stop="startEmbedResize" />
@@ -61,7 +61,9 @@ import { Close, Minus } from "@element-plus/icons-vue";
 import { useOntologyGlobalSearch } from "@/composables/ontology/useOntologyGlobalSearch";
 import { getAccessTokenHeader, getLoginUsername } from "@/utils/authToken";
 import { buildAgentScopeEmbedUrl } from "../utils/buildAgentScopeEmbedUrl";
+import { buildCesiumGlobeEmbedUrl } from "../utils/buildCesiumGlobeEmbedUrl";
 import { ONTOLOGY_ASSISTANT_SEARCH_MESSAGE, parseOntologyAssistantSearchRequest } from "../utils/parseOntologyAssistantSearchItem";
+import OntologySplitWorkspace from "./OntologySplitWorkspace.vue";
 
 const EMBED_MIN_WIDTH = 480;
 const EMBED_MIN_HEIGHT = 320;
@@ -72,10 +74,12 @@ const LAUNCHER_DOCK_THRESHOLD = LAUNCHER_SIZE;
 
 type LauncherDockSide = "left" | "right" | "top" | "bottom";
 const { searchAndOpenOntologyKeyword } = useOntologyGlobalSearch();
-const embedFrameRef = ref<HTMLIFrameElement | null>(null);
+const splitWorkspaceRef = ref<{ getAssistantFrame: () => HTMLIFrameElement | null } | null>(null);
 
-/** 打开面板时按 DOMAIN_CONFIG 与当前登录用户拼装的本体助手 iframe 地址。 */
-const embedUrl = ref("");
+/** 打开弹窗时按 DOMAIN_CONFIG 与当前登录用户拼装的本体助手 iframe 地址。 */
+const assistantEmbedUrl = ref("");
+/** 打开弹窗时按 DOMAIN_CONFIG 读取的地球 iframe 地址。 */
+const globeEmbedUrl = ref("");
 const embedMounted = ref(false);
 const embedMinimized = ref(false);
 const embedInteracting = ref(false);
@@ -279,6 +283,14 @@ function resolveAssistantEmbedUrl(): string {
 }
 
 /**
+ * @description 按 DOMAIN_CONFIG 读取 Cesium 上球 iframe 地址。
+ * @returns 规范化后的地球页地址；缺失或非法时返回空串。
+ */
+function resolveGlobeEmbedUrl(): string {
+  return buildCesiumGlobeEmbedUrl(DOMAIN_CONFIG);
+}
+
+/**
  * @description 读取本体助手页面源，用于校验 postMessage 来源。
  * @returns 助手 origin；地址缺失或非法时返回空串。
  */
@@ -298,7 +310,7 @@ function resolveAssistantOrigin(): string {
  */
 function handleAssistantMessage(event: MessageEvent): void {
   const origin = resolveAssistantOrigin();
-  const frame = embedFrameRef.value;
+  const frame = splitWorkspaceRef.value?.getAssistantFrame() ?? null;
   if (!origin || event.origin !== origin || !frame || event.source !== frame.contentWindow) return;
   const data = event.data as { type?: unknown; item?: unknown } | null;
   if (!data || data.type !== ONTOLOGY_ASSISTANT_SEARCH_MESSAGE) return;
@@ -309,10 +321,11 @@ function handleAssistantMessage(event: MessageEvent): void {
   });
 }
 
-/** @description 打开或恢复嵌入面板；已打开时保持可见。 */
+/** @description 打开或恢复嵌入弹窗；已打开时保持可见。 */
 function toggleEmbedPanel(): void {
   if (!embedMounted.value) {
-    embedUrl.value = resolveAssistantEmbedUrl();
+    assistantEmbedUrl.value = resolveAssistantEmbedUrl();
+    globeEmbedUrl.value = resolveGlobeEmbedUrl();
     applyEmbedGeometry(createDefaultEmbedGeometry());
     embedMounted.value = true;
     embedMinimized.value = false;
@@ -323,18 +336,19 @@ function toggleEmbedPanel(): void {
   }
 }
 
-/** @description 最小化嵌入面板，保留位置、尺寸与 iframe。 */
+/** @description 最小化嵌入弹窗，保留位置、尺寸与 iframe。 */
 function minimizeEmbedPanel(): void {
   if (!embedMounted.value) return;
   embedMinimized.value = true;
   stopEmbedInteraction();
 }
 
-/** @description 关闭嵌入面板并销毁 iframe。 */
+/** @description 关闭嵌入弹窗并销毁 iframe。 */
 function closeEmbedPanel(): void {
   embedMounted.value = false;
   embedMinimized.value = false;
-  embedUrl.value = "";
+  assistantEmbedUrl.value = "";
+  globeEmbedUrl.value = "";
   stopEmbedInteraction();
 }
 
@@ -393,7 +407,7 @@ function handleLauncherPointerMove(event: PointerEvent): void {
 }
 
 /**
- * @description 结束启动按钮拖拽；未移动时打开或恢复面板。
+ * @description 结束启动按钮拖拽；未移动时打开或恢复弹窗。
  * @param event 指针事件。
  */
 function handleLauncherPointerUp(event: PointerEvent): void {
@@ -647,15 +661,9 @@ onBeforeUnmount(() => {
 }
 .ontology-assistant-launcher__body {
   position: relative;
+  display: flex;
   flex: 1;
   min-height: 0;
-  background: var(--aircas-color-card-background);
-}
-.ontology-assistant-launcher__frame {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
   background: var(--aircas-color-card-background);
 }
 .ontology-assistant-launcher__shield {
