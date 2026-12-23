@@ -63,6 +63,11 @@
   },
   {
     "method": "POST",
+    "path": "/ontology/admin/roles",
+    "file": "fixtures/ontology/admin/roles.post.json"
+  },
+  {
+    "method": "POST",
     "path": "/ontology/user/login",
     "file": "fixtures/ontology/user/login.post.json",
     "headers": {

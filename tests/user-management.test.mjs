@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import test from "node:test";
 import { compileScript, parse } from "@vue/compiler-sfc";
 import { ModuleKind, transpileModule } from "typescript";
 import * as Vue from "vue";
 import { renderToString } from "vue/server-renderer";
 import { effectScope } from "vue";
-
 import { userPermissionRoleListMock, userPermissionSpaceOptionMock, userPermissionUserListMock } from "../src/mocks/userPermissionMock/userPermissionMock.ts";
-import { useUserManagement } from "../src/views/UserPermission/composables/useUserManagement.ts";
 import {
   createUserManagementUser,
   deleteUserManagementUser,
@@ -22,6 +21,36 @@ import {
   updateUserManagementUser,
   validateUserManagementCreateDraft,
 } from "../src/views/UserPermission/utils/userManagementMockStore.ts";
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "@/apis") {
+      return {
+        shortCircuit: true,
+        url:
+          "data:text/javascript," +
+          encodeURIComponent(`
+            export async function getOntologyAdminUsersInterface() { return { data: [] }; }
+            export async function deleteOntologyAdminUserInterface() {}
+            export async function putOntologyAdminUserInterface() { return { data: {} }; }
+            export async function putOntologyAdminUserPasswordInterface() {}
+          `),
+      };
+    }
+    if (specifier === "@/types") {
+      specifier = new URL("../src/types/index.ts", import.meta.url).href;
+    } else if (specifier.startsWith("@/")) {
+      const bare = specifier.slice(2);
+      const withTs = new URL(`../src/${bare}${bare.endsWith(".ts") ? "" : ".ts"}`, import.meta.url);
+      const withIndex = new URL(`../src/${bare}/index.ts`, import.meta.url);
+      if (existsSync(withTs)) specifier = withTs.href;
+      else if (existsSync(withIndex)) specifier = withIndex.href;
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const { useUserManagement } = await import("../src/views/UserPermission/composables/useUserManagement.ts");
 
 /**
  * @description 读取相对仓库根目录的源文件文本。
@@ -65,9 +94,14 @@ function createUserDraft(overrides = {}) {
  * @param {Parameters<typeof useUserManagement>[0]} [options] 可选的列表和新增实现。
  * @returns {{ scope: import("vue").EffectScope, management: ReturnType<typeof useUserManagement> }} 作用域与用户管理状态。
  */
-function createUserManagementScope(options) {
+function createUserManagementScope(options = {}) {
   const scope = effectScope();
-  const management = scope.run(() => useUserManagement(options));
+  const management = scope.run(() =>
+    useUserManagement({
+      listUsers: async () => listUserManagementUsers(),
+      ...options,
+    }),
+  );
   assert.ok(management);
   return { scope, management };
 }
@@ -111,6 +145,29 @@ async function renderUserManagementPanel() {
         },
       };
     }
+    if (id === "@/apis") {
+      return {
+        getOntologyAdminRolesInterface: async () => ({ data: [] }),
+        getOntologySpaceListInterface: async () => ({ data: [] }),
+      };
+    }
+    if (id === "@/types") {
+      return {};
+    }
+    if (id.includes("createOntologyAdminUser")) {
+      return {
+        createOntologyAdminUser: async (draft) => draft,
+      };
+    }
+    if (id.includes("UserManagementPermissionDialog")) {
+      return {
+        __esModule: true,
+        default: {
+          props: ["modelValue", "user"],
+          setup: () => () => Vue.h("div", { class: "user-management-permission-dialog" }),
+        },
+      };
+    }
     if (id.includes("userManagementMockStore")) {
       return {
         formatUserManagementUserKindLabel: (kind) => (kind === "ui" ? "界面用户" : "openApi用户"),
@@ -122,6 +179,7 @@ async function renderUserManagementPanel() {
     if (id.includes("roleManagementMockStore")) {
       return {
         listRoleManagementRoles: () => userPermissionRoleListMock,
+        mapOntologyAdminRoleVoToRoleItem: (role) => role,
       };
     }
     if (id.includes("useUserManagement")) {
@@ -160,7 +218,7 @@ async function renderUserManagementPanel() {
       () =>
         Vue.h("table", [
           slots.default?.(),
-          ...(props.data ?? []).flatMap((row) => [Vue.h("td", row.username), Vue.h("td", row.apiKey), Vue.h("td", row.userKind), Vue.h("td", row.createdTime)]),
+          ...(props.data ?? []).flatMap((row) => [Vue.h("td", row.username), Vue.h("td", row.userKind), Vue.h("td", row.createdTime)]),
         ]),
   });
   app.component("el-table-column", {
@@ -182,7 +240,7 @@ test("user management mock provides ui and openapi users with space roles", () =
   for (const user of userPermissionUserListMock) {
     assert.equal(typeof user.username, "string");
     assert.equal(typeof user.apiKey, "string");
-    assert.match(user.createdTime, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    assert.match(user.createdTime, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
     assert.ok(user.spaceRoles.length >= 1);
     for (const assignment of user.spaceRoles) {
       assert.ok(userPermissionSpaceOptionMock.some((space) => space.spaceId === assignment.spaceId));
@@ -213,7 +271,7 @@ test("user management mock store lists initial users and creates a trimmed ui us
   assert.equal(created.username, "demo-user");
   assert.equal(created.apiKey, "");
   assert.equal(created.userKind, "ui");
-  assert.equal(created.createdTime, "2026-12-22 10:28");
+  assert.equal(created.createdTime, "2026-12-22 10:28:00");
   assert.deepEqual(created.spaceRoles, [{ spaceId: userPermissionSpaceOptionMock[0].spaceId, roleId: findMockRole("空间读").id }]);
   assert.equal("password" in created, false);
   assert.equal(listUserManagementUsers().at(-1)?.username, "demo-user");
@@ -250,7 +308,7 @@ test("user management rejects invalid create drafts", () => {
   assert.equal(validateUserManagementCreateDraft(createUserDraft({ username: "   " }), users, spaces, roles), "请输入用户名");
   assert.equal(validateUserManagementCreateDraft(createUserDraft({ username: users[0].username }), users, spaces, roles), "用户名已存在");
   assert.equal(validateUserManagementCreateDraft(createUserDraft({ password: "" }), users, spaces, roles), "请输入密码");
-  assert.equal(validateUserManagementCreateDraft(createUserDraft({ spaceRoles: [] }), users, spaces, roles), "请至少选择一个空间");
+  assert.equal(validateUserManagementCreateDraft(createUserDraft({ spaceRoles: [] }), users, spaces, roles), "");
   assert.equal(
     validateUserManagementCreateDraft(createUserDraft({ spaceRoles: [{ spaceId: spaces[0].spaceId, roleId: "" }] }), users, spaces, roles),
     "请为每个空间选择角色",
@@ -299,12 +357,15 @@ test("user management rejects invalid create drafts", () => {
     "",
   );
   assert.throws(() => createUserManagementUser(createUserDraft({ username: "" })), /请输入用户名/);
-  assert.throws(() => createUserManagementUser(createUserDraft({ spaceRoles: [] })), /请至少选择一个空间/);
+  const createdWithoutSpaceRole = createUserManagementUser(createUserDraft({ spaceRoles: [] }));
+  assert.deepEqual(createdWithoutSpaceRole.spaceRoles, []);
   resetUserManagementMockStore();
 });
 
-test("created time formatter uses local date and minute precision", () => {
-  assert.equal(formatUserManagementCreatedTime(new Date(2026, 11, 22, 10, 28)), "2026-12-22 10:28");
+test("created time formatter uses local date and second precision", () => {
+  assert.equal(formatUserManagementCreatedTime(new Date(2026, 11, 22, 10, 28, 7)), "2026-12-22 10:28:07");
+  assert.equal(formatUserManagementCreatedTime("2026-12-22T10:32"), "2026-12-22 10:32:00");
+  assert.equal(formatUserManagementCreatedTime("2026-12-08 10:30:00"), "2026-12-08 10:30:00");
 });
 
 test("user kind and space role formatters use display labels", () => {
@@ -418,7 +479,7 @@ test("user management composable ignores overlapping list loads and create submi
         username: draft.username,
         apiKey: "",
         userKind: draft.userKind,
-        createdTime: "2026-12-22 10:28",
+        createdTime: "2026-12-22 10:28:00",
         spaceRoles: draft.spaceRoles,
       }));
     },
@@ -431,7 +492,7 @@ test("user management composable ignores overlapping list loads and create submi
       username: "only-user",
       apiKey: "",
       userKind: "ui",
-      createdTime: "2026-12-01 09:00",
+      createdTime: "2026-12-01 09:00:00",
       spaceRoles: [{ spaceId: userPermissionSpaceOptionMock[0].spaceId, roleId: findMockRole("空间读").id }],
     },
   ]);
@@ -450,13 +511,27 @@ test("user management composable ignores overlapping list loads and create submi
 
 test("user management composable updates space roles and deletes visible users", async () => {
   resetUserManagementMockStore();
-  const { scope, management } = createUserManagementScope();
+  const { scope, management } = createUserManagementScope({
+    updateUser: async (_rowKey, spaceRoles) => {
+      const current = listUserManagementUsers().find((user) => user.username === "operator-a");
+      assert.ok(current);
+      return updateUserManagementUser(resolveUserManagementRowKey(current), spaceRoles);
+    },
+    deleteUser: async () => {
+      const current = listUserManagementUsers().find((user) => user.username === "operator-a");
+      assert.ok(current);
+      deleteUserManagementUser(resolveUserManagementRowKey(current));
+    },
+  });
   await management.loadUserManagementUsers();
   const operator = management.users.value.find((user) => user.username === "operator-a");
   assert.ok(operator);
-  const updated = await management.submitUpdateUserManagementUser(resolveUserManagementRowKey(operator), [
-    { spaceId: userPermissionSpaceOptionMock[0].spaceId, roleId: findMockRole("空间读").id },
-  ]);
+  const updated = await management.submitUpdateUserManagementUser(
+    resolveUserManagementRowKey(operator),
+    [{ spaceId: userPermissionSpaceOptionMock[0].spaceId, roleId: findMockRole("空间读").id }],
+    "",
+    "",
+  );
   assert.equal(updated, true);
   assert.equal(management.editStatus.value, "success");
   assert.equal(management.users.value.find((user) => user.username === "operator-a")?.spaceRoles[0].roleId, findMockRole("空间读").id);
@@ -527,10 +602,13 @@ test("user permission page mounts the user management panel on the admin tab", (
   const panelSource = readSource("src/views/UserPermission/components/UserManagementPanel.vue");
   assert.match(panelSource, /新增用户/);
   assert.match(panelSource, /用户名/);
-  assert.match(panelSource, /apiKey/);
+  assert.doesNotMatch(panelSource, /prop="apiKey"/);
   assert.match(panelSource, /用户类型/);
-  assert.match(panelSource, /空间角色/);
+  assert.doesNotMatch(panelSource, /label="空间角色"/);
   assert.match(panelSource, /创建时间/);
+  assert.match(panelSource, /查看权限/);
+  assert.match(panelSource, /UserManagementPermissionDialog/);
+  assert.match(panelSource, /picture/);
   const dialogSource = readSource("src/views/UserPermission/components/UserManagementCreateDialog.vue");
   assert.match(dialogSource, /用户类型/);
   assert.match(dialogSource, /界面用户/);
@@ -559,16 +637,25 @@ test("user management panel renders list columns and the create action", async (
   const html = await renderUserManagementPanel();
   assert.match(html, /新增用户/);
   assert.match(html, /用户名/);
-  assert.match(html, /apiKey/);
+  assert.doesNotMatch(html, />apiKey</);
   assert.match(html, /用户类型/);
-  assert.match(html, /空间角色/);
+  assert.doesNotMatch(html, />空间角色</);
   assert.match(html, /创建时间/);
   assert.match(html, /界面用户/);
   assert.match(html, /操作/);
+  assert.match(html, /查看权限/);
   assert.match(html, /operator-a/);
   assert.doesNotMatch(html, />admin</);
   const openApiUser = userPermissionUserListMock.find((user) => user.userKind === "openapi");
   assert.ok(openApiUser);
-  assert.match(html, new RegExp(openApiUser.apiKey));
+  assert.doesNotMatch(html, new RegExp(openApiUser.apiKey));
   assert.doesNotMatch(html, /password/);
+});
+
+test("user permission dialog is a readonly apiKey and space-role viewer", () => {
+  const dialogSource = readSource("src/views/UserPermission/components/UserManagementPermissionDialog.vue");
+  assert.match(dialogSource, /查看权限/);
+  assert.match(dialogSource, /apiKey/);
+  assert.match(dialogSource, /空间角色/);
+  assert.match(dialogSource, /formatUserManagementSpaceRoleSummary/);
 });

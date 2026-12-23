@@ -13,10 +13,14 @@
       <el-form-item label="角色名称" :error="displayNameError">
         <el-input v-model="displayName" ariaLabel="角色名称" maxlength="64" placeholder="请输入角色名称" />
       </el-form-item>
+      <el-form-item v-if="!editingRole" label="角色编码" :error="roleCodeError">
+        <el-input v-model="roleCode" ariaLabel="角色编码" maxlength="64" placeholder="请输入角色编码" />
+      </el-form-item>
       <el-form-item v-for="resource in resourceOptions" :key="resource.key" :label="resource.label">
         <el-radio-group :model-value="permissions[resource.key]" @update:model-value="(value) => updateResourceAccess(resource.key, value)">
           <el-radio-button value="read">读</el-radio-button>
           <el-radio-button value="write">写</el-radio-button>
+          <el-radio-button value="none">不可查看</el-radio-button>
         </el-radio-group>
       </el-form-item>
     </el-form>
@@ -35,16 +39,21 @@ import { createDefaultRoleResourceAccess, USER_PERMISSION_RESOURCE_OPTIONS } fro
 
 const visible = defineModel<boolean>({ required: true });
 const props = defineProps<{ busy: boolean; error: string; editingRole?: UserPermissionRoleItem | null }>();
-const emit = defineEmits<{ submit: [displayName: string, permissions: UserPermissionResourceAccess] }>();
+const emit = defineEmits<{ submit: [displayName: string, permissions: UserPermissionResourceAccess, roleCode: string] }>();
 const displayName = ref("");
 const displayNameError = ref("");
+const roleCode = ref("");
+const roleCodeError = ref("");
 const permissions = ref<UserPermissionResourceAccess>(createDefaultRoleResourceAccess());
 const resourceOptions = USER_PERMISSION_RESOURCE_OPTIONS;
 
 watch(
   () => props.error,
   (value) => {
-    if (value) displayNameError.value = "";
+    if (value) {
+      displayNameError.value = "";
+      roleCodeError.value = "";
+    }
   },
 );
 
@@ -60,12 +69,14 @@ watch(
 );
 
 /**
- * @description 关闭弹窗后清空角色名并恢复默认读权限。
+ * @description 关闭弹窗后清空角色名、角色编码并恢复默认不可查看权限。
  * @returns 无返回值。
  */
 function resetCreateRoleForm(): void {
   displayName.value = "";
   displayNameError.value = "";
+  roleCode.value = "";
+  roleCodeError.value = "";
   permissions.value = createDefaultRoleResourceAccess();
 }
 
@@ -77,22 +88,24 @@ function applyEditingRole(): void {
   if (!props.editingRole) return;
   displayName.value = props.editingRole.displayName;
   displayNameError.value = "";
+  roleCode.value = props.editingRole.roleCode ?? "";
+  roleCodeError.value = "";
   permissions.value = { ...props.editingRole.permissions };
 }
 
 /**
- * @description 仅在单选值为读或写时更新某一类资源权限。
+ * @description 仅在单选值为读、写或不可查看时更新某一类资源权限。
  * @param resourceKey 资源键。
  * @param value 单选组件返回值。
  * @returns 无返回值。
  */
 function updateResourceAccess(resourceKey: UserPermissionResourceKey, value: string | number | boolean | undefined): void {
-  if (value !== "read" && value !== "write") return;
+  if (value !== "read" && value !== "write" && value !== "none") return;
   permissions.value = { ...permissions.value, [resourceKey]: value };
 }
 
 /**
- * @description 校验角色名非空后提交角色表单。
+ * @description 校验角色名和角色编码后提交角色表单。
  * @returns 无返回值。
  */
 function submitCreateRoleForm(): void {
@@ -102,7 +115,12 @@ function submitCreateRoleForm(): void {
     return;
   }
   displayNameError.value = "";
-  emit("submit", displayName.value, { ...permissions.value });
+  if (!props.editingRole && !roleCode.value.trim()) {
+    roleCodeError.value = "请输入角色编码";
+    return;
+  }
+  roleCodeError.value = "";
+  emit("submit", displayName.value, { ...permissions.value }, roleCode.value);
 }
 </script>
 

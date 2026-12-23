@@ -19,8 +19,32 @@
       <el-form-item v-if="userKind === 'ui'" label="用户名" :error="usernameError">
         <el-input v-model="username" ariaLabel="用户名" maxlength="64" placeholder="请输入用户名" :disabled="Boolean(editingUser)" />
       </el-form-item>
-      <el-form-item v-if="userKind === 'ui' && !editingUser" label="密码" :error="passwordError">
-        <el-input v-model="password" type="password" show-password autocomplete="new-password" ariaLabel="密码" maxlength="64" placeholder="请输入密码" />
+      <el-form-item v-if="userKind === 'ui'" :label="editingUser ? '新密码（可选）' : '密码'" :error="passwordError">
+        <el-input
+          v-model="password"
+          type="password"
+          show-password
+          autocomplete="new-password"
+          ariaLabel="密码"
+          maxlength="64"
+          :placeholder="editingUser ? '不修改请留空' : '请输入密码'"
+        />
+      </el-form-item>
+      <el-form-item label="用户头像">
+        <div class="user-management-create-dialog__picture-upload">
+          <img v-if="picture" :src="picture" alt="用户头像预览" class="user-management-create-dialog__picture-preview" />
+          <el-upload
+            action="#"
+            :auto-upload="false"
+            :show-file-list="false"
+            accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+            :disabled="busy || uploadingPicture"
+            :on-change="handlePictureChange"
+          >
+            <el-button :loading="uploadingPicture">{{ picture ? "重新上传" : "上传头像" }}</el-button>
+          </el-upload>
+          <el-button v-if="picture" link :disabled="busy || uploadingPicture" @click="picture = ''">清除</el-button>
+        </div>
       </el-form-item>
       <el-form-item label="空间与角色" :error="spaceError">
         <div class="user-management-create-dialog__space-role-list">
@@ -69,7 +93,9 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import type { UploadFile } from "element-plus";
 import type { UserPermissionCreateUserDraft, UserPermissionRoleItem, UserPermissionSpaceOption, UserPermissionUserItem, UserPermissionUserKind } from "@/types";
+import { postUploadOntologyThumbnailInterface } from "@/apis";
 import { isUserPermissionUserKind } from "../utils/userManagementMockStore";
 
 /** 新增用户弹窗中的空间角色行。 */
@@ -103,6 +129,8 @@ function createEmptySpaceRoleRow(): UserManagementSpaceRoleFormRow {
 const userKind = ref<UserPermissionUserKind>("ui");
 const username = ref("");
 const password = ref("");
+const picture = ref("");
+const uploadingPicture = ref(false);
 const spaceRoleRows = ref<UserManagementSpaceRoleFormRow[]>([createEmptySpaceRoleRow()]);
 const usernameError = ref("");
 const passwordError = ref("");
@@ -142,6 +170,8 @@ function resetCreateUserForm(): void {
   userKind.value = "ui";
   username.value = "";
   password.value = "";
+  picture.value = "";
+  uploadingPicture.value = false;
   nextSpaceRoleRowSequence = 1;
   spaceRoleRows.value = [createEmptySpaceRoleRow()];
   usernameError.value = "";
@@ -159,6 +189,7 @@ function applyEditingUser(): void {
   userKind.value = props.editingUser.userKind;
   username.value = props.editingUser.username;
   password.value = "";
+  picture.value = props.editingUser.picture ?? "";
   usernameError.value = "";
   passwordError.value = "";
   spaceError.value = "";
@@ -184,6 +215,30 @@ function updateUserKind(value: string | number | boolean | undefined): void {
   spaceRoleRows.value = spaceRoleRows.value.map((row) => ({ ...row, roleId: "" }));
   missingRoleRowKeys.value = [];
   spaceError.value = "";
+}
+
+/**
+ * @description 上传用户头像并保存后台返回的图片 URL。
+ * @param upload Element Plus 上传文件。
+ * @returns 上传完成后结束。
+ */
+async function handlePictureChange(upload: UploadFile): Promise<void> {
+  const file = upload.raw;
+  if (!file || props.busy || uploadingPicture.value) return;
+  if (!["image/png", "image/jpeg"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+    spaceError.value = "请选择不超过 2MB 的 PNG 或 JPEG 图片。";
+    return;
+  }
+  uploadingPicture.value = true;
+  try {
+    const response = await postUploadOntologyThumbnailInterface({ image: file });
+    if (response.code !== 200) throw new Error(response.message || "头像上传失败");
+    picture.value = response.data;
+  } catch (cause) {
+    spaceError.value = cause instanceof Error ? cause.message : "头像上传失败";
+  } finally {
+    uploadingPicture.value = false;
+  }
 }
 
 /**
@@ -265,26 +320,33 @@ function submitCreateUserForm(): void {
   }
 
   const filledRows = spaceRoleRows.value.filter((row) => row.spaceId || row.roleId);
-  if (filledRows.length === 0 || filledRows.some((row) => !row.spaceId)) {
+  if (props.editingUser && filledRows.length === 0) {
     spaceError.value = "请至少选择一个空间";
     return;
   }
-  const chosenSpaceIds = filledRows.map((row) => row.spaceId);
-  if (new Set(chosenSpaceIds).size !== chosenSpaceIds.length) {
-    spaceError.value = "同一空间不能重复选择";
-    return;
-  }
-  const missingRoles = filledRows.filter((row) => !row.roleId);
-  if (missingRoles.length > 0) {
-    missingRoleRowKeys.value = missingRoles.map((row) => row.rowKey);
-    spaceError.value = "请为每个空间选择角色";
-    return;
+  if (filledRows.length > 0) {
+    if (filledRows.some((row) => !row.spaceId)) {
+      spaceError.value = "请至少选择一个空间";
+      return;
+    }
+    const chosenSpaceIds = filledRows.map((row) => row.spaceId);
+    if (new Set(chosenSpaceIds).size !== chosenSpaceIds.length) {
+      spaceError.value = "同一空间不能重复选择";
+      return;
+    }
+    const missingRoles = filledRows.filter((row) => !row.roleId);
+    if (missingRoles.length > 0) {
+      missingRoleRowKeys.value = missingRoles.map((row) => row.rowKey);
+      spaceError.value = "请为每个空间选择角色";
+      return;
+    }
   }
 
   emit("submit", {
     userKind: userKind.value,
     username: username.value,
     password: password.value,
+    picture: picture.value,
     spaceRoles: filledRows.map((row) => ({
       spaceId: row.spaceId,
       roleId: row.roleId,
@@ -318,5 +380,18 @@ function submitCreateUserForm(): void {
 .user-management-create-dialog__role-select {
   flex: 1;
   min-width: 0;
+}
+
+.user-management-create-dialog__picture-upload {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-management-create-dialog__picture-preview {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
 }
 </style>

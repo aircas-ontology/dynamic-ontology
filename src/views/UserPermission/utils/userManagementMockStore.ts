@@ -28,7 +28,7 @@ let nextOpenApiSequence = resolveNextOpenApiSequence(userManagementUsers);
  * @returns 分配列表副本。
  */
 function cloneSpaceRoles(spaceRoles: UserPermissionSpaceRoleAssignment[]): UserPermissionSpaceRoleAssignment[] {
-  return spaceRoles.map((assignment) => ({ spaceId: assignment.spaceId, roleId: assignment.roleId }));
+  return spaceRoles.map((assignment) => ({ ...assignment }));
 }
 
 /**
@@ -38,8 +38,10 @@ function cloneSpaceRoles(spaceRoles: UserPermissionSpaceRoleAssignment[]): UserP
  */
 function cloneUserManagementUsers(users: UserPermissionUserItem[]): UserPermissionUserItem[] {
   return users.map((user) => ({
+    id: user.id,
     username: user.username,
     apiKey: user.apiKey,
+    picture: user.picture,
     userKind: user.userKind,
     createdTime: user.createdTime,
     spaceRoles: cloneSpaceRoles(user.spaceRoles),
@@ -96,17 +98,23 @@ function createNextOpenApiKey(users: UserPermissionUserItem[]): string {
 }
 
 /**
- * @description 将日期格式化为用户管理列表使用的创建时间。
+ * @description 将日期或接口时间文本格式化为用户管理列表创建时间。
  * @param value 需要格式化的时间。
- * @returns `YYYY-MM-DD HH:mm` 文本。
+ * @returns `YYYY-MM-DD HH:mm:ss` 文本；无法解析时返回空字符串。
  */
-export function formatUserManagementCreatedTime(value: Date): string {
+export function formatUserManagementCreatedTime(value: Date | string): string {
+  if (typeof value === "string") {
+    const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/.exec(value.trim());
+    if (!match) return "";
+    return `${match[1]} ${match[2]}:${match[3]}:${match[4] ?? "00"}`;
+  }
   const year = value.getFullYear();
   const month = String(value.getMonth() + 1).padStart(2, "0");
   const day = String(value.getDate()).padStart(2, "0");
   const hour = String(value.getHours()).padStart(2, "0");
   const minute = String(value.getMinutes()).padStart(2, "0");
-  return `${year}-${month}-${day} ${hour}:${minute}`;
+  const second = String(value.getSeconds()).padStart(2, "0");
+  return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
 }
 
 /**
@@ -128,8 +136,8 @@ export function formatUserManagementSpaceRoleSummary(spaceRoles: UserPermissionS
   const roles = listRoleManagementRoles();
   return spaceRoles
     .map((assignment) => {
-      const spaceName = spaces.find((space) => space.spaceId === assignment.spaceId)?.displayName ?? assignment.spaceId;
-      const roleName = roles.find((role) => role.id === assignment.roleId)?.displayName ?? assignment.roleId;
+      const spaceName = assignment.spaceDisplayName ?? spaces.find((space) => space.spaceId === assignment.spaceId)?.displayName ?? assignment.spaceId;
+      const roleName = assignment.roleName ?? roles.find((role) => role.id === assignment.roleId)?.displayName ?? assignment.roleId;
       return `${spaceName} / ${roleName}`;
     })
     .join("；");
@@ -145,7 +153,7 @@ export function isUserPermissionUserKind(value: unknown): value is UserPermissio
 }
 
 /**
- * @description 校验新增用户草稿：界面用户需用户名和密码，两类用户都需至少一个空间且每空间一个角色。
+ * @description 校验新增用户草稿：界面用户需用户名和密码；空间角色可选，已填写时校验空间和角色匹配关系。
  * @param draft 新增用户草稿。
  * @param users 当前用户列表。
  * @param spaces 可选空间。
@@ -167,7 +175,7 @@ export function validateUserManagementCreateDraft(
     if (!draft.password) return "请输入密码";
   }
 
-  return validateUserManagementSpaceRoles(draft.userKind, draft.spaceRoles, spaces, roles);
+  return draft.spaceRoles.length === 0 ? "" : validateUserManagementSpaceRoles(draft.userKind, draft.spaceRoles, spaces, roles);
 }
 
 /**

@@ -147,17 +147,17 @@ test("sidebar shows the user permission menu only for admin", () => {
   assert.match(source, /isUserPermissionAdmin/);
 });
 
-test("admin username sees user management and role tabs", () => {
+test("admin username sees user management, space user and role tabs", () => {
   assert.equal(isUserPermissionAdmin("admin"), true);
   assert.equal(isUserPermissionAdmin("  admin  "), true);
   assert.deepEqual(
     resolveUserPermissionTabs("admin").map((tab) => tab.label),
-    ["用户管理", "角色管理"],
+    ["用户管理", "空间用户", "角色管理"],
   );
   assert.equal(resolveUserPermissionDefaultTab("admin"), "user-management");
   assert.deepEqual(
     resolveUserPermissionTabs("  admin  ").map((tab) => tab.name),
-    ["user-management", "role-management"],
+    ["user-management", "space-user-management", "role-management"],
   );
   assert.equal(resolveUserPermissionRouteRedirect("admin"), undefined);
 });

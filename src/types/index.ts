@@ -14,6 +14,22 @@ export type {
 export type { AgentDocumentUploadData } from "./apis/agentDocumentUploadType";
 export type { ApiNameSuggestKind, ApiNameSuggestParam, ApiNameSuggestSegment, ApiNameSuggestSegmentSource, ApiNameSuggestVO } from "./apis/apiNameSuggestType";
 export type { ApiResponse } from "./apis/apiResponseType";
+export type { GetOntologyAdminRolesData, GetOntologyAdminRolesParams } from "./apis/getOntologyAdminRolesType";
+export type { GetOntologyAdminUserItem, GetOntologyAdminUsersData, GetOntologyAdminUsersParams } from "./apis/getOntologyAdminUsersType";
+export type { GetOntologyPermissionSpaceItem, GetOntologyPermissionSpacesData } from "./apis/getOntologyPermissionSpacesType";
+export type { GetOntologyPermissionSpaceUserItem, GetOntologyPermissionSpaceUsersData } from "./apis/getOntologyPermissionSpaceUsersType";
+export type { DeleteOntologyAdminUserData } from "./apis/deleteOntologyAdminUserType";
+export type { PutOntologyAdminUserData, PutOntologyAdminUserParams } from "./apis/putOntologyAdminUserType";
+export type { PutOntologyAdminUserPasswordData, PutOntologyAdminUserPasswordParams } from "./apis/putOntologyAdminUserPasswordType";
+export type { DeleteOntologyAdminRoleData } from "./apis/deleteOntologyAdminRoleType";
+export type {
+  OntologyAdminUserType,
+  PostOntologyAdminUserSpaceRole,
+  PostOntologyAdminUserSpaceRoleData,
+  PostOntologyAdminUsersData,
+  PostOntologyAdminUsersParams,
+} from "./apis/postOntologyAdminUsersType";
+export type { PutOntologyAdminRoleData, PutOntologyAdminRoleParams } from "./apis/putOntologyAdminRoleType";
 export type { AutoBindOntologyPropertyDatasourceData, AutoBindOntologyPropertyDatasourceParams } from "./apis/autoBindOntologyPropertyDatasourceType";
 export type {
   BatchUpdateOntologyPropertiesData,
@@ -340,6 +356,14 @@ export type {
   PostOntologyActionBasicFunctionCommonProperty,
 } from "./apis/postOntologyActionBasicFunctionCommonPropertiesType";
 export type { BehaviorTreeNodeExecuteData, PostOntologyActionTreeTestData, PostOntologyActionTreeTestParams } from "./apis/postOntologyActionTreeTestType";
+export type {
+  OntologyAdminPermissionCode,
+  OntologyAdminRolePermissionItem,
+  OntologyAdminRoleType,
+  OntologyAdminRoleVo,
+  PostOntologyAdminRolesData,
+  PostOntologyAdminRolesParams,
+} from "./apis/postOntologyAdminRolesType";
 export type {
   PostOntologyEntityAllLinkData,
   PostOntologyEntityAllLinkItem,

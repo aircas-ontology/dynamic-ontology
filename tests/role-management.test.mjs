@@ -10,16 +10,21 @@ import { renderToString } from "vue/server-renderer";
 import { userPermissionRoleListMock } from "../src/mocks/userPermissionMock/userPermissionMock.ts";
 import { useRoleManagement } from "../src/views/UserPermission/composables/useRoleManagement.ts";
 import {
+  createDefaultRoleResourceAccess,
   createRoleManagementRole,
   deleteRoleManagementRole,
   formatRoleManagementAudienceLabel,
   formatRoleManagementKindLabel,
   listRoleManagementRoles,
+  mapOntologyAdminRoleVoToRoleItem,
+  mapResourceAccessToPermissionCodes,
   resetRoleManagementMockStore,
   updateRoleManagementAccess,
   updateRoleManagementRole,
   USER_PERMISSION_RESOURCE_OPTIONS,
   validateRoleManagementDisplayName,
+  validateRoleManagementPermissionAccess,
+  validateRoleManagementRoleCode,
 } from "../src/views/UserPermission/utils/roleManagementMockStore.ts";
 import {
   createUserManagementUser,
@@ -112,6 +117,9 @@ async function renderRoleManagementPanel() {
     if (id.includes("roleManagementMockStore")) {
       return { USER_PERMISSION_RESOURCE_OPTIONS, formatRoleManagementAudienceLabel, formatRoleManagementKindLabel };
     }
+    if (id.includes("createOntologyAdminRole")) {
+      return { createOntologyAdminRole: async () => userPermissionRoleListMock[0] };
+    }
     throw new Error(`Unexpected import: ${id}`);
   }, exports);
 
@@ -182,11 +190,12 @@ test("role mock store lists builtin roles and creates a custom role", () => {
   resetRoleManagementMockStore();
   assert.equal(listRoleManagementRoles().length, userPermissionRoleListMock.length);
 
-  const created = createRoleManagementRole("自定义巡检");
+  const created = createRoleManagementRole("自定义巡检", createDefaultRoleResourceAccess(), "CUSTOM_INSPECT");
   assert.equal(created.kind, "custom");
   assert.equal(created.audience, "ui");
   assert.equal(created.displayName, "自定义巡检");
-  assert.equal(created.permissions.space, "read");
+  assert.equal(created.roleCode, "CUSTOM_INSPECT");
+  assert.equal(created.permissions.space, "none");
   assert.equal(listRoleManagementRoles().at(-1)?.displayName, "自定义巡检");
   resetRoleManagementMockStore();
 });
@@ -223,7 +232,7 @@ test("role composable loads roles creates custom role and updates access", async
   assert.equal(management.listStatus.value, "success");
   assert.equal(management.roles.value.length, userPermissionRoleListMock.length);
 
-  const created = await management.submitCreateRoleManagementRole("值班角色");
+  const created = await management.submitCreateRoleManagementRole("值班角色", createDefaultRoleResourceAccess(), "DUTY_ROLE");
   assert.equal(created, true);
   const custom = management.roles.value.at(-1);
   assert.equal(custom?.displayName, "值班角色");
@@ -255,7 +264,7 @@ test("role composable reports empty error duplicate and overlapping create state
   resetRoleManagementMockStore();
   const duplicateScope = createRoleManagementScope();
   await duplicateScope.management.loadRoleManagementRoles();
-  const duplicate = await duplicateScope.management.submitCreateRoleManagementRole("空间admin");
+  const duplicate = await duplicateScope.management.submitCreateRoleManagementRole("空间admin", createDefaultRoleResourceAccess(), "SPACE_ADMIN_DUP");
   assert.equal(duplicate, false);
   assert.equal(duplicateScope.management.createStatus.value, "error");
   assert.equal(duplicateScope.management.createError.value, "角色名称已存在");
@@ -269,20 +278,22 @@ test("role composable reports empty error duplicate and overlapping create state
   });
   const overlapScope = createRoleManagementScope({
     listRoles: async () => userPermissionRoleListMock,
-    createRole: async (displayName) => {
+    createRole: async (displayName, permissions, roleCode) => {
       createCalls += 1;
       await pendingCreate;
       return {
         id: "role-overlap",
         displayName,
+        roleCode,
         kind: "custom",
-        permissions: userPermissionRoleListMock[0].permissions,
+        audience: "ui",
+        permissions,
       };
     },
   });
   await overlapScope.management.loadRoleManagementRoles();
-  const firstCreate = overlapScope.management.submitCreateRoleManagementRole("并行角色");
-  const secondCreate = overlapScope.management.submitCreateRoleManagementRole("并行角色");
+  const firstCreate = overlapScope.management.submitCreateRoleManagementRole("并行角色", createDefaultRoleResourceAccess(), "PARALLEL_ROLE");
+  const secondCreate = overlapScope.management.submitCreateRoleManagementRole("并行角色", createDefaultRoleResourceAccess(), "PARALLEL_ROLE");
   resolveCreate();
   const results = await Promise.all([firstCreate, secondCreate]);
   assert.equal(createCalls, 1);
@@ -294,10 +305,14 @@ test("role composable updates custom role name and permissions", async () => {
   resetRoleManagementMockStore();
   const { scope, management } = createRoleManagementScope();
   await management.loadRoleManagementRoles();
-  const created = await management.submitCreateRoleManagementRole("值班角色", {
-    ...userPermissionRoleListMock[0].permissions,
-    space: "read",
-  });
+  const created = await management.submitCreateRoleManagementRole(
+    "值班角色",
+    {
+      ...userPermissionRoleListMock[0].permissions,
+      space: "read",
+    },
+    "DUTY_ROLE",
+  );
   assert.equal(created, true);
   const custom = management.roles.value.at(-1);
   assert.ok(custom);
@@ -327,7 +342,7 @@ test("role composable deletes unused custom roles and rejects in-use or builtin 
   resetUserManagementMockStore();
   const { scope, management } = createRoleManagementScope();
   await management.loadRoleManagementRoles();
-  await management.submitCreateRoleManagementRole("临时角色");
+  await management.submitCreateRoleManagementRole("临时角色", createDefaultRoleResourceAccess(), "TEMP_ROLE");
   const custom = management.roles.value.at(-1);
   assert.ok(custom);
   assert.equal(hasUserManagementRoleAssignment(custom.id), false);
@@ -342,7 +357,7 @@ test("role composable deletes unused custom roles and rejects in-use or builtin 
   assert.equal(builtinRejected, false);
   assert.equal(management.deleteError.value, "内置角色不可删除");
 
-  await management.submitCreateRoleManagementRole("占用角色");
+  await management.submitCreateRoleManagementRole("占用角色", createDefaultRoleResourceAccess(), "OCCUPIED_ROLE");
   const occupied = management.roles.value.at(-1);
   assert.ok(occupied);
   createUserManagementUser({
@@ -443,15 +458,20 @@ test("user permission page mounts the role management panel", () => {
   assert.match(panelSource, /formatRoleManagementKindLabel/);
   assert.match(panelSource, /value="read"/);
   assert.match(panelSource, /value="write"/);
-  assert.doesNotMatch(panelSource, /value="none"/);
+  assert.match(panelSource, /value="none"/);
+  assert.match(panelSource, /不可查看/);
   assert.doesNotMatch(panelSource, /不读也不写/);
+  assert.match(panelSource, /postOntologyAdminRolesInterface|createOntologyAdminRole/);
   const dialogSource = readSource("src/views/UserPermission/components/RoleCreateDialog.vue");
   assert.match(dialogSource, /新建角色/);
   assert.match(dialogSource, /el-input/);
   assert.match(dialogSource, /el-radio/);
   assert.match(dialogSource, /value="read"/);
   assert.match(dialogSource, /value="write"/);
-  assert.doesNotMatch(dialogSource, /value="none"/);
+  assert.match(dialogSource, /value="none"/);
+  assert.match(dialogSource, /不可查看/);
+  assert.match(dialogSource, /角色编码/);
+  assert.match(dialogSource, /roleCode/);
   assert.doesNotMatch(dialogSource, /不读也不写/);
   assert.match(panelSource, /label="操作"/);
   assert.match(panelSource, />编辑</);
@@ -460,6 +480,10 @@ test("user permission page mounts the role management panel", () => {
   assert.match(panelSource, /ElMessageBox/);
   const composableSource = readSource("src/views/UserPermission/composables/useRoleManagement.ts");
   assert.match(composableSource, /角色使用中，无法删除/);
+  assert.match(composableSource, /roleCode/);
+  const createRoleSource = readSource("src/views/UserPermission/utils/createOntologyAdminRole.ts");
+  assert.match(createRoleSource, /postOntologyAdminRolesInterface/);
+  assert.match(createRoleSource, /roleType:\s*"USER"/);
   assert.match(dialogSource, /编辑角色/);
   assert.match(dialogSource, /editingRole/);
 });
@@ -486,4 +510,98 @@ test("role panel renders builtin roles and the create action", async () => {
   assert.match(html, /openApi空间写/);
   assert.match(html, /操作/);
   assert.doesNotMatch(html, /不读也不写/);
+});
+
+test("role create maps access levels to permission codes and RoleVO back to list items", () => {
+  assert.deepEqual(createDefaultRoleResourceAccess(), {
+    space: "none",
+    object: "none",
+    relation: "none",
+    function: "none",
+    behavior: "none",
+    behaviorSchedule: "none",
+  });
+  assert.deepEqual(mapResourceAccessToPermissionCodes(createDefaultRoleResourceAccess()), []);
+  assert.deepEqual(
+    mapResourceAccessToPermissionCodes({
+      space: "read",
+      object: "write",
+      relation: "read",
+      function: "none",
+      behavior: "none",
+      behaviorSchedule: "write",
+    }),
+    ["SPACE_READ", "OBJECT_WRITE", "RELATION_READ", "SCHEDULE_WRITE"],
+  );
+  const mapped = mapOntologyAdminRoleVoToRoleItem({
+    id: 88,
+    roleCode: "ANALYST_01",
+    roleName: "分析员",
+    roleType: "USER",
+    isBuiltin: false,
+    permissionCodes: ["SPACE_READ"],
+    permissions: [
+      { permissionCode: "SPACE_READ", resourceType: "SPACE", operation: "READ", selected: true },
+      { permissionCode: "SPACE_WRITE", resourceType: "SPACE", operation: "WRITE", selected: false },
+      { permissionCode: "OBJECT_READ", resourceType: "OBJECT", operation: "READ", selected: false },
+      { permissionCode: "OBJECT_WRITE", resourceType: "OBJECT", operation: "WRITE", selected: false },
+      { permissionCode: "RELATION_READ", resourceType: "RELATION", operation: "READ", selected: false },
+      { permissionCode: "RELATION_WRITE", resourceType: "RELATION", operation: "WRITE", selected: false },
+      { permissionCode: "FUNCTION_READ", resourceType: "FUNCTION", operation: "READ", selected: false },
+      { permissionCode: "FUNCTION_WRITE", resourceType: "FUNCTION", operation: "WRITE", selected: false },
+      { permissionCode: "ACTION_READ", resourceType: "ACTION", operation: "READ", selected: false },
+      { permissionCode: "ACTION_WRITE", resourceType: "ACTION", operation: "WRITE", selected: false },
+      { permissionCode: "SCHEDULE_READ", resourceType: "SCHEDULE", operation: "READ", selected: false },
+      { permissionCode: "SCHEDULE_WRITE", resourceType: "SCHEDULE", operation: "WRITE", selected: false },
+    ],
+  });
+  assert.equal(mapped.id, "88");
+  assert.equal(mapped.roleCode, "ANALYST_01");
+  assert.equal(mapped.displayName, "分析员");
+  assert.equal(mapped.kind, "custom");
+  assert.equal(mapped.audience, "ui");
+  assert.equal(mapped.permissions.space, "read");
+  assert.equal(mapped.permissions.object, "none");
+});
+
+test("role code and action write dependency validation", () => {
+  assert.equal(validateRoleManagementRoleCode(""), "请输入角色编码");
+  assert.equal(validateRoleManagementRoleCode("a1"), "角色编码只能包含大写字母、数字和下划线");
+  assert.equal(validateRoleManagementRoleCode("A"), "角色编码只能包含大写字母、数字和下划线");
+  assert.equal(validateRoleManagementRoleCode("ANALYST_01"), "");
+  assert.equal(
+    validateRoleManagementPermissionAccess({
+      ...createDefaultRoleResourceAccess(),
+      behavior: "write",
+    }),
+    "权限 行为写 需要同时选择 OBJECT_WRITE",
+  );
+  assert.equal(
+    validateRoleManagementPermissionAccess({
+      ...createDefaultRoleResourceAccess(),
+      object: "write",
+      behavior: "write",
+    }),
+    "权限 行为写 需要同时选择 RELATION_WRITE",
+  );
+  assert.equal(
+    validateRoleManagementPermissionAccess({
+      ...createDefaultRoleResourceAccess(),
+      object: "write",
+      relation: "write",
+      behavior: "write",
+    }),
+    "",
+  );
+});
+
+test("role composable rejects invalid role code before create", async () => {
+  resetRoleManagementMockStore();
+  const { scope, management } = createRoleManagementScope();
+  await management.loadRoleManagementRoles();
+  const rejected = await management.submitCreateRoleManagementRole("值班角色", createDefaultRoleResourceAccess(), "bad");
+  assert.equal(rejected, false);
+  assert.equal(management.createError.value, "角色编码只能包含大写字母、数字和下划线");
+  scope.stop();
+  resetRoleManagementMockStore();
 });

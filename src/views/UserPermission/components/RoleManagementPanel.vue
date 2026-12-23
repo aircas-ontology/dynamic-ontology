@@ -1,6 +1,13 @@
 <template>
   <section class="role-management-panel" aria-label="角色管理">
     <div class="role-management-panel__toolbar">
+      <div class="role-management-panel__filters">
+        <el-select v-model="selectedRoleType" class="role-management-panel__role-type-filter" placeholder="角色类型" @change="handleRoleTypeChange">
+          <el-option label="全部角色" value="" />
+          <el-option label="界面用户角色" value="USER" />
+          <el-option label="OpenAPI 用户角色" value="OPENAPI" />
+        </el-select>
+      </div>
       <el-button type="primary" @click="openCreateRoleDialog">新建角色</el-button>
     </div>
     <div v-if="listStatus === 'loading'" class="role-management-panel__state" role="status">
@@ -8,7 +15,7 @@
     </div>
     <div v-else-if="listStatus === 'error'" class="role-management-panel__state" role="alert">
       <span>{{ listError }}</span>
-      <el-button type="primary" @click="loadRoleManagementRoles">重试</el-button>
+      <el-button type="primary" @click="handleRetryRoleList">重试</el-button>
     </div>
     <div v-else-if="listStatus === 'empty'" class="role-management-panel__state">暂无角色</div>
     <el-table v-else class="aircas-table--accent-header role-management-panel__table" :data="roles" stripe row-key="id" height="100%">
@@ -19,21 +26,12 @@
       <el-table-column label="标识" width="100">
         <template #default="{ row }">{{ formatRoleManagementKindLabel(asRoleItem(row).kind) }}</template>
       </el-table-column>
-      <el-table-column v-for="resource in resourceOptions" :key="resource.key" :label="resource.label" min-width="150">
-        <template #default="{ row }">
-          <el-radio-group
-            :model-value="asRoleItem(row).permissions[resource.key]"
-            size="small"
-            :disabled="asRoleItem(row).kind === 'builtin'"
-            @update:model-value="(value) => updateAccessLevel(asRoleItem(row).id, resource.key, value)"
-          >
-            <el-radio-button value="read">读</el-radio-button>
-            <el-radio-button value="write">写</el-radio-button>
-          </el-radio-group>
-        </template>
+      <el-table-column label="更新时间" width="180" show-overflow-tooltip>
+        <template #default="{ row }">{{ formatRoleManagementUpdateTime(asRoleItem(row).updateTime) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="120" fixed="right">
+      <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
+          <el-button link type="primary" @click.stop="openPermissionDialog(asRoleItem(row))">查看权限</el-button>
           <template v-if="asRoleItem(row).kind === 'custom'">
             <el-button link type="primary" @click.stop="openEditRoleDialog(asRoleItem(row))">编辑</el-button>
             <el-button link type="danger" :disabled="deleteStatus === 'submitting'" @click.stop="confirmDeleteRole(asRoleItem(row))">删除</el-button>
@@ -42,6 +40,19 @@
       </el-table-column>
     </el-table>
     <RoleCreateDialog v-model="roleDialogVisible" :busy="roleDialogBusy" :error="roleDialogError" :editing-role="editingRole" @submit="submitRoleForm" />
+    <el-dialog v-model="permissionDialogVisible" title="查看权限" width="min(720px, 94vw)">
+      <el-table :data="permissionDialogRole?.permissionDetails ?? []" row-key="permissionCode" max-height="480">
+        <el-table-column prop="permissionName" label="权限" min-width="120" />
+        <el-table-column prop="resourceName" label="资源" min-width="110" />
+        <el-table-column prop="operationName" label="操作" width="80" />
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag :type="row.selected ? 'success' : 'info'">{{ row.selected ? "已启用" : "未启用" }}</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-empty v-if="!permissionDialogRole?.permissionDetails?.length" description="暂无权限信息" />
+    </el-dialog>
   </section>
 </template>
 
@@ -49,10 +60,11 @@
 import { computed, onMounted, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import AircasLoading from "@/components/AircasLoading.vue";
-import type { UserPermissionResourceAccess, UserPermissionResourceKey, UserPermissionRoleItem } from "@/types";
+import type { OntologyAdminRoleType, UserPermissionResourceAccess, UserPermissionRoleItem } from "@/types";
 import RoleCreateDialog from "./RoleCreateDialog.vue";
 import { useRoleManagement } from "../composables/useRoleManagement";
-import { formatRoleManagementAudienceLabel, formatRoleManagementKindLabel, USER_PERMISSION_RESOURCE_OPTIONS } from "../utils/roleManagementMockStore";
+import { createOntologyAdminRole } from "../utils/createOntologyAdminRole";
+import { formatRoleManagementAudienceLabel, formatRoleManagementKindLabel, formatRoleManagementUpdateTime } from "../utils/roleManagementMockStore";
 
 const {
   roles,
@@ -68,11 +80,14 @@ const {
   submitCreateRoleManagementRole,
   submitUpdateRoleManagementRole,
   submitDeleteRoleManagementRole,
-  updateRoleAccess,
-} = useRoleManagement();
+} = useRoleManagement({
+  createRole: createOntologyAdminRole,
+});
 const roleDialogVisible = ref(false);
 const editingRole = ref<UserPermissionRoleItem | null>(null);
-const resourceOptions = USER_PERMISSION_RESOURCE_OPTIONS;
+const permissionDialogVisible = ref(false);
+const permissionDialogRole = ref<UserPermissionRoleItem | null>(null);
+const selectedRoleType = ref<"" | OntologyAdminRoleType>("");
 const roleDialogBusy = computed(() => (editingRole.value ? editStatus.value === "submitting" : createStatus.value === "submitting"));
 const roleDialogError = computed(() => (editingRole.value ? editError.value : createError.value));
 
@@ -105,6 +120,22 @@ function openCreateRoleDialog(): void {
 }
 
 /**
+ * @description 按角色类型重新加载角色列表。
+ * @returns 列表加载完成后结束。
+ */
+function handleRoleTypeChange(): void {
+  void loadRoleManagementRoles(selectedRoleType.value || undefined);
+}
+
+/**
+ * @description 使用当前角色类型筛选条件重试角色列表。
+ * @returns 无返回值。
+ */
+function handleRetryRoleList(): void {
+  void loadRoleManagementRoles(selectedRoleType.value || undefined);
+}
+
+/**
  * @description 打开编辑自定义角色对话框并回填当前角色。
  * @param role 待编辑角色。
  * @returns 无返回值。
@@ -115,6 +146,16 @@ function openEditRoleDialog(role: UserPermissionRoleItem): void {
   editError.value = "";
   editStatus.value = "idle";
   roleDialogVisible.value = true;
+}
+
+/**
+ * @description 打开角色权限只读弹窗。
+ * @param role 待查看权限的角色。
+ * @returns 无返回值。
+ */
+function openPermissionDialog(role: UserPermissionRoleItem): void {
+  permissionDialogRole.value = role;
+  permissionDialogVisible.value = true;
 }
 
 /**
@@ -141,9 +182,10 @@ async function confirmDeleteRole(role: UserPermissionRoleItem): Promise<void> {
  * @description 提交新建或编辑自定义角色；成功后关闭对话框。
  * @param displayName 角色名称。
  * @param permissions 六类资源权限。
+ * @param roleCode 角色编码；编辑时忽略。
  * @returns 提交完成后结束。
  */
-async function submitRoleForm(displayName: string, permissions: UserPermissionResourceAccess): Promise<void> {
+async function submitRoleForm(displayName: string, permissions: UserPermissionResourceAccess, roleCode: string): Promise<void> {
   if (editingRole.value) {
     const updated = await submitUpdateRoleManagementRole(editingRole.value.id, displayName, permissions);
     if (updated) {
@@ -152,20 +194,8 @@ async function submitRoleForm(displayName: string, permissions: UserPermissionRe
     }
     return;
   }
-  const created = await submitCreateRoleManagementRole(displayName, permissions);
+  const created = await submitCreateRoleManagementRole(displayName, permissions, roleCode);
   if (created) roleDialogVisible.value = false;
-}
-
-/**
- * @description 切换自定义角色某一类资源的读/写权限。
- * @param roleId 目标角色 id。
- * @param resourceKey 资源键。
- * @param value 单选值。
- * @returns 无返回值。
- */
-function updateAccessLevel(roleId: string, resourceKey: UserPermissionResourceKey, value: string | number | boolean | undefined): void {
-  if (value !== "read" && value !== "write") return;
-  updateRoleAccess(roleId, resourceKey, value);
 }
 </script>
 
@@ -181,7 +211,19 @@ function updateAccessLevel(roleId: string, resourceKey: UserPermissionResourceKe
 
 .role-management-panel__toolbar {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 12px;
+}
+
+.role-management-panel__filters {
+  display: flex;
+  flex: 1;
+  justify-content: flex-start;
+}
+
+.role-management-panel__role-type-filter {
+  width: 180px;
 }
 
 .role-management-panel__state {

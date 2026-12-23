@@ -1,3 +1,5 @@
+import type { OntologyAdminRolePermissionItem } from "../apis/postOntologyAdminRolesType";
+
 /** 用户权限页用户类型。 */
 export type UserPermissionUserKind = "ui" | "openapi";
 
@@ -11,12 +13,16 @@ export interface UserPermissionSpaceOption {
 export interface UserPermissionSpaceRoleAssignment {
   spaceId: string;
   roleId: string;
+  spaceDisplayName?: string;
+  roleName?: string;
 }
 
 /** 用户权限页用户列表项。 */
 export interface UserPermissionUserItem {
+  id?: number;
   username: string;
   apiKey: string;
+  picture?: string;
   userKind: UserPermissionUserKind;
   createdTime: string;
   spaceRoles: UserPermissionSpaceRoleAssignment[];
@@ -27,6 +33,7 @@ export interface UserPermissionCreateUserDraft {
   userKind: UserPermissionUserKind;
   username: string;
   password: string;
+  picture: string;
   spaceRoles: UserPermissionSpaceRoleAssignment[];
 }
 
@@ -37,7 +44,7 @@ export type UserPermissionListStatus = "loading" | "success" | "empty" | "error"
 export type UserPermissionCreateStatus = "idle" | "submitting" | "success" | "error";
 
 /** 用户权限访问级别。 */
-export type UserPermissionAccessLevel = "read" | "write";
+export type UserPermissionAccessLevel = "read" | "write" | "none";
 
 /** 角色可配置资源键。 */
 export type UserPermissionResourceKey = "space" | "object" | "relation" | "function" | "behavior" | "behaviorSchedule";
@@ -68,7 +75,10 @@ export type UserPermissionRoleAudience = "ui" | "openapi";
 export interface UserPermissionRoleItem {
   id: string;
   displayName: string;
+  roleCode?: string;
   kind: UserPermissionRoleKind;
   audience: UserPermissionRoleAudience;
   permissions: UserPermissionResourceAccess;
+  permissionDetails?: OntologyAdminRolePermissionItem[];
+  updateTime?: string;
 }

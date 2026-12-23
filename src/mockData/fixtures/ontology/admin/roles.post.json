@@ -1,0 +1,139 @@
+{
+  "code": 200,
+  "message": "SUCCESS",
+  "data": {
+    "id": 101,
+    "roleCode": "ANALYST_01",
+    "roleName": "分析员",
+    "roleType": "USER",
+    "isBuiltin": false,
+    "permissionCodes": [],
+    "permissions": [
+      {
+        "permissionCode": "SPACE_READ",
+        "permissionName": "空间读",
+        "resourceType": "SPACE",
+        "resourceName": "空间",
+        "operation": "READ",
+        "operationName": "读",
+        "sortOrder": 10,
+        "selected": false
+      },
+      {
+        "permissionCode": "SPACE_WRITE",
+        "permissionName": "空间写",
+        "resourceType": "SPACE",
+        "resourceName": "空间",
+        "operation": "WRITE",
+        "operationName": "写",
+        "sortOrder": 20,
+        "selected": false
+      },
+      {
+        "permissionCode": "OBJECT_READ",
+        "permissionName": "对象读",
+        "resourceType": "OBJECT",
+        "resourceName": "对象",
+        "operation": "READ",
+        "operationName": "读",
+        "exclusiveGroup": "OBJECT_ACCESS",
+        "sortOrder": 30,
+        "selected": false
+      },
+      {
+        "permissionCode": "OBJECT_WRITE",
+        "permissionName": "对象写",
+        "resourceType": "OBJECT",
+        "resourceName": "对象",
+        "operation": "WRITE",
+        "operationName": "写",
+        "exclusiveGroup": "OBJECT_ACCESS",
+        "sortOrder": 40,
+        "selected": false
+      },
+      {
+        "permissionCode": "RELATION_READ",
+        "permissionName": "关系读",
+        "resourceType": "RELATION",
+        "resourceName": "关系",
+        "operation": "READ",
+        "operationName": "读",
+        "sortOrder": 50,
+        "selected": false
+      },
+      {
+        "permissionCode": "RELATION_WRITE",
+        "permissionName": "关系写",
+        "resourceType": "RELATION",
+        "resourceName": "关系",
+        "operation": "WRITE",
+        "operationName": "写",
+        "sortOrder": 60,
+        "selected": false
+      },
+      {
+        "permissionCode": "FUNCTION_READ",
+        "permissionName": "函数读",
+        "resourceType": "FUNCTION",
+        "resourceName": "函数",
+        "operation": "READ",
+        "operationName": "读",
+        "sortOrder": 70,
+        "selected": false
+      },
+      {
+        "permissionCode": "FUNCTION_WRITE",
+        "permissionName": "函数写",
+        "resourceType": "FUNCTION",
+        "resourceName": "函数",
+        "operation": "WRITE",
+        "operationName": "写",
+        "sortOrder": 80,
+        "selected": false
+      },
+      {
+        "permissionCode": "ACTION_READ",
+        "permissionName": "行为读",
+        "resourceType": "ACTION",
+        "resourceName": "行为",
+        "operation": "READ",
+        "operationName": "读",
+        "sortOrder": 90,
+        "selected": false
+      },
+      {
+        "permissionCode": "ACTION_WRITE",
+        "permissionName": "行为写",
+        "resourceType": "ACTION",
+        "resourceName": "行为",
+        "operation": "WRITE",
+        "operationName": "写",
+        "requiredPermissionCodes": "OBJECT_WRITE,RELATION_WRITE",
+        "sortOrder": 100,
+        "selected": false
+      },
+      {
+        "permissionCode": "SCHEDULE_READ",
+        "permissionName": "调度读",
+        "resourceType": "SCHEDULE",
+        "resourceName": "行为调度",
+        "operation": "READ",
+        "operationName": "读",
+        "sortOrder": 110,
+        "selected": false
+      },
+      {
+        "permissionCode": "SCHEDULE_WRITE",
+        "permissionName": "调度写",
+        "resourceType": "SCHEDULE",
+        "resourceName": "行为调度",
+        "operation": "WRITE",
+        "operationName": "写",
+        "sortOrder": 120,
+        "selected": false
+      }
+    ],
+    "createTime": "2026-12-22 15:36:17",
+    "updateTime": "2026-12-22 15:36:17"
+  }
+}

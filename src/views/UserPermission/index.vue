@@ -3,6 +3,7 @@
     <el-tabs v-model="activeTab" class="user-permission__tabs">
       <el-tab-pane v-for="tab in visibleTabs" :key="tab.name" :label="tab.label" :name="tab.name">
         <UserManagementPanel v-if="tab.name === 'user-management'" />
+        <SpaceUserManagementPanel v-else-if="tab.name === 'space-user-management'" />
         <RoleManagementPanel v-else-if="tab.name === 'role-management'" />
         <div v-else class="user-permission__pane" :aria-label="tab.label"></div>
       </el-tab-pane>
@@ -16,6 +17,7 @@ import type { TabPaneName } from "element-plus";
 import { getLoginUsername } from "@/utils/authToken";
 import RoleManagementPanel from "./components/RoleManagementPanel.vue";
 import UserManagementPanel from "./components/UserManagementPanel.vue";
+import SpaceUserManagementPanel from "./components/SpaceUserManagementPanel.vue";
 import { resolveUserPermissionDefaultTab, resolveUserPermissionTabs } from "./utils/resolveUserPermissionTabs";
 
 const loginUsername = getLoginUsername();

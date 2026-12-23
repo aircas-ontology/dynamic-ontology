@@ -1,7 +1,7 @@
 import { isUserPermissionAdmin } from "../../../utils/userPermissionAdmin.ts";
 
 /** 用户权限页 Tab 标识。 */
-export type UserPermissionTabName = "user-management" | "role-management";
+export type UserPermissionTabName = "user-management" | "space-user-management" | "role-management";
 
 /** 用户权限页 Tab 展示项。 */
 export interface UserPermissionTab {
@@ -11,6 +11,7 @@ export interface UserPermissionTab {
 
 const USER_PERMISSION_TABS: UserPermissionTab[] = [
   { name: "user-management", label: "用户管理" },
+  { name: "space-user-management", label: "空间用户" },
   { name: "role-management", label: "角色管理" },
 ];
 

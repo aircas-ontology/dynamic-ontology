@@ -34,6 +34,20 @@ import {
   putPublishOntologyActionInterface,
   putUnpublishOntologyActionInterface,
 } from "./ontologyActionApi";
+import {
+  deleteOntologyAdminRoleInterface,
+  getOntologyAdminRolesInterface,
+  postOntologyAdminRolesInterface,
+  putOntologyAdminRoleInterface,
+} from "./ontologyAdminRoleApi";
+import {
+  deleteOntologyAdminUserInterface,
+  getOntologyAdminUsersInterface,
+  postOntologyAdminUsersInterface,
+  putOntologyAdminUserInterface,
+  putOntologyAdminUserPasswordInterface,
+} from "./ontologyAdminUserApi";
+import { getOntologyPermissionSpaceUsersInterface, getOntologyPermissionSpacesInterface } from "./ontologyPermissionApi";
 import { getExampleInterface } from "./exampleApi";
 import {
   deleteFunctionRateLimitTemplateInterface,
@@ -159,6 +173,8 @@ import {
 import { getOntologyTableFieldMappingInterface } from "./ontologyTableFieldMappingApi";
 
 export {
+  deleteOntologyAdminRoleInterface,
+  getOntologyAdminRolesInterface,
   deleteDatasourceConnectionInterface,
   getDatasourceConnectionDetailInterface,
   getDatasourceConnectionListInterface,
@@ -273,6 +289,15 @@ export {
   postImportOntologiesInterface,
   postImportOntologySpaceInterface,
   postLoginInterface,
+  postOntologyAdminRolesInterface,
+  getOntologyAdminUsersInterface,
+  postOntologyAdminUsersInterface,
+  deleteOntologyAdminUserInterface,
+  putOntologyAdminUserInterface,
+  putOntologyAdminUserPasswordInterface,
+  getOntologyPermissionSpaceUsersInterface,
+  getOntologyPermissionSpacesInterface,
+  putOntologyAdminRoleInterface,
   deleteMetadataSchemaInterface,
   getMetadataSchemaInterface,
   postMetadataSchemaInterface,
