@@ -1,3 +1,5 @@
+import { getLoginPermissions } from "@/utils/authToken";
+import { canEnterSpace } from "@/utils/spacePermissions";
 import { computed, ref, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -54,6 +56,7 @@ export function useSpaceManagementActions(options: SpaceManagementActionOptions)
    * @param space 目标空间。
    */
   function handleOntologySpaceAction(action: OntologySpaceAction, space: OntologySpaceItem) {
+    if (action === "enter" && !canEnterSpace(space.id, getLoginPermissions())) return;
     activeSpace.value = space;
     resetOntologySpaceCommandState();
     if (action === "enter") {

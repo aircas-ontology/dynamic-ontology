@@ -4,9 +4,9 @@
       v-for="space in spaces"
       :key="space.id"
       class="space-card"
-      :class="{ 'is-clickable': browseOnly }"
-      :role="browseOnly ? 'button' : undefined"
-      :tabindex="browseOnly ? 0 : undefined"
+      :class="{ 'is-clickable': browseOnly && canEnterSpace(space.id, loginPermissions) }"
+      :role="browseOnly && canEnterSpace(space.id, loginPermissions) ? 'button' : undefined"
+      :tabindex="browseOnly && canEnterSpace(space.id, loginPermissions) ? 0 : undefined"
       @click="openBrowseSpace(space, $event)"
       @keydown.enter.prevent="openBrowseSpaceFromKeyboard(space, $event)"
     >
@@ -67,10 +67,13 @@
 </template>
 
 <script setup lang="ts">
+import { getLoginPermissions } from "@/utils/authToken";
+import { canEnterSpace } from "@/utils/spacePermissions";
 import { Box, Connection, DataLine, Operation, Tickets } from "@element-plus/icons-vue";
 import type { OntologySpaceAction, OntologySpaceItem } from "@/types";
 import SpaceActions from "./SpaceActions.vue";
 
+const loginPermissions = getLoginPermissions();
 const props = defineProps<{ browseOnly?: boolean; spaces: OntologySpaceItem[] }>();
 const emit = defineEmits<{ action: [action: OntologySpaceAction, space: OntologySpaceItem] }>();
 
@@ -80,7 +83,7 @@ const emit = defineEmits<{ action: [action: OntologySpaceAction, space: Ontology
  * @param event 卡片点击事件。
  */
 function openBrowseSpace(space: OntologySpaceItem, event: MouseEvent): void {
-  if (!props.browseOnly) return;
+  if (!props.browseOnly || !canEnterSpace(space.id, loginPermissions)) return;
   const target = event.target;
   if (target instanceof Element && target.closest("button, a, .el-button")) return;
   emit("action", "enter", space);
@@ -92,7 +95,7 @@ function openBrowseSpace(space: OntologySpaceItem, event: MouseEvent): void {
  * @param event 键盘事件。
  */
 function openBrowseSpaceFromKeyboard(space: OntologySpaceItem, event: KeyboardEvent): void {
-  if (!props.browseOnly) return;
+  if (!props.browseOnly || !canEnterSpace(space.id, loginPermissions)) return;
   const target = event.target;
   if (target instanceof Element && target.closest("button, a, .el-button")) return;
   emit("action", "enter", space);

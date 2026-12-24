@@ -16,7 +16,11 @@ export type { ApiNameSuggestKind, ApiNameSuggestParam, ApiNameSuggestSegment, Ap
 export type { ApiResponse } from "./apis/apiResponseType";
 export type { GetOntologyAdminRolesData, GetOntologyAdminRolesParams } from "./apis/getOntologyAdminRolesType";
 export type { GetOntologyAdminUserItem, GetOntologyAdminUsersData, GetOntologyAdminUsersParams } from "./apis/getOntologyAdminUsersType";
-export type { GetOntologyPermissionSpaceItem, GetOntologyPermissionSpacesData } from "./apis/getOntologyPermissionSpacesType";
+export type {
+  GetOntologyPermissionSpaceItem,
+  GetOntologyPermissionSpacesData,
+  GetOntologyPermissionSpacesParams,
+} from "./apis/getOntologyPermissionSpacesType";
 export type { GetOntologyPermissionSpaceUserItem, GetOntologyPermissionSpaceUsersData } from "./apis/getOntologyPermissionSpaceUsersType";
 export type { PutOntologyPermissionSpaceUserData, PutOntologyPermissionSpaceUserParams } from "./apis/putOntologyPermissionSpaceUserType";
 export type { DeleteOntologyAdminUserData } from "./apis/deleteOntologyAdminUserType";

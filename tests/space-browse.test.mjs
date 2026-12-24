@@ -31,7 +31,18 @@ async function renderSpaceActions(browseOnly) {
   const template = parse(source).descriptor.template.content;
   const render = new Function("Vue", compile(template, { mode: "function", prefixIdentifiers: true }).code)(Vue);
   const app = Vue.createSSRApp({
-    setup: () => ({ browseOnly, access: { read: true, write: true }, space: {}, gradient: false, Right: {}, Edit: {}, ArrowDown: {}, command: () => {} }),
+    setup: () => ({
+      browseOnly,
+      canEnterSpace: permissions.canEnterSpace,
+      login: { role: "PLATFORM_ADMIN" },
+      access: { read: true, write: true },
+      space: {},
+      gradient: false,
+      Right: {},
+      Edit: {},
+      ArrowDown: {},
+      command: () => {},
+    }),
     render,
   });
   for (const name of ["ArrowDown", "el-button", "el-dropdown", "el-icon", "el-dropdown-menu", "el-dropdown-item"]) {
@@ -45,9 +56,10 @@ async function renderSpaceActions(browseOnly) {
   return renderToString(app);
 }
 
-test("browse actions omit entry, and management keeps entry without app display", async () => {
+test("browse actions offer only entry and management keeps its controls", async () => {
   const browse = await renderSpaceActions(true);
-  assert.doesNotMatch(browse, /进入|导出|编辑|更多|删除|应用展示/);
+  assert.match(browse, /进入/);
+  assert.doesNotMatch(browse, /导出|编辑|更多|删除|应用展示/);
   const management = await renderSpaceActions(false);
   assert.match(management, /进入/);
   assert.match(management, /编辑/);
@@ -64,7 +76,7 @@ test("browse actions omit entry, and management keeps entry without app display"
 async function renderPageTemplate(file, context) {
   const template = parse(readFileSync(new URL(file, import.meta.url), "utf8")).descriptor.template.content;
   const render = new Function("Vue", compile(template, { mode: "function", prefixIdentifiers: true }).code)(Vue);
-  const app = Vue.createSSRApp({ render: () => render(context, []) });
+  const app = Vue.createSSRApp({ render: () => render({ canEnterSpace: permissions.canEnterSpace, ...context }, []) });
   const names = new Set(Array.from(template.matchAll(/<([A-Za-z][\w-]*)/g), (match) => match[1]));
   for (const name of names) {
     if (!name.includes("-") && name[0] === name[0].toLowerCase()) continue;
@@ -83,7 +95,7 @@ async function renderPageTemplate(file, context) {
 }
 
 for (const file of ["../src/views/OntologySpaceManagement/components/SpaceTableView.vue", "../src/views/ThemeSpaceManagement/index.vue"]) {
-  test(file + " shows current user role between description and objects only in management", async () => {
+  test(file + " marks only managed names with an admin badge instead of a role column", async () => {
     const login = {
       spacePermissions: [
         { spaceId: 1, role: "SPACE_ADMIN" },
@@ -105,16 +117,17 @@ for (const file of ["../src/views/OntologySpaceManagement/components/SpaceTableV
         filteredSpaces: [item],
         stats: [],
         loginPermissions,
-        resolveSpaceUserType: permissions.resolveSpaceUserType,
+        resolveSpaceMembership: permissions.resolveSpaceMembership,
         spaceRow: (row) => row,
         asThemeSpace: (row) => row,
         getThemeAccess: () => ({ read: true, write: true }),
       };
       const html = await renderPageTemplate(file, context);
-      assert.match(html, /label="描述".*label="用户类型".*label="对象"/s);
-      assert.ok(html.includes(expected));
+      assert.doesNotMatch(html, /用户类型|普通用户/);
+      if (expected === "管理员") assert.match(html, /demo<\/strong>\s*<span[^>]*title="管理员"[^>]*>管<\/span>/);
+      else assert.doesNotMatch(html, /管理员|>管</);
       const browse = await renderPageTemplate(file, { ...context, browseOnly: true });
-      assert.doesNotMatch(browse, /用户类型|管理员|普通用户/);
+      assert.doesNotMatch(browse, /用户类型|管理员|普通用户|>管</);
     }
   });
 }
@@ -128,12 +141,13 @@ for (const viewMode of ["card", "table"]) {
       filteredSpaces: [space],
       pagedSpaces: [space],
       loginPermissions: {},
-      resolveSpaceUserType: permissions.resolveSpaceUserType,
+      resolveSpaceMembership: permissions.resolveSpaceMembership,
       getThemeAccess: () => ({ read: true, write: true }),
       asThemeSpace: (row) => row,
     };
     const html = await renderPageTemplate("../src/views/ThemeSpaceManagement/index.vue", context);
-    assert.doesNotMatch(html, /进入/);
+    if (viewMode === "card") assert.doesNotMatch(html, /进入/);
+    else assert.match(html, /进入.*应用展示.*获取接口文档/s);
     assert.doesNotMatch(html, /导出/);
     assert.match(html, /应用展示/);
     assert.match(html, /获取接口文档/);
@@ -148,16 +162,15 @@ for (const viewMode of ["card", "table"]) {
   });
 }
 
-test("browse space lists open from the card or row and hide the entry button", () => {
+test("browse cards retain their original navigation and tables omit row handlers", () => {
   const card = readFileSync(new URL("../src/views/OntologySpaceManagement/components/SpaceCardGrid.vue", import.meta.url), "utf8");
   const table = readFileSync(new URL("../src/views/OntologySpaceManagement/components/SpaceTableView.vue", import.meta.url), "utf8");
   const theme = readFileSync(new URL("../src/views/ThemeSpaceManagement/index.vue", import.meta.url), "utf8");
   assert.match(card, /openBrowseSpace\(space, \$event\)/);
   assert.match(card, /<SpaceActions :gradient="true"[\s\S]*v-if="!browseOnly"/);
-  assert.match(table, /@row-click="openBrowseSpaceFromRow"/);
-  assert.match(table, /<el-table-column v-if="!browseOnly" label="操作"/);
+  assert.doesNotMatch(table, /@row-click|is-clickable/);
   assert.match(theme, /openBrowseThemeSpace\(space, \$event\)/);
-  assert.match(theme, /@row-click="openBrowseThemeFromRow"/);
+  assert.doesNotMatch(theme, /@row-click|theme-space-table\.is-clickable/);
   assert.match(theme, /<el-button\s+v-if="!browseOnly"[^>]*data-onboarding="theme-enter"/);
 });
 
@@ -215,3 +228,86 @@ test("object browsing hides creation and guide, and passes browsing mode to the 
   });
   assert.doesNotMatch(html, /新建空间|打开新手引导/);
 });
+
+for (const theme of [false, true]) {
+  test((theme ? "theme" : "space") + " browse entry uses the selected row only on button click", () => {
+    const space = { id: "42", displayName: "浏览", metrics: {} };
+    const visits = [];
+    const context = {
+      browseOnly: true,
+      viewMode: "table",
+      spaces: [space],
+      filteredSpaces: [space],
+      pagedSpaces: [space],
+      stats: [],
+      spaceRow: (row) => row,
+      asThemeSpace: (row) => row,
+      getThemeAccess: () => ({ read: false }),
+      canEnterSpace: permissions.canEnterSpace,
+      loginPermissions: { spacePermissions: [{ spaceId: 42, permissions: ["SPACE_WRITE"] }] },
+      emit: (event, action, row) => visits.push([event, action, row]),
+      enterThemeSpace: (row) => visits.push(["action", "enter", row]),
+      openBrowseSpaceFromRow: () => visits.push("row"),
+      openBrowseThemeFromRow: () => visits.push("row"),
+    };
+    /**
+     * @description 编译浏览页模板并保留表格插槽和点击事件。
+     * @param {string} file 页面相对路径。
+     * @param {object} state 模板上下文。
+     * @returns {import("vue").VNode} 渲染节点。
+     */
+    function renderBrowseTemplate(file, state) {
+      const template = parse(readFileSync(new URL("../src/views/" + file, import.meta.url), "utf8")).descriptor.template.content;
+      return new Function("Vue", compile(template, { mode: "function", prefixIdentifiers: true }).code)({ ...Vue, resolveComponent: (name) => ({ name }) })(
+        state,
+        [],
+      );
+    }
+    const tree = renderBrowseTemplate(theme ? "ThemeSpaceManagement/index.vue" : "OntologySpaceManagement/components/SpaceTableView.vue", context);
+    const table = theme
+      ? tree.children.flatMap((node) => (node.children instanceof Array ? node.children : [node])).find((node) => node.type.name === "el-table")
+      : tree;
+    assert.ok(table);
+    table.props.onRowClick?.(space);
+    assert.deepEqual(visits, []);
+    const column = table.children.default().find((node) => node.props?.label === "操作");
+    assert.equal(column.props.fixed, "right");
+    const cell = column.children.default({ row: space })[0];
+    const actions = theme
+      ? cell
+      : renderBrowseTemplate("OntologySpaceManagement/components/SpaceActions.vue", {
+          browseOnly: cell.props["browse-only"],
+          space: cell.props.space,
+          access: { read: false },
+          canEnterSpace: permissions.canEnterSpace,
+          login: context.loginPermissions,
+          $emit: (_, action) => cell.props.onAction(action),
+        });
+    const button = actions.children[0];
+    assert.equal(button.type.name, "el-button");
+    assert.ok(!button.props.disabled);
+    button.props.onClick();
+    assert.deepEqual(visits, [["action", "enter", space]]);
+  });
+}
+
+for (const codes of [["SPACE_READ"], ["OBJECT_READ"], []]) {
+  test("restricted theme entry disables both tables and removes browse card activation: " + JSON.stringify(codes), async () => {
+    const space = { id: "1", displayName: "主题", metrics: {} };
+    const context = {
+      stats: [],
+      filteredSpaces: [space],
+      pagedSpaces: [space],
+      asThemeSpace: (row) => row,
+      getThemeAccess: () => ({ read: true, write: false }),
+      resolveSpaceMembership: permissions.resolveSpaceMembership,
+      loginPermissions: { spacePermissions: [{ spaceId: 1, permissions: codes }] },
+    };
+    for (const browseOnly of [true, false]) {
+      const html = await renderPageTemplate("../src/views/ThemeSpaceManagement/index.vue", { ...context, browseOnly, viewMode: "table" });
+      assert.match(html, /<div[^>]*data-onboarding="theme-enter"[^>]*disabled[^>]*>→ 进入/);
+    }
+    const card = await renderPageTemplate("../src/views/ThemeSpaceManagement/index.vue", { ...context, browseOnly: true, viewMode: "card" });
+    assert.doesNotMatch(card, /<article[^>]*(?:is-clickable|tabindex="0"|role="button")/);
+  });
+}

@@ -1,13 +1,5 @@
 <template>
-  <el-table
-    class="aircas-table--accent-header space-table-view"
-    :class="{ 'is-clickable': browseOnly }"
-    height="100%"
-    :data="spaces"
-    stripe
-    row-key="id"
-    @row-click="openBrowseSpaceFromRow"
-  >
+  <el-table class="aircas-table--accent-header space-table-view" height="100%" :data="spaces" stripe row-key="id">
     <el-table-column label="空间名称" min-width="200">
       <template #default="{ row }">
         <div class="space-table-view__name">
@@ -18,16 +10,22 @@
             </el-icon>
           </span>
           <div>
-            <strong>{{ spaceRow(row).displayName }}</strong
-            ><small>{{ spaceRow(row).apiName }}</small>
+            <span class="space-table-view__title">
+              <strong>{{ spaceRow(row).displayName }}</strong>
+              <span
+                v-if="!browseOnly && resolveSpaceMembership(spaceRow(row).id, loginPermissions).isAdmin"
+                class="space-table-view__admin"
+                title="管理员"
+                aria-label="管理员"
+                >管</span
+              >
+            </span>
+            <small>{{ spaceRow(row).apiName }}</small>
           </div>
         </div>
       </template>
     </el-table-column>
     <el-table-column prop="description" label="描述" min-width="300" show-overflow-tooltip />
-    <el-table-column v-if="!browseOnly" label="用户类型" width="110" align="center">
-      <template #default="{ row }">{{ resolveSpaceUserType(spaceRow(row).id, loginPermissions) }}</template>
-    </el-table-column>
     <el-table-column label="对象" width="90" align="center">
       <template #default="{ row }">{{ spaceRow(row).metrics.ontology }}</template>
     </el-table-column>
@@ -42,7 +40,7 @@
     </el-table-column>
     <el-table-column prop="createdTime" label="创建时间" width="180" />
     <el-table-column prop="updatedTime" label="更新时间" width="180" />
-    <el-table-column v-if="!browseOnly" label="操作" width="230" fixed="right">
+    <el-table-column label="操作" :width="browseOnly ? 100 : 230" fixed="right">
       <template #default="{ row }">
         <SpaceActions :browse-only="browseOnly" :space="spaceRow(row)" @action="emit('action', $event, spaceRow(row))" />
       </template>
@@ -54,25 +52,12 @@
 import { Box } from "@element-plus/icons-vue";
 import type { OntologySpaceAction, OntologySpaceItem } from "@/types";
 import { getLoginPermissions } from "@/utils/authToken";
-import { resolveSpaceUserType } from "@/utils/spacePermissions";
+import { resolveSpaceMembership } from "@/utils/spacePermissions";
 import SpaceActions from "./SpaceActions.vue";
 
 const loginPermissions = getLoginPermissions();
 const props = defineProps<{ browseOnly?: boolean; spaces: OntologySpaceItem[] }>();
 const emit = defineEmits<{ action: [action: OntologySpaceAction, space: OntologySpaceItem] }>();
-
-/**
- * @description 浏览态点击空间表格行进入空间，并忽略行内按钮点击。
- * @param row 表格行数据。
- * @param _column 当前列，行点击时不使用。
- * @param event 行点击事件。
- */
-function openBrowseSpaceFromRow(row: unknown, _column: unknown, event: Event): void {
-  if (!props.browseOnly) return;
-  const target = event.target;
-  if (target instanceof Element && target.closest("button, a, .el-button")) return;
-  emit("action", "enter", spaceRow(row));
-}
 
 /**
  * @description 将表格行还原为页面空间模型，找不到对应 id 时视为无效行。
@@ -89,9 +74,6 @@ function spaceRow(row: unknown): OntologySpaceItem {
 </script>
 
 <style scoped lang="scss">
-.space-table-view.is-clickable :deep(.el-table__body tr) {
-  cursor: pointer;
-}
 .space-table-view {
   flex: 1;
   min-height: 320px;
@@ -142,6 +124,20 @@ function spaceRow(row: unknown): OntologySpaceItem {
   object-fit: cover;
 }
 
+.space-table-view__title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.space-table-view__admin {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--aircas-color-active);
+  color: var(--aircas-color-primary);
+  font-size: 12px;
+  line-height: 20px;
+}
 .space-table-view__name div {
   min-width: 0;
 }

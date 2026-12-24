@@ -32,9 +32,9 @@
           v-for="space in pagedSpaces"
           :key="space.id"
           class="theme-space-card"
-          :class="{ 'is-clickable': browseOnly }"
-          :role="browseOnly ? 'button' : undefined"
-          :tabindex="browseOnly ? 0 : undefined"
+          :class="{ 'is-clickable': browseOnly && canEnterSpace(space.id, loginPermissions) }"
+          :role="browseOnly && canEnterSpace(space.id, loginPermissions) ? 'button' : undefined"
+          :tabindex="browseOnly && canEnterSpace(space.id, loginPermissions) ? 0 : undefined"
           @click="openBrowseThemeSpace(space, $event)"
           @keydown.enter.prevent="openBrowseThemeFromKeyboard(space, $event)"
         >
@@ -86,7 +86,7 @@
                 plain
                 size="small"
                 data-onboarding="theme-enter"
-                :disabled="!getThemeAccess(space).read"
+                :disabled="!canEnterSpace(space.id, loginPermissions)"
                 @click="enterThemeSpace(space)"
                 >→ 进入</el-button
               ><el-button v-if="browseOnly" type="primary" plain size="small" @click="notifyUnavailable('应用展示')">应用展示</el-button
@@ -114,15 +114,7 @@
           </footer>
         </article>
       </div>
-      <el-table
-        v-else
-        class="theme-space-table"
-        :class="{ 'is-clickable': browseOnly }"
-        :data="pagedSpaces"
-        stripe
-        row-key="id"
-        @row-click="openBrowseThemeFromRow"
-      >
+      <el-table v-else class="theme-space-table" :data="pagedSpaces" stripe row-key="id">
         <el-table-column label="空间名称" min-width="280"
           ><template #default="{ row }"
             ><div class="theme-space-table__name">
@@ -130,16 +122,22 @@
                 ><img v-if="row.iconUrl" :src="row.iconUrl" :alt="`${row.displayName}主题图片`" /><el-icon v-else :size="22"><Box /></el-icon
               ></span>
               <div>
-                <strong>{{ row.displayName }}</strong
-                ><small>{{ row.apiName }}</small>
+                <span class="theme-space-table__title">
+                  <strong>{{ row.displayName }}</strong>
+                  <span
+                    v-if="!browseOnly && resolveSpaceMembership(asThemeSpace(row).id, loginPermissions).isAdmin"
+                    class="theme-space-table__admin"
+                    title="管理员"
+                    aria-label="管理员"
+                    >管</span
+                  >
+                </span>
+                <small>{{ row.apiName }}</small>
               </div>
             </div></template
           ></el-table-column
         >
         <el-table-column prop="description" label="描述" min-width="220" show-overflow-tooltip />
-        <el-table-column v-if="!browseOnly" label="用户类型" width="110" align="center">
-          <template #default="{ row }">{{ resolveSpaceUserType(asThemeSpace(row).id, loginPermissions) }}</template>
-        </el-table-column>
         <el-table-column label="对象" width="90" align="center"
           ><template #default="{ row }">{{ row.metrics.ontology }}</template></el-table-column
         >
@@ -154,16 +152,15 @@
         >
         <el-table-column prop="createdTime" label="创建时间" width="180" />
         <el-table-column prop="updatedTime" label="更新时间" width="180" />
-        <el-table-column label="操作" :width="browseOnly ? 260 : 360" fixed="right"
+        <el-table-column label="操作" :width="browseOnly ? 300 : 360" fixed="right"
           ><template #default="{ row }"
             ><div class="theme-space-actions">
               <el-button
-                v-if="!browseOnly"
                 type="primary"
                 plain
                 size="small"
                 data-onboarding="theme-enter"
-                :disabled="!getThemeAccess(asThemeSpace(row)).read"
+                :disabled="!canEnterSpace(asThemeSpace(row).id, loginPermissions)"
                 @click="enterThemeSpace(asThemeSpace(row))"
                 >→ 进入</el-button
               ><el-button v-if="browseOnly" type="primary" plain size="small" @click="notifyUnavailable('应用展示')">应用展示</el-button
@@ -275,7 +272,7 @@
 </template>
 <script setup lang="ts">
 import { getLoginPermissions } from "@/utils/authToken";
-import { resolveSpaceAccess, resolveSpaceUserType } from "@/utils/spacePermissions";
+import { canEnterSpace, resolveSpaceAccess, resolveSpaceMembership } from "@/utils/spacePermissions";
 
 import { computed, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
@@ -578,21 +575,9 @@ function openBrowseThemeFromKeyboard(space: OntologySpaceItem, event: KeyboardEv
   enterThemeSpace(space);
 }
 
-/**
- * @description 浏览态点击主题表格行进入空间，并忽略行内按钮点击。
- * @param row 表格行数据。
- * @param _column 当前列，行点击时不使用。
- * @param event 行点击事件。
- */
-function openBrowseThemeFromRow(row: unknown, _column: unknown, event: Event): void {
-  if (!props.browseOnly) return;
-  const target = event.target;
-  if (target instanceof Element && target.closest("button, a, .el-button")) return;
-  enterThemeSpace(asThemeSpace(row));
-}
-
 /** @description 进入主题对应的空间内管理页，携带空间名与来源标识供面包屑展示。 @param space 目标主题。 */
 function enterThemeSpace(space: OntologySpaceItem): void {
+  if (!canEnterSpace(space.id, loginPermissions)) return;
   void router.push({
     name: props.browseOnly ? "EntityBrowsingObject" : "OntologySpaceManagementDetailObject",
     params: { spaceId: space.id },
@@ -895,6 +880,20 @@ watch([keyword, order, pageSize], () => {
   height: 100%;
   object-fit: cover;
 }
+.theme-space-table__title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.theme-space-table__admin {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--aircas-color-active);
+  color: var(--aircas-color-primary);
+  font-size: 12px;
+  line-height: 20px;
+}
 .theme-space-table__name div {
   min-width: 0;
 }
@@ -915,9 +914,6 @@ watch([keyword, order, pageSize], () => {
   font-size: 12px;
 }
 .theme-space-card.is-clickable {
-  cursor: pointer;
-}
-.theme-space-table.is-clickable :deep(.el-table__body tr) {
   cursor: pointer;
 }
 .theme-space-card {

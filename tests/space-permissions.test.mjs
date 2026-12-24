@@ -51,6 +51,9 @@ test("space actions keep edit visible but disabled for a reader", async () => {
         spacePermissions: [
           { spaceId: 1, permissions: ["SPACE_READ"] },
           { spaceId: 2, role: "SPACE_ADMIN" },
+          { spaceId: 3, permissions: [] },
+          { spaceId: 4, permissions: ["OBJECT_READ"] },
+          { spaceId: 5, permissions: ["SPACE_READ", "OBJECT_READ"] },
         ],
       }),
     },
@@ -60,16 +63,18 @@ test("space actions keep edit visible but disabled for a reader", async () => {
     (id) => modules[id],
     exports,
   );
-  for (const id of ["1", "2"]) {
-    const app = Vue.createSSRApp(exports.default, { space: { id } });
-    for (const name of ["ElButton", "ElDropdown", "ElIcon", "ElDropdownMenu", "ElDropdownItem"])
-      app.component(name, (props, ctx) =>
-        Vue.h(name === "ElButton" ? "button" : "div", { disabled: props.disabled }, [ctx.slots.default?.(), ctx.slots.dropdown?.()]),
-      );
-    const html = (await renderToString(app)).replace(/<!--.*?-->/g, "");
-    assert.match(html, /<button[^>]*>\s*编辑/);
-    assert.equal(/<button[^>]*disabled[^>]*>\s*编辑/.test(html), id === "1");
-    assert.doesNotMatch(html, /<button[^>]*disabled[^>]*>\s*进入/);
+  for (const browseOnly of [true, false]) {
+    for (const id of ["1", "2", "3", "4", "5", "6"]) {
+      const app = Vue.createSSRApp(exports.default, { space: { id }, browseOnly });
+      for (const name of ["ElButton", "ElDropdown", "ElIcon", "ElDropdownMenu", "ElDropdownItem"])
+        app.component(name, (props, ctx) =>
+          Vue.h(name === "ElButton" ? "button" : "div", { disabled: props.disabled }, [ctx.slots.default?.(), ctx.slots.dropdown?.()]),
+        );
+      const html = (await renderToString(app)).replace(/<!--.*?-->/g, "");
+      if (!browseOnly) assert.match(html, /<button[^>]*>\s*编辑/);
+      assert.equal(/<button[^>]*disabled[^>]*>\s*编辑/.test(html), !browseOnly && id !== "2");
+      assert.equal(/<button[^>]*disabled[^>]*>\s*进入/.test(html), !["2", "5"].includes(id), "id=" + id + " browseOnly=" + browseOnly);
+    }
   }
 });
 
@@ -156,4 +161,69 @@ test("object attribute actions require write access to the current space", async
       ["删除", disabled],
     ]);
   }
+});
+
+test("space entry requires admin, SPACE_WRITE or SPACE_READ plus another permission", () => {
+  const login = {
+    spacePermissions: [
+      { spaceId: 1, permissions: ["SPACE_READ"] },
+      { spaceId: 2, permissions: ["SPACE_READ", "OBJECT_READ"] },
+      { spaceId: 3, permissions: ["SPACE_READ"], role: "SPACE_ADMIN" },
+      { spaceId: 4, permissions: ["SPACE_WRITE"] },
+      { spaceId: 5, permissions: ["SPACE_READ", "SPACE_READ"] },
+      { spaceId: 6, permissions: ["OBJECT_READ"] },
+    ],
+  };
+  for (const [id, allowed] of [
+    ["1", false],
+    [2, true],
+    [3, true],
+    [4, true],
+    [5, false],
+    [6, false],
+    [7, false],
+  ]) {
+    assert.equal(permissions.canEnterSpace(id, login), allowed);
+  }
+  assert.equal(permissions.canEnterSpace(1, { ...login, role: "PLATFORM_ADMIN" }), true);
+  assert.equal(resolveSpaceAccess(1, "SPACE", login).read, true);
+});
+
+test("SPACE_READ blocks card mouse and keyboard events and direct space entry actions", () => {
+  const visits = [];
+  const login = {
+    spacePermissions: [
+      { spaceId: 1, permissions: ["SPACE_READ"] },
+      { spaceId: 2, permissions: ["SPACE_READ", "OBJECT_WRITE"] },
+    ],
+  };
+  const modules = {
+    vue: Vue,
+    "vue-router": { useRouter: () => ({ push: (route) => visits.push(route) }) },
+    "@/utils/authToken": { getLoginPermissions: () => login },
+    "@/utils/spacePermissions": permissions,
+  };
+  const cardSource = readFileSync(new URL("../src/views/OntologySpaceManagement/components/SpaceCardGrid.vue", import.meta.url), "utf8");
+  const card = compileScript(parse(cardSource).descriptor, { id: "entry" }).content;
+  const actions = readFileSync(new URL("../src/views/OntologySpaceManagement/composables/useSpaceManagementActions.ts", import.meta.url), "utf8");
+  const exports = {};
+  for (const source of [card, actions]) {
+    new Function("require", "exports", "Element", transpileModule(source, { compilerOptions: { module: ModuleKind.CommonJS } }).outputText)(
+      (id) => modules[id] ?? {},
+      exports,
+      class {},
+    );
+  }
+  const grid = exports.default.setup({ browseOnly: true }, { expose: () => {}, emit: (...args) => visits.push(args) });
+  for (const item of [{ id: "1" }, { id: "99" }]) {
+    grid.openBrowseSpace(item, {});
+    grid.openBrowseSpaceFromKeyboard(item, {});
+    for (const browse of [true, false]) {
+      const state = exports.useSpaceManagementActions({ browseOnly: () => browse, embeddedUserName: () => "" });
+      state.handleOntologySpaceAction("enter", item);
+    }
+    assert.deepEqual(visits, []);
+  }
+  grid.openBrowseSpace({ id: "2" }, {});
+  assert.equal(visits.length, 1);
 });

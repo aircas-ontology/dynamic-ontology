@@ -1,10 +1,19 @@
 <template>
   <section class="space-user-management-panel" aria-label="空间用户">
+    <form class="space-user-management-panel__filters" @submit.prevent="loadSpaces">
+      <el-input v-model="spaceNameDraft" clearable placeholder="请输入空间名称" @clear="loadSpaces" />
+      <el-select v-model="spaceType" ariaLabel="空间类型" placeholder="全部" class="space-user-management-panel__type" @change="loadSpaces">
+        <el-option label="全部" value="" />
+        <el-option label="空间" :value="0" />
+        <el-option label="主题" :value="1" />
+      </el-select>
+      <el-button type="primary" native-type="submit">查询</el-button>
+    </form>
     <div v-if="spaceStatus === 'loading'" class="space-user-management-panel__state" role="status"><AircasLoading>正在加载空间列表…</AircasLoading></div>
     <div v-else-if="spaceStatus === 'error'" class="space-user-management-panel__state" role="alert">
       {{ spaceError }}<el-button type="primary" @click="loadSpaces">重试</el-button>
     </div>
-    <div v-else-if="spaceStatus === 'empty'" class="space-user-management-panel__state">暂无可管理空间</div>
+    <div v-else-if="spaceStatus === 'empty'" class="space-user-management-panel__state">{{ hasSpaceFilters ? "暂无匹配的空间" : "暂无可管理空间" }}</div>
     <el-table
       v-else
       class="aircas-table--accent-header space-user-management-panel__table"
@@ -22,11 +31,20 @@
         ></el-table-column
       >
       <el-table-column prop="apiName" label="API 名称" min-width="180" />
+      <el-table-column label="类型" width="120">
+        <template #default="{ row }">{{ formatSpaceType(row.type) }}</template>
+      </el-table-column>
       <el-table-column label="更新时间" width="180"
         ><template #default="{ row }">{{ formatSpaceUserUpdateTime(row.updateTime) }}</template></el-table-column
       >
-      <el-table-column type="expand" width="56"
-        ><template #default="{ row }"
+      <el-table-column type="expand" width="56" align="center">
+        <template #expand="{ expanded }">
+          <el-icon class="space-user-management-panel__expand-icon" :size="18">
+            <ArrowDownBold v-if="expanded" />
+            <ArrowRightBold v-else />
+          </el-icon>
+        </template>
+        <template #default="{ row }"
           ><div class="space-user-management-panel__users">
             <div v-if="userStates[row.spaceId]?.status === 'loading'" class="space-user-management-panel__substate">正在加载空间用户…</div>
             <div v-else-if="userStates[row.spaceId]?.status === 'error'" class="space-user-management-panel__substate" role="alert">
@@ -76,14 +94,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { ArrowDownBold, ArrowRightBold } from "@element-plus/icons-vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import {
   getOntologyAdminRolesInterface,
   getOntologyPermissionSpaceUsersInterface,
   getOntologyPermissionSpacesInterface,
   putOntologyPermissionSpaceUserInterface,
 } from "@/apis";
-import type { GetOntologyPermissionSpaceItem, GetOntologyPermissionSpaceUserItem, OntologyAdminRoleVo } from "@/types";
+import type { GetOntologyPermissionSpaceItem, GetOntologyPermissionSpacesParams, GetOntologyPermissionSpaceUserItem, OntologyAdminRoleVo } from "@/types";
 import { getLoginUsername } from "@/utils/authToken";
 import AircasLoading from "@/components/AircasLoading.vue";
 type LoadStatus = "loading" | "success" | "empty" | "error";
@@ -94,6 +113,11 @@ interface SpaceUserState {
   requestId: number;
 }
 const spaces = ref<GetOntologyPermissionSpaceItem[]>([]);
+const spaceNameDraft = ref("");
+const spaceType = ref<NonNullable<GetOntologyPermissionSpacesParams["type"]> | "">("");
+const hasSpaceFilters = ref(false);
+let spaceRequestId = 0;
+let pendingSpaceQuery: GetOntologyPermissionSpacesParams | undefined;
 const spaceStatus = ref<LoadStatus>("loading");
 const spaceError = ref("");
 const userStates = reactive<Record<number, SpaceUserState>>({});
@@ -118,18 +142,37 @@ let roleRequestId = 0;
 onMounted(() => {
   void loadSpaces();
 });
-/** @description 加载可管理空间列表。 */
+onUnmounted(() => {
+  spaceRequestId++;
+});
+
+/**
+ * @description 按空间名称和类型加载可管理空间，忽略重复查询和过期响应。
+ * @returns 当前查询处理结束。
+ */
 async function loadSpaces(): Promise<void> {
+  const params: GetOntologyPermissionSpacesParams = {};
+  const name = spaceNameDraft.value.trim();
+  if (spaceType.value !== "") params.type = spaceType.value;
+  if (name) params.displayName = name;
+  if (pendingSpaceQuery && pendingSpaceQuery.type === params.type && pendingSpaceQuery.displayName === params.displayName) return;
+  const requestId = ++spaceRequestId;
+  pendingSpaceQuery = params;
+  hasSpaceFilters.value = params.type !== undefined || !!name;
   spaceStatus.value = "loading";
   spaceError.value = "";
   try {
-    const response = await getOntologyPermissionSpacesInterface();
+    const response = await getOntologyPermissionSpacesInterface(params);
+    if (requestId !== spaceRequestId) return;
     spaces.value = response.data;
     spaceStatus.value = spaces.value.length ? "success" : "empty";
   } catch (cause) {
+    if (requestId !== spaceRequestId) return;
     spaces.value = [];
     spaceStatus.value = "error";
     spaceError.value = cause instanceof Error ? cause.message : "空间列表加载失败";
+  } finally {
+    if (requestId === spaceRequestId) pendingSpaceQuery = undefined;
   }
 }
 /**
@@ -161,6 +204,17 @@ async function loadSpaceUsers(spaceId: number): Promise<void> {
     state.error = cause instanceof Error ? cause.message : "空间用户加载失败";
   }
 }
+/**
+ * @description 将空间类型转换为列表文案，未知类型显示占位符。
+ * @param type 空间类型编码。
+ * @returns 空间类型名称。
+ */
+function formatSpaceType(type: GetOntologyPermissionSpaceItem["type"]): string {
+  if (type === 0) return "空间";
+  if (type === 1) return "主题空间";
+  return "—";
+}
+
 /** @description 格式化用户类型。 */
 function formatUserType(userType: GetOntologyPermissionSpaceUserItem["userType"]): string {
   return userType === "OPENAPI_USER" ? "OpenAPI 用户" : "界面用户";
@@ -275,8 +329,22 @@ function handleExpandChange(row: GetOntologyPermissionSpaceItem): void {
 
 <style scoped lang="scss">
 .space-user-management-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   height: 100%;
   min-height: 0;
+}
+.space-user-management-panel__filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 608px;
+  min-width: 0;
+}
+.space-user-management-panel__type {
+  flex: 0 0 180px;
 }
 .space-user-management-panel__table {
   height: 100%;
@@ -289,6 +357,19 @@ function handleExpandChange(row: GetOntologyPermissionSpaceItem): void {
   gap: 10px;
   min-height: 100px;
   color: var(--aircas-color-text-secondary);
+}
+.space-user-management-panel__expand-icon {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  border-radius: 4px;
+  color: var(--aircas-color-primary);
+  background: var(--aircas-color-hover);
+}
+.space-user-management-panel__expand-icon:hover,
+:focus-visible .space-user-management-panel__expand-icon {
+  background: var(--aircas-color-active);
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 .space-user-management-panel__users {
   padding: 12px 24px;

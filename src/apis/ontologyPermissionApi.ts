@@ -1,17 +1,24 @@
 import type {
   ApiResponse,
   GetOntologyPermissionSpacesData,
+  GetOntologyPermissionSpacesParams,
   GetOntologyPermissionSpaceUsersData,
   PutOntologyPermissionSpaceUserData,
   PutOntologyPermissionSpaceUserParams,
 } from "@/types";
 import { request } from "@/utils/request";
 
-/** 查询当前用户可管理的空间列表。 */
-export function getOntologyPermissionSpacesInterface(): Promise<ApiResponse<GetOntologyPermissionSpacesData>> {
+/**
+ * @description 按名称和类型查询当前用户可管理的空间。
+ * 请求方式：GET /ontology/permission/spaces
+ * @param params 可选筛选条件。displayName 为空间名称，type 为 0 时查询空间，1 查询主题，省略时不限类型。
+ * @returns 包含可管理空间列表的响应。
+ */
+export function getOntologyPermissionSpacesInterface(params: GetOntologyPermissionSpacesParams = {}): Promise<ApiResponse<GetOntologyPermissionSpacesData>> {
   return request<GetOntologyPermissionSpacesData>({
     url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/permission/spaces",
     method: "get",
+    params,
   });
 }
 

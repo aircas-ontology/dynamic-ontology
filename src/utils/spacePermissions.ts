@@ -51,3 +51,16 @@ export function resolveSpaceAccess(spaceId: string | number, resource: Resource,
   const write = isAdmin || !!entry?.permissions?.includes(resource + "_WRITE");
   return { read: write || !!entry?.permissions?.includes(resource + "_READ"), write };
 }
+
+/**
+ * @description 浏览和管理共用进入规则，管理员、空间可写或空间可读且另有权限时允许进入。
+ * @param spaceId 目标空间标识。
+ * @param login 当前登录权限。
+ * @returns 是否允许从当前入口进入空间。
+ */
+export function canEnterSpace(spaceId: string | number, login: LoginData): boolean {
+  const { entry, isAdmin } = resolveSpaceMembership(spaceId, login);
+  if (isAdmin) return true;
+  const codes = entry?.permissions ?? [];
+  return codes.includes("SPACE_WRITE") || (codes.includes("SPACE_READ") && codes.some((code) => code !== "SPACE_READ"));
+}

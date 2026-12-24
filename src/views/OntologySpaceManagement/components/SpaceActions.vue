@@ -1,13 +1,12 @@
 <template>
   <div class="space-actions">
     <el-button
-      v-if="!browseOnly"
       data-onboarding="space-enter"
       :class="{ 'aircas-button--gradient': gradient }"
       type="primary"
       plain
       size="small"
-      :disabled="!access.read"
+      :disabled="!canEnterSpace(space.id, login)"
       :icon="Right"
       @click="$emit('action', 'enter', space)"
     >
@@ -36,7 +35,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { getLoginPermissions } from "@/utils/authToken";
-import { resolveSpaceAccess } from "@/utils/spacePermissions";
+import { canEnterSpace, resolveSpaceAccess } from "@/utils/spacePermissions";
 
 import { ArrowDown, Edit, Right } from "@element-plus/icons-vue";
 import type { OntologySpaceAction, OntologySpaceItem } from "@/types";
