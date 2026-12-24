@@ -9,6 +9,7 @@
         :class="{ 'workspace-type-tabs__item-active': tab.id === activeTab }"
         :data-onboarding="`workspace-tab-${tab.id}`"
         role="tab"
+        :disabled="disabledTabs.includes(tab.id)"
         :aria-selected="tab.id === activeTab"
         @click="emit('update:activeTab', tab.id)"
       >
@@ -26,6 +27,7 @@ import type { ManagementWorkspaceTab } from "@/types";
 import { formatOverviewStat } from "../utils/overviewStats";
 
 const props = defineProps<{
+  disabledTabs: readonly ManagementWorkspaceTab[];
   activeTab: ManagementWorkspaceTab;
   availableTabs: readonly ManagementWorkspaceTab[];
   counts?: Partial<Record<ManagementWorkspaceTab, number>>;
@@ -119,7 +121,11 @@ function countSuffix(tabId: ManagementWorkspaceTab): string {
   color: var(--aircas-color-primary);
 }
 
-.workspace-type-tabs__item:hover {
+.workspace-type-tabs__item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.workspace-type-tabs__item:not(:disabled):hover {
   color: var(--aircas-color-text-primary);
   background: var(--aircas-color-card-background);
 }

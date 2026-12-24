@@ -13,6 +13,8 @@ export interface UserPermissionSpaceOption {
 export interface UserPermissionSpaceRoleAssignment {
   spaceId: string;
   roleId: string;
+  /** 后端原始角色编码，用于保留不可管理空间的已有绑定。 */
+  roleCode?: string;
   spaceDisplayName?: string;
   roleName?: string;
 }

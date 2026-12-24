@@ -1,3 +1,4 @@
+import { isUserPermissionAdmin } from "../../../utils/userPermissionAdmin.ts";
 import type {
   UserPermissionCreateUserDraft,
   UserPermissionRoleItem,
@@ -6,7 +7,6 @@ import type {
   UserPermissionUserItem,
   UserPermissionUserKind,
 } from "@/types";
-import { isUserPermissionAdmin } from "../../../utils/userPermissionAdmin.ts";
 import { userPermissionSpaceOptionMock, userPermissionUserListMock } from "../../../mocks/userPermissionMock/userPermissionMock.ts";
 import { listRoleManagementRoles } from "./roleManagementMockStore.ts";
 
@@ -55,15 +55,6 @@ function cloneUserManagementUsers(users: UserPermissionUserItem[]): UserPermissi
  */
 export function resolveUserManagementRowKey(user: UserPermissionUserItem): string {
   return user.username || user.apiKey;
-}
-
-/**
- * @description 从用户列表中去掉管理员，供用户管理页展示。
- * @param users 完整用户列表。
- * @returns 不含 admin 的用户列表副本。
- */
-export function filterVisibleUserManagementUsers(users: UserPermissionUserItem[]): UserPermissionUserItem[] {
-  return cloneUserManagementUsers(users.filter((user) => !isUserPermissionAdmin(user.username)));
 }
 
 /**
@@ -175,15 +166,16 @@ export function validateUserManagementCreateDraft(
     if (!draft.password) return "请输入密码";
   }
 
-  return draft.spaceRoles.length === 0 ? "" : validateUserManagementSpaceRoles(draft.userKind, draft.spaceRoles, spaces, roles);
+  return validateUserManagementSpaceRoles(draft.userKind, draft.spaceRoles, spaces, roles);
 }
 
 /**
- * @description 校验空间角色分配：至少一个空间、空间不重复、每空间一个合法角色且与用户类型匹配。
+ * @description 校验空间角色分配：允许清空、空间不重复、每空间一个合法角色且与用户类型匹配。
  * @param userKind 用户类型。
  * @param spaceRoles 空间角色分配。
  * @param spaces 可选空间。
  * @param roles 可选角色。
+ * @param originalRoles 编辑前的绑定，仅允许在原空间保留原角色编码。
  * @returns 校验失败原因；通过时返回空字符串。
  */
 export function validateUserManagementSpaceRoles(
@@ -191,16 +183,19 @@ export function validateUserManagementSpaceRoles(
   spaceRoles: UserPermissionSpaceRoleAssignment[],
   spaces: UserPermissionSpaceOption[],
   roles: UserPermissionRoleItem[],
+  originalRoles: UserPermissionSpaceRoleAssignment[] = [],
 ): string {
-  if (spaceRoles.length === 0) return "请至少选择一个空间";
-
   const selectedSpaceIds = new Set<string>();
   for (const assignment of spaceRoles) {
     if (!assignment.spaceId) return "请至少选择一个空间";
     if (selectedSpaceIds.has(assignment.spaceId)) return "同一空间不能重复选择";
     selectedSpaceIds.add(assignment.spaceId);
     if (!spaces.some((space) => space.spaceId === assignment.spaceId)) return "空间不存在";
-    if (!assignment.roleId) return "请为每个空间选择角色";
+    if (!assignment.roleId) {
+      if (assignment.roleCode && originalRoles.some((original) => original.spaceId === assignment.spaceId && original.roleCode === assignment.roleCode))
+        continue;
+      return "请为每个空间选择角色";
+    }
     const assignedRole = roles.find((role) => role.id === assignment.roleId);
     if (!assignedRole) return "角色不存在";
     if (assignedRole.audience !== userKind) {
@@ -269,7 +264,7 @@ export function createUserManagementUser(draft: UserPermissionCreateUserDraft, c
 }
 
 /**
- * @description 更新指定用户的空间角色；管理员拒绝修改。
+ * @description 更新指定用户的空间角色。
  * @param rowKey 用户行主键。
  * @param spaceRoles 新的空间角色分配。
  * @returns 更新后的用户项。
@@ -291,7 +286,7 @@ export function updateUserManagementUser(rowKey: string, spaceRoles: UserPermiss
 }
 
 /**
- * @description 删除指定用户；管理员拒绝删除。
+ * @description 删除指定用户。
  * @param rowKey 用户行主键。
  * @returns 无返回值。
  */

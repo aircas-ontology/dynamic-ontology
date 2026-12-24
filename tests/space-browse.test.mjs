@@ -6,6 +6,7 @@ import { parse } from "@vue/compiler-sfc";
 import * as Vue from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createMemoryHistory, createRouter } from "vue-router";
+import * as permissions from "../src/utils/spacePermissions.ts";
 import { workspaceRoutes } from "../src/router/modules/workspaceRoutes.ts";
 
 for (const domain of ["Ontology", "Theme"]) {
@@ -29,7 +30,10 @@ async function renderSpaceActions(browseOnly) {
   const source = readFileSync(new URL("../src/views/OntologySpaceManagement/components/SpaceActions.vue", import.meta.url), "utf8");
   const template = parse(source).descriptor.template.content;
   const render = new Function("Vue", compile(template, { mode: "function", prefixIdentifiers: true }).code)(Vue);
-  const app = Vue.createSSRApp({ setup: () => ({ browseOnly, space: {}, gradient: false, Right: {}, Edit: {}, ArrowDown: {}, command: () => {} }), render });
+  const app = Vue.createSSRApp({
+    setup: () => ({ browseOnly, access: { read: true, write: true }, space: {}, gradient: false, Right: {}, Edit: {}, ArrowDown: {}, command: () => {} }),
+    render,
+  });
   for (const name of ["ArrowDown", "el-button", "el-dropdown", "el-icon", "el-dropdown-menu", "el-dropdown-item"]) {
     app.component(name, {
       setup:
@@ -78,6 +82,42 @@ async function renderPageTemplate(file, context) {
   return renderToString(app);
 }
 
+for (const file of ["../src/views/OntologySpaceManagement/components/SpaceTableView.vue", "../src/views/ThemeSpaceManagement/index.vue"]) {
+  test(file + " shows current user role between description and objects only in management", async () => {
+    const login = {
+      spacePermissions: [
+        { spaceId: 1, role: "SPACE_ADMIN" },
+        { spaceId: 2, role: "EDITOR", permissions: ["SPACE_WRITE"] },
+      ],
+    };
+    for (const [id, loginPermissions, expected] of [
+      ["1", login, "管理员"],
+      ["2", login, "普通用户"],
+      ["3", login, "普通用户"],
+      ["2", { role: "PLATFORM_ADMIN" }, "管理员"],
+    ]) {
+      const item = { id, displayName: "demo", metrics: {} };
+      const context = {
+        browseOnly: false,
+        viewMode: "table",
+        spaces: [item],
+        pagedSpaces: [item],
+        filteredSpaces: [item],
+        stats: [],
+        loginPermissions,
+        resolveSpaceUserType: permissions.resolveSpaceUserType,
+        spaceRow: (row) => row,
+        asThemeSpace: (row) => row,
+        getThemeAccess: () => ({ read: true, write: true }),
+      };
+      const html = await renderPageTemplate(file, context);
+      assert.match(html, /label="描述".*label="用户类型".*label="对象"/s);
+      assert.ok(html.includes(expected));
+      const browse = await renderPageTemplate(file, { ...context, browseOnly: true });
+      assert.doesNotMatch(browse, /用户类型|管理员|普通用户/);
+    }
+  });
+}
 for (const viewMode of ["card", "table"]) {
   test(`theme ${viewMode} browsing opens the space from the item and keeps unavailable app display`, async () => {
     const space = { id: "one", displayName: "示例主题", apiName: "demo", metrics: {} };
@@ -87,6 +127,9 @@ for (const viewMode of ["card", "table"]) {
       stats: [],
       filteredSpaces: [space],
       pagedSpaces: [space],
+      loginPermissions: {},
+      resolveSpaceUserType: permissions.resolveSpaceUserType,
+      getThemeAccess: () => ({ read: true, write: true }),
       asThemeSpace: (row) => row,
     };
     const html = await renderPageTemplate("../src/views/ThemeSpaceManagement/index.vue", context);
@@ -115,7 +158,7 @@ test("browse space lists open from the card or row and hide the entry button", (
   assert.match(table, /<el-table-column v-if="!browseOnly" label="操作"/);
   assert.match(theme, /openBrowseThemeSpace\(space, \$event\)/);
   assert.match(theme, /@row-click="openBrowseThemeFromRow"/);
-  assert.match(theme, /<el-button v-if="!browseOnly"[^>]*data-onboarding="theme-enter"/);
+  assert.match(theme, /<el-button\s+v-if="!browseOnly"[^>]*data-onboarding="theme-enter"/);
 });
 
 test("browse routes preserve embedded userName when entering a space", () => {

@@ -1,6 +1,7 @@
 <template>
   <div class="space-behavior-workspace">
     <BehaviorCategoryPanel
+      :write-disabled="writeDisabled"
       :tree-data="categoryTree"
       :selected-node-id="selectedCategoryId"
       @select-node="selectBehaviorCategory"
@@ -16,6 +17,7 @@
         <el-button @click="loadSpaceBehaviorWorkspace">重试</el-button>
       </div>
       <BehaviorListPanel
+        :write-disabled="writeDisabled"
         v-else
         :category-label="selectedCategoryLabel"
         :items="pagedBehaviors"
@@ -89,6 +91,9 @@
 </template>
 
 <script setup lang="ts">
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess } from "@/utils/spacePermissions";
+
 import { computed, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { getOntologyCategoryTreeInterface } from "@/apis";
@@ -407,6 +412,8 @@ async function handleBehaviorDelete(): Promise<void> {
   behaviorDeleteVisible.value = false;
   ElMessage.success("行为已删除");
 }
+const loginPermissions = getLoginPermissions();
+const writeDisabled = computed(() => !resolveSpaceAccess(spaceId.value, "ACTION", loginPermissions).write);
 </script>
 
 <style scoped lang="scss">

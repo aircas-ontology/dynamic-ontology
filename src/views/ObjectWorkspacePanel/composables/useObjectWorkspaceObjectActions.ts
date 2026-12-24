@@ -12,6 +12,7 @@ import {
 import type {
   BuildObjectFromDatasourceForeignKey,
   BuildObjectFromDatasourceParams,
+  ExportOntologyParams,
   OntologyExportType,
   OntologyObjectCreateDraft,
   OntologyObjectItem,
@@ -371,8 +372,9 @@ export function useObjectWorkspaceObjectActions(options: {
   /**
    * @description 确认导出当前对象或批量对象，按所选类型下载接口返回的文件。
    * @param exportType 导出类型。SCHEMA 表示仅结构，INSTANCE 表示含实例数据。
+   * @param format 导出文件格式。
    */
-  async function confirmExportOntologyObject(exportType: OntologyExportType) {
+  async function confirmExportOntologyObject(exportType: OntologyExportType, format: ExportOntologyParams["format"]) {
     if (objectExporting.value) return;
     const batchIds = pendingBatchExportIds.value;
     if (batchIds.length > 0) {
@@ -380,8 +382,9 @@ export function useObjectWorkspaceObjectActions(options: {
       objectExporting.value = true;
       objectExportError.value = "";
       try {
-        const file = await getExportOntologyInterface({ uniqueIdentifier, exportType });
+        const file = await getExportOntologyInterface({ uniqueIdentifier, exportType, format });
         const fileName = resolveExportOntologyFileName({
+          format,
           contentDisposition: file.contentDisposition,
           contentType: file.contentType,
           apiName: "ontology-batch",
@@ -409,8 +412,9 @@ export function useObjectWorkspaceObjectActions(options: {
     objectExporting.value = true;
     objectExportError.value = "";
     try {
-      const file = await getExportOntologyInterface({ uniqueIdentifier, exportType });
+      const file = await getExportOntologyInterface({ uniqueIdentifier, exportType, format });
       const fileName = resolveExportOntologyFileName({
+        format,
         contentDisposition: file.contentDisposition,
         contentType: file.contentType,
         apiName: item.apiName,

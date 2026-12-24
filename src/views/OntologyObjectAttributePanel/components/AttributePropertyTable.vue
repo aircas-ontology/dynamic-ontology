@@ -18,7 +18,7 @@
         <el-button :loading="dataSourceOpening" data-onboarding="associate-open" @click="$emit('open-data-source')">
           <el-icon><Connection /></el-icon>关联数据源
         </el-button>
-        <el-button data-onboarding="attribute-create-open" @click="$emit('create-attribute')">
+        <el-button data-onboarding="attribute-create-open" :disabled="writeDisabled" @click="$emit('create-attribute')">
           <el-icon><Plus /></el-icon>添加
         </el-button>
       </div>
@@ -48,8 +48,8 @@
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <div class="ontology-object-attribute-panel__row-actions">
-              <el-button size="small" @click="$emit('edit-attribute', row)">编辑</el-button>
-              <el-button type="danger" size="small" @click="$emit('remove-attribute', row)">删除</el-button>
+              <el-button size="small" :disabled="writeDisabled" @click="$emit('edit-attribute', row)">编辑</el-button>
+              <el-button type="danger" size="small" :disabled="writeDisabled" @click="$emit('remove-attribute', row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
@@ -65,6 +65,7 @@ import type { OntologyAttributeItem } from "@/types";
 import AircasLoading from "@/components/AircasLoading.vue";
 
 defineProps<{
+  writeDisabled: boolean;
   selectedCategoryName: string;
   attributeSearch: string;
   attributeLoading: boolean;

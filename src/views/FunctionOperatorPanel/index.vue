@@ -28,7 +28,7 @@
         <div class="function-operator-panel__filter-actions">
           <el-button v-if="!browseOnly" @click="runtimeTemplateVisible = true">运行配置模板</el-button>
           <el-button v-if="!browseOnly" @click="runtimePanelVisible = true">运行配置</el-button>
-          <el-button v-if="!browseOnly" type="primary" data-onboarding="function-create-open" @click="openCreate">新建函数</el-button>
+          <el-button v-if="!browseOnly" type="primary" data-onboarding="function-create-open" :disabled="writeDisabled" @click="openCreate">新建函数</el-button>
           <el-button type="primary" @click="applyFilters">查询</el-button>
           <el-button @click="resetFilters">重置</el-button>
         </div>
@@ -87,11 +87,13 @@
           </div>
           <div class="function-operator-card__actions" @click.stop>
             <el-button type="primary" text size="small" @click="openTest(operator)">测试</el-button>
-            <el-button v-if="!browseOnly && operator.status !== 'published'" text size="small" @click="openEdit(operator)">编辑</el-button>
-            <el-button v-if="!browseOnly" type="warning" text size="small" @click="togglePublish(operator)">
+            <el-button v-if="!browseOnly && operator.status !== 'published'" text size="small" :disabled="writeDisabled" @click="openEdit(operator)"
+              >编辑</el-button
+            >
+            <el-button v-if="!browseOnly" type="warning" text size="small" :disabled="writeDisabled" @click="togglePublish(operator)">
               {{ operator.status === "published" ? "下线" : "发布" }}
             </el-button>
-            <el-button v-if="!browseOnly" type="danger" text size="small" @click="openDeleteOperator(operator)">删除</el-button>
+            <el-button v-if="!browseOnly" type="danger" text size="small" :disabled="writeDisabled" @click="openDeleteOperator(operator)">删除</el-button>
           </div>
         </article>
       </div>
@@ -121,11 +123,13 @@
         <el-table-column label="操作" :width="browseOnly ? 100 : 260" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click.stop="openTest(asOperator(row))">测试</el-button>
-            <el-button v-if="!browseOnly && asOperator(row).status !== 'published'" link @click.stop="openEdit(asOperator(row))">编辑</el-button>
-            <el-button v-if="!browseOnly" link @click.stop="togglePublish(asOperator(row))">{{
+            <el-button v-if="!browseOnly && asOperator(row).status !== 'published'" link :disabled="writeDisabled" @click.stop="openEdit(asOperator(row))"
+              >编辑</el-button
+            >
+            <el-button v-if="!browseOnly" link :disabled="writeDisabled" @click.stop="togglePublish(asOperator(row))">{{
               asOperator(row).status === "published" ? "下线" : "发布"
             }}</el-button>
-            <el-button v-if="!browseOnly" link type="danger" @click.stop="openDeleteOperator(asOperator(row))">删除</el-button>
+            <el-button v-if="!browseOnly" link type="danger" :disabled="writeDisabled" @click.stop="openDeleteOperator(asOperator(row))">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -145,6 +149,7 @@
     </template>
 
     <FunctionOperatorDetailDrawer
+      :write-disabled="writeDisabled"
       :browse-only="browseOnly"
       v-model="detailVisible"
       :operator="selectedOperator"
@@ -248,6 +253,9 @@
 </template>
 
 <script setup lang="ts">
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess } from "@/utils/spacePermissions";
+
 import type { TagProps } from "element-plus";
 
 import type { FunctionOperator, FunctionOperatorStatus } from "@/types";
@@ -437,6 +445,8 @@ function statusTagType(status: FunctionOperatorStatus): TagProps["type"] {
   if (status === "disabled") return "info";
   return undefined;
 }
+const loginPermissions = getLoginPermissions();
+const writeDisabled = computed(() => !resolveSpaceAccess(spaceId.value, "FUNCTION", loginPermissions).write);
 </script>
 
 <style scoped lang="scss">

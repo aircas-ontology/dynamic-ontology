@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import * as permissions from "../src/utils/spacePermissions.ts";
 import * as Vue from "vue";
 import { compileScript, parse } from "@vue/compiler-sfc";
 import { ModuleKind, transpileModule } from "typescript";
@@ -48,6 +49,16 @@ function createPageHarness(handler, listHandler, detailHandler, deleteHandler, u
   };
   new Function("require", "exports", outputText)((id) => {
     if (id === "vue") return { ...Vue, onBeforeUnmount: (callback) => cleanup.push(callback) };
+    if (id === "@/utils/authToken")
+      return {
+        getLoginPermissions: () => ({
+          spacePermissions: [
+            { spaceId: 1, permissions: ["SCHEDULE_READ"] },
+            { spaceId: 2, permissions: ["SCHEDULE_WRITE"] },
+          ],
+        }),
+      };
+    if (id === "@/utils/spacePermissions") return permissions;
     if (id === "vue-router") return { useRoute: () => route };
     if (id === "@/types") return scheduleTypes;
     if (id === "@/apis")
@@ -1196,4 +1207,18 @@ test("schedule log display combines executor identity and retains execution time
   assert.match(descriptor.template.content, /prop="executeStartTime" label="执行时间"/);
   assert.match(descriptor.template.content, /row.executeStartTime \|\| "—"/);
   assert.match(descriptor.template.content, /prop="completeTime" label="完成时间"/);
+});
+
+test("schedule write controls follow the current route space", async () => {
+  const { page, route, scope } = createPageHarness();
+  try {
+    assert.equal(page.writeDisabled.value, true);
+    route.params.spaceId = "2";
+    assert.equal(page.writeDisabled.value, false);
+    route.params.spaceId = "3";
+    assert.equal(page.writeDisabled.value, true);
+    await settleSchedulePage();
+  } finally {
+    scope.stop();
+  }
 });

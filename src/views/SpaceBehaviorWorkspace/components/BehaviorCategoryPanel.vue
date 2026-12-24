@@ -10,7 +10,7 @@
     </el-input>
     <div class="behavior-category-panel__content">
       <div v-if="!treeData.length" class="behavior-category-panel__empty">
-        <el-button data-onboarding="behavior-tree-create" @click="emit('create', '')">添加行为分类</el-button>
+        <el-button data-onboarding="behavior-tree-create" :disabled="writeDisabled" @click="emit('create', '')">添加行为分类</el-button>
       </div>
       <el-tree
         v-else
@@ -44,6 +44,7 @@
                     class="behavior-category-panel__action behavior-category-panel__action--add"
                     data-onboarding="behavior-tree-create"
                     aria-label="添加子分类"
+                    :disabled="writeDisabled"
                     @click="emit('create', data.id)"
                   >
                     <el-icon><Plus /></el-icon>
@@ -54,6 +55,7 @@
                     type="button"
                     class="behavior-category-panel__action behavior-category-panel__action--edit"
                     aria-label="编辑分类"
+                    :disabled="writeDisabled"
                     @click="emit('edit', data.id)"
                   >
                     <el-icon><EditPen /></el-icon>
@@ -64,6 +66,7 @@
                     type="button"
                     class="behavior-category-panel__action behavior-category-panel__action--danger"
                     aria-label="删除分类"
+                    :disabled="writeDisabled"
                     @click="emit('delete', data.id)"
                   >
                     <el-icon><Delete /></el-icon>
@@ -87,16 +90,10 @@ import type { SpaceBehaviorCategoryNode } from "@/types";
 import { ROOT_SPACE_BEHAVIOR_CATEGORY_ID } from "@/types";
 import { collectSpaceBehaviorCategoryIds } from "../utils/spaceBehaviorOperations";
 
-const props = withDefaults(
-  defineProps<{
-    treeData?: SpaceBehaviorCategoryNode[];
-    selectedNodeId?: string | null;
-  }>(),
-  {
-    treeData: () => [],
-    selectedNodeId: null,
-  },
-);
+const props = withDefaults(defineProps<{ writeDisabled?: boolean; treeData?: SpaceBehaviorCategoryNode[]; selectedNodeId?: string | null }>(), {
+  treeData: () => [],
+  selectedNodeId: null,
+});
 
 const emit = defineEmits<{
   "select-node": [nodeId: string];
@@ -309,5 +306,9 @@ watch(
   color: var(--aircas-color-danger);
   border-color: var(--aircas-color-danger);
   background: var(--aircas-color-effect-danger-fill);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 </style>

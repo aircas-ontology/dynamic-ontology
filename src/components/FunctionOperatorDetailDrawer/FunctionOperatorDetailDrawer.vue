@@ -55,9 +55,11 @@
         </template>
 
         <div v-if="!readonly" class="function-operator-detail__actions">
-          <el-button v-if="!browseOnly && operator.status !== 'published'" type="primary" @click="emitEdit">编辑</el-button>
-          <el-button v-if="!browseOnly" type="warning" @click="emitTogglePublish">{{ operator.status === "published" ? "下线" : "发布" }}</el-button>
-          <el-button v-if="!browseOnly" type="danger" @click="emitDelete">删除</el-button>
+          <el-button v-if="!browseOnly && operator.status !== 'published'" type="primary" :disabled="writeDisabled" @click="emitEdit">编辑</el-button>
+          <el-button v-if="!browseOnly" type="warning" :disabled="writeDisabled" @click="emitTogglePublish">{{
+            operator.status === "published" ? "下线" : "发布"
+          }}</el-button>
+          <el-button v-if="!browseOnly" type="danger" :disabled="writeDisabled" @click="emitDelete">删除</el-button>
           <el-button type="primary" plain @click="emitTest">测试</el-button>
         </div>
 
@@ -87,6 +89,7 @@ import { mapOperatorParametersToScriptParamTree } from "@/utils/mapOperatorParam
 
 const props = defineProps<{
   browseOnly?: boolean;
+  writeDisabled?: boolean;
   /** 只读模式：隐藏编辑、发布、删除、测试等全部操作。 */
   readonly?: boolean;
   modelValue: boolean;

@@ -2,7 +2,8 @@ import type { OntologyAdminUserType, PostOntologyAdminUserSpaceRoleData } from "
 
 /** 用户列表查询参数。 */
 export interface GetOntologyAdminUsersParams {
-  keyword?: string;
+  username?: string;
+  userType?: OntologyAdminUserType;
 }
 
 /** 用户列表响应项。 */

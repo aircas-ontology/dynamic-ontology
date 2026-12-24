@@ -15,24 +15,40 @@
       <el-radio value="SCHEMA">仅结构</el-radio>
       <el-radio value="INSTANCE">含实例数据</el-radio>
     </el-radio-group>
+    <div class="ontology-object-export-dialog__format">
+      <span>文件格式</span>
+      <el-radio-group :model-value="format" :disabled="submitting" ariaLabel="文件格式" @update:model-value="setOntologyExportFormat">
+        <el-radio value="JSON">JSON</el-radio>
+        <el-radio value="OWL">OWL</el-radio>
+      </el-radio-group>
+    </div>
     <p v-if="error" class="ontology-object-export-dialog__error" role="alert">{{ error }}</p>
     <template #footer>
       <el-button :disabled="submitting" @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="emit('confirm', exportType)">导出</el-button>
+      <el-button type="primary" :loading="submitting" @click="emit('confirm', exportType, format)">导出</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import type { OntologyExportType } from "@/types";
+import type { ExportOntologyParams, OntologyExportType } from "@/types";
 
 const visible = defineModel<boolean>({ required: true });
 withDefaults(defineProps<{ objectName: string; selectedCount?: number; submitting: boolean; error: string }>(), {
   selectedCount: 0,
 });
 const exportType = ref<OntologyExportType>("INSTANCE");
-const emit = defineEmits<{ confirm: [exportType: OntologyExportType] }>();
+const format = ref<ExportOntologyParams["format"]>("JSON");
+const emit = defineEmits<{ confirm: [exportType: OntologyExportType, format: ExportOntologyParams["format"]] }>();
+
+/**
+ * @description 仅接受对象导出支持的文件格式。
+ * @param value 单选组当前值。
+ */
+function setOntologyExportFormat(value: string | number | boolean | undefined) {
+  if (value === "JSON" || value === "OWL") format.value = value;
+}
 
 /**
  * @description 切换对象导出类型。只接受 SCHEMA 与 INSTANCE。
@@ -45,12 +61,13 @@ function setOntologyExportType(value: string | number | boolean | undefined) {
 }
 
 /**
- * @description 导出弹窗打开时把导出类型恢复为 INSTANCE（含实例数据）。
+ * @description 每次打开弹窗时默认导出含实例数据的 JSON 文件。
  * @param opened 导出弹窗是否可见。
  */
 function resetOntologyExportType(opened: boolean) {
   if (opened) {
     exportType.value = "INSTANCE";
+    format.value = "JSON";
   }
 }
 
@@ -66,6 +83,13 @@ watch(visible, resetOntologyExportType);
 
 .ontology-object-export-dialog__export-type {
   margin-top: 12px;
+}
+
+.ontology-object-export-dialog__format {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
 }
 
 .ontology-object-export-dialog__error {

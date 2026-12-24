@@ -22,7 +22,8 @@
       </button>
       <el-dropdown trigger="click" @command="logoutCurrentSession">
         <button type="button" class="header-bar__user" aria-label="用户菜单">
-          <el-icon :size="20"><UserFilled /></el-icon>
+          <img v-if="avatarUrl" :src="avatarUrl" class="header-bar__avatar" alt="" @error="avatarUrl = ''" />
+          <el-icon v-else :size="20"><UserFilled /></el-icon>
           <span :title="displayUsername">{{ displayUsername }}</span>
         </button>
         <template #dropdown>
@@ -36,13 +37,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useDocumentTheme } from "@/composables/shared/useDocumentTheme";
 import { useRoute, useRouter } from "vue-router";
 import { Bell, Moon, Sunny, UserFilled } from "@element-plus/icons-vue";
 import OntologyGlobalSearchField from "@/components/OntologyGlobalSearchField/OntologyGlobalSearchField.vue";
 import { LOGIN_ROUTE_NAME } from "@/router/authGuard";
-import { clearLoginToken, getLoginUsername } from "@/utils/authToken";
+import { clearLoginToken, getLoginPermissions, getLoginUsername } from "@/utils/authToken";
 
 const version = SYSTEM_CONFIG.version;
 const route = useRoute();
@@ -58,6 +59,7 @@ function resolveHeaderDisplayUsername(): string {
 }
 
 const displayUsername = resolveHeaderDisplayUsername();
+const avatarUrl = ref(getLoginPermissions().picture ?? "");
 
 /**
  * @description 全文检索页已有页面内检索框，顶栏不再重复展示。
@@ -176,11 +178,17 @@ function logoutCurrentSession(command: string) {
   outline-offset: 2px;
 }
 
+.header-bar__avatar,
 .header-bar__user .el-icon {
   width: 32px;
   height: 32px;
   border-radius: 50%;
   background: var(--aircas-color-active);
+}
+
+.header-bar__avatar {
+  object-fit: cover;
+  flex-shrink: 0;
 }
 
 .header-bar__user span {

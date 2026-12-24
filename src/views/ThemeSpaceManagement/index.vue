@@ -80,7 +80,15 @@
               ><span>更新：{{ space.updatedTime }}</span>
             </div>
             <div class="theme-space-actions">
-              <el-button v-if="!browseOnly" type="primary" plain size="small" data-onboarding="theme-enter" @click="enterThemeSpace(space)">→ 进入</el-button
+              <el-button
+                v-if="!browseOnly"
+                type="primary"
+                plain
+                size="small"
+                data-onboarding="theme-enter"
+                :disabled="!getThemeAccess(space).read"
+                @click="enterThemeSpace(space)"
+                >→ 进入</el-button
               ><el-button v-if="browseOnly" type="primary" plain size="small" @click="notifyUnavailable('应用展示')">应用展示</el-button
               ><el-button
                 type="primary"
@@ -90,14 +98,15 @@
                 :disabled="apiDocDownloadingSpaceId !== null && apiDocDownloadingSpaceId !== space.id"
                 @click.stop="downloadThemeSpaceApiDoc(space)"
                 >获取接口文档</el-button
-              ><el-button v-if="!browseOnly" type="primary" plain size="small" @click="openEditThemeSpaceDialog(space)">✎ 编辑</el-button
+              ><el-button v-if="!browseOnly" type="primary" plain size="small" :disabled="!getThemeAccess(space).write" @click="openEditThemeSpaceDialog(space)"
+                >✎ 编辑</el-button
               ><el-dropdown v-if="!browseOnly" trigger="click" @command="(command) => handleThemeSpaceCommand(command, space)"
                 ><el-button type="primary" plain size="small"
                   >更多<el-icon><ArrowDown /></el-icon></el-button
                 ><template #dropdown
                   ><el-dropdown-menu
                     ><el-dropdown-item command="导出主题">导出</el-dropdown-item
-                    ><el-dropdown-item command="删除主题" divided>删除</el-dropdown-item></el-dropdown-menu
+                    ><el-dropdown-item command="删除主题" :disabled="!getThemeAccess(space).write" divided>删除</el-dropdown-item></el-dropdown-menu
                   ></template
                 ></el-dropdown
               >
@@ -128,6 +137,9 @@
           ></el-table-column
         >
         <el-table-column prop="description" label="描述" min-width="220" show-overflow-tooltip />
+        <el-table-column v-if="!browseOnly" label="用户类型" width="110" align="center">
+          <template #default="{ row }">{{ resolveSpaceUserType(asThemeSpace(row).id, loginPermissions) }}</template>
+        </el-table-column>
         <el-table-column label="对象" width="90" align="center"
           ><template #default="{ row }">{{ row.metrics.ontology }}</template></el-table-column
         >
@@ -145,7 +157,14 @@
         <el-table-column label="操作" :width="browseOnly ? 260 : 360" fixed="right"
           ><template #default="{ row }"
             ><div class="theme-space-actions">
-              <el-button v-if="!browseOnly" type="primary" plain size="small" data-onboarding="theme-enter" @click="enterThemeSpace(asThemeSpace(row))"
+              <el-button
+                v-if="!browseOnly"
+                type="primary"
+                plain
+                size="small"
+                data-onboarding="theme-enter"
+                :disabled="!getThemeAccess(asThemeSpace(row)).read"
+                @click="enterThemeSpace(asThemeSpace(row))"
                 >→ 进入</el-button
               ><el-button v-if="browseOnly" type="primary" plain size="small" @click="notifyUnavailable('应用展示')">应用展示</el-button
               ><el-button
@@ -156,14 +175,21 @@
                 :disabled="apiDocDownloadingSpaceId !== null && apiDocDownloadingSpaceId !== asThemeSpace(row).id"
                 @click.stop="downloadThemeSpaceApiDoc(asThemeSpace(row))"
                 >获取接口文档</el-button
-              ><el-button v-if="!browseOnly" type="primary" plain size="small" @click="openEditThemeSpaceDialog(asThemeSpace(row))">✎ 编辑</el-button
+              ><el-button
+                v-if="!browseOnly"
+                type="primary"
+                plain
+                size="small"
+                :disabled="!getThemeAccess(asThemeSpace(row)).write"
+                @click="openEditThemeSpaceDialog(asThemeSpace(row))"
+                >✎ 编辑</el-button
               ><el-dropdown v-if="!browseOnly" trigger="click" @command="(command) => handleThemeSpaceCommand(command, asThemeSpace(row))"
                 ><el-button type="primary" plain size="small"
                   >更多<el-icon><ArrowDown /></el-icon></el-button
                 ><template #dropdown
                   ><el-dropdown-menu
                     ><el-dropdown-item command="导出主题">导出</el-dropdown-item
-                    ><el-dropdown-item command="删除主题" divided>删除</el-dropdown-item></el-dropdown-menu
+                    ><el-dropdown-item command="删除主题" :disabled="!getThemeAccess(asThemeSpace(row)).write" divided>删除</el-dropdown-item></el-dropdown-menu
                   ></template
                 ></el-dropdown
               >
@@ -248,6 +274,9 @@
   </div>
 </template>
 <script setup lang="ts">
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess, resolveSpaceUserType } from "@/utils/spacePermissions";
+
 import { computed, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { useRoute, useRouter } from "vue-router";
@@ -495,6 +524,15 @@ onMounted(() => {
   void loadThemeOverviewCount();
 });
 const router = useRouter();
+const loginPermissions = getLoginPermissions();
+/**
+ * @description 按当前主题空间取得访问能力。
+ * @param space 主题空间。
+ * @returns 主题空间的读写权限。
+ */
+function getThemeAccess(space: OntologySpaceItem) {
+  return resolveSpaceAccess(space.id, "SPACE", loginPermissions);
+}
 const route = useRoute();
 const isEmbedded = computed(() => typeof route.query.userName === "string" && route.query.userName.trim().length > 0);
 /** @description 校验已选对象空间后关闭弹窗并跳转子空间创建流程，携带空间上下文与来源标识；引导进行中时追加 guide 标记，让创建页进入演示模式。 */

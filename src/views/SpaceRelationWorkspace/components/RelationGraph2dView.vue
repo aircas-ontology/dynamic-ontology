@@ -4,6 +4,7 @@
     :seed-names="seedNames"
     :category-colors="categoryColors"
     :readonly="readonly"
+    :write-disabled="writeDisabled"
     @edit="emit('edit', $event)"
     @delete="emit('delete', $event)"
   />
@@ -11,6 +12,6 @@
 <script setup lang="ts">
 import type { OntologyRelationClass } from "@/types";
 import OntologyRelationGraph2d from "@/components/OntologyRelationGraph2d.vue";
-defineProps<{ items?: OntologyRelationClass[]; seedNames?: string[]; categoryColors?: Record<string, string>; readonly?: boolean }>();
+defineProps<{ writeDisabled?: boolean; items?: OntologyRelationClass[]; seedNames?: string[]; categoryColors?: Record<string, string>; readonly?: boolean }>();
 const emit = defineEmits<{ edit: [item: OntologyRelationClass]; delete: [item: OntologyRelationClass] }>();
 </script>

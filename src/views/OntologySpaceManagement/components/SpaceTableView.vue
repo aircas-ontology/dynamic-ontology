@@ -25,6 +25,9 @@
       </template>
     </el-table-column>
     <el-table-column prop="description" label="描述" min-width="300" show-overflow-tooltip />
+    <el-table-column v-if="!browseOnly" label="用户类型" width="110" align="center">
+      <template #default="{ row }">{{ resolveSpaceUserType(spaceRow(row).id, loginPermissions) }}</template>
+    </el-table-column>
     <el-table-column label="对象" width="90" align="center">
       <template #default="{ row }">{{ spaceRow(row).metrics.ontology }}</template>
     </el-table-column>
@@ -50,8 +53,11 @@
 <script setup lang="ts">
 import { Box } from "@element-plus/icons-vue";
 import type { OntologySpaceAction, OntologySpaceItem } from "@/types";
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceUserType } from "@/utils/spacePermissions";
 import SpaceActions from "./SpaceActions.vue";
 
+const loginPermissions = getLoginPermissions();
 const props = defineProps<{ browseOnly?: boolean; spaces: OntologySpaceItem[] }>();
 const emit = defineEmits<{ action: [action: OntologySpaceAction, space: OntologySpaceItem] }>();
 

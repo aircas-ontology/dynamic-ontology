@@ -28,10 +28,10 @@
       @click.stop
       @contextmenu.prevent
     >
-      <button type="button" class="relation-graph-context-menu__item" @click="handleEdit">
+      <button type="button" class="relation-graph-context-menu__item" :disabled="writeDisabled" @click="handleEdit">
         <el-icon><Edit /></el-icon>编辑
       </button>
-      <button type="button" class="relation-graph-context-menu__item relation-graph-context-menu__item-danger" @click="handleDelete">
+      <button type="button" class="relation-graph-context-menu__item relation-graph-context-menu__item-danger" :disabled="writeDisabled" @click="handleDelete">
         <el-icon><Delete /></el-icon>删除
       </button>
     </div>
@@ -48,6 +48,7 @@ import AircasLoading from "@/components/AircasLoading.vue";
 
 const props = withDefaults(
   defineProps<{
+    writeDisabled?: boolean;
     items?: OntologyRelationClass[];
     layoutMode?: RelationGraphLayoutMode;
     seedNames?: string[];
@@ -329,5 +330,9 @@ watch(
   border-color: var(--aircas-color-danger);
   background: color-mix(in srgb, var(--aircas-color-danger) 32%, transparent);
   box-shadow: 0 0 12px color-mix(in srgb, var(--aircas-color-danger) 35%, transparent);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 </style>

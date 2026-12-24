@@ -22,6 +22,7 @@ export async function createOntologyAdminUser(draft: UserPermissionCreateUserDra
   });
   const user = response.data;
   return {
+    id: user.id,
     username: user.username,
     apiKey: user.openapiKey ?? "",
     userKind: user.userType === "OPENAPI_USER" ? "openapi" : "ui",
@@ -29,6 +30,7 @@ export async function createOntologyAdminUser(draft: UserPermissionCreateUserDra
     spaceRoles: user.spaceRoles.map((assignment) => ({
       spaceId: assignment.spaceId === null ? "" : String(assignment.spaceId),
       roleId: assignment.roleId === undefined ? assignment.roleCode : String(assignment.roleId),
+      roleCode: assignment.roleCode,
     })),
   };
 }

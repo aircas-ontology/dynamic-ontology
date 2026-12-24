@@ -48,7 +48,7 @@
       </el-form-item>
       <el-form-item label="空间与角色" :error="spaceError">
         <div class="user-management-create-dialog__space-role-list">
-          <div v-for="(row, index) in spaceRoleRows" :key="row.rowKey" class="user-management-create-dialog__space-role-row">
+          <div v-for="(row, index) in resolvedSpaceRows" :key="row.rowKey" class="user-management-create-dialog__space-role-row">
             <div class="user-management-create-dialog__space-select">
               <el-select
                 :model-value="row.spaceId"
@@ -68,16 +68,17 @@
             </div>
             <div class="user-management-create-dialog__role-select">
               <el-select
-                :model-value="row.roleId"
+                :model-value="row.originalLabel ? row.rowKey : row.roleId"
                 :ariaLabel="`角色 ${index + 1}`"
                 placeholder="请选择角色"
                 style="width: 100%"
                 @update:model-value="(value) => updateSpaceRoleRowRole(row.rowKey, value)"
               >
+                <el-option v-if="row.originalLabel" :value="row.rowKey" :label="row.originalLabel" disabled />
                 <el-option v-for="role in visibleRoleOptions" :key="role.id" :label="role.displayName" :value="role.id" />
               </el-select>
             </div>
-            <el-button link type="danger" :disabled="busy || spaceRoleRows.length <= 1" @click="removeSpaceRoleRow(row.rowKey)">删除</el-button>
+            <el-button link type="danger" :disabled="busy" @click="removeSpaceRoleRow(row.rowKey)">删除</el-button>
           </div>
           <el-button link type="primary" :disabled="busy || !canAddSpaceRoleRow" @click="addSpaceRoleRow">添加空间</el-button>
         </div>
@@ -103,6 +104,7 @@ interface UserManagementSpaceRoleFormRow {
   rowKey: string;
   spaceId: string;
   roleId: string;
+  original?: UserPermissionUserItem["spaceRoles"][number];
 }
 
 const visible = defineModel<boolean>({ required: true });
@@ -138,6 +140,19 @@ const spaceError = ref("");
 const missingRoleRowKeys = ref<string[]>([]);
 const canAddSpaceRoleRow = computed(() => spaceRoleRows.value.length < props.spaceOptions.length);
 const visibleRoleOptions = computed(() => props.roleOptions.filter((role) => role.audience === userKind.value));
+
+// 仅解析未改动的原绑定，角色选项晚到时无需重置表单。
+const resolvedSpaceRows = computed(() =>
+  spaceRoleRows.value.map((row) => {
+    const original = row.original;
+    const match = original && visibleRoleOptions.value.find((role) => (original.roleCode ? role.roleCode === original.roleCode : role.id === original.roleId));
+    return {
+      ...row,
+      roleId: match?.id ?? row.roleId,
+      originalLabel: original && !match ? original.roleName || "原角色不可用，请重新选择" : "",
+    };
+  }),
+);
 
 watch(
   () => props.error,
@@ -198,7 +213,7 @@ function applyEditingUser(): void {
   spaceRoleRows.value = props.editingUser.spaceRoles.map((assignment) => {
     const rowKey = `space-role-${nextSpaceRoleRowSequence}`;
     nextSpaceRoleRowSequence += 1;
-    return { rowKey, spaceId: assignment.spaceId, roleId: assignment.roleId };
+    return { rowKey, spaceId: assignment.spaceId, roleId: "", original: assignment };
   });
 }
 
@@ -212,7 +227,7 @@ function updateUserKind(value: string | number | boolean | undefined): void {
   userKind.value = value;
   usernameError.value = "";
   passwordError.value = "";
-  spaceRoleRows.value = spaceRoleRows.value.map((row) => ({ ...row, roleId: "" }));
+  spaceRoleRows.value = spaceRoleRows.value.map((row) => ({ ...row, roleId: "", original: undefined }));
   missingRoleRowKeys.value = [];
   spaceError.value = "";
 }
@@ -259,7 +274,9 @@ function isSpaceOptionDisabled(spaceId: string, rowKey: string): boolean {
  */
 function updateSpaceRoleRowSpace(rowKey: string, value: string | number | boolean | undefined): void {
   if (typeof value !== "string") return;
-  spaceRoleRows.value = spaceRoleRows.value.map((row) => (row.rowKey === rowKey ? { ...row, spaceId: value } : row));
+  const current = resolvedSpaceRows.value.find((row) => row.rowKey === rowKey);
+  if (!current || current.spaceId === value) return;
+  spaceRoleRows.value = spaceRoleRows.value.map((row) => (row.rowKey === rowKey ? { rowKey, spaceId: value, roleId: current.roleId } : row));
   spaceError.value = "";
 }
 
@@ -271,7 +288,7 @@ function updateSpaceRoleRowSpace(rowKey: string, value: string | number | boolea
  */
 function updateSpaceRoleRowRole(rowKey: string, value: string | number | boolean | undefined): void {
   if (typeof value !== "string") return;
-  spaceRoleRows.value = spaceRoleRows.value.map((row) => (row.rowKey === rowKey ? { ...row, roleId: value } : row));
+  spaceRoleRows.value = spaceRoleRows.value.map((row) => (row.rowKey === rowKey ? { ...row, roleId: value, original: undefined } : row));
   missingRoleRowKeys.value = missingRoleRowKeys.value.filter((currentKey) => currentKey !== rowKey);
   spaceError.value = "";
 }
@@ -286,12 +303,12 @@ function addSpaceRoleRow(): void {
 }
 
 /**
- * @description 删除多余的空间角色行，至少保留一行。
+ * @description 删除指定空间角色行，允许移除最后一行。
  * @param rowKey 要删除的行标识。
  * @returns 无返回值。
  */
 function removeSpaceRoleRow(rowKey: string): void {
-  if (props.busy || spaceRoleRows.value.length <= 1) return;
+  if (props.busy) return;
   spaceRoleRows.value = spaceRoleRows.value.filter((row) => row.rowKey !== rowKey);
   missingRoleRowKeys.value = missingRoleRowKeys.value.filter((currentKey) => currentKey !== rowKey);
   spaceError.value = "";
@@ -319,11 +336,7 @@ function submitCreateUserForm(): void {
     }
   }
 
-  const filledRows = spaceRoleRows.value.filter((row) => row.spaceId || row.roleId);
-  if (props.editingUser && filledRows.length === 0) {
-    spaceError.value = "请至少选择一个空间";
-    return;
-  }
+  const filledRows = resolvedSpaceRows.value.filter((row) => row.spaceId || row.roleId);
   if (filledRows.length > 0) {
     if (filledRows.some((row) => !row.spaceId)) {
       spaceError.value = "请至少选择一个空间";
@@ -334,7 +347,7 @@ function submitCreateUserForm(): void {
       spaceError.value = "同一空间不能重复选择";
       return;
     }
-    const missingRoles = filledRows.filter((row) => !row.roleId);
+    const missingRoles = filledRows.filter((row) => !row.roleId && !row.original?.roleCode);
     if (missingRoles.length > 0) {
       missingRoleRowKeys.value = missingRoles.map((row) => row.rowKey);
       spaceError.value = "请为每个空间选择角色";
@@ -350,6 +363,7 @@ function submitCreateUserForm(): void {
     spaceRoles: filledRows.map((row) => ({
       spaceId: row.spaceId,
       roleId: row.roleId,
+      ...(!row.roleId && row.original?.roleCode ? { roleCode: row.original.roleCode } : {}),
     })),
   });
 }

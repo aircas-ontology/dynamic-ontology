@@ -1,3 +1,5 @@
+import * as userPermissionAdmin from "../src/utils/userPermissionAdmin.ts";
+import * as spacePermissions from "../src/utils/spacePermissions.ts";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -11,7 +13,6 @@ import { userPermissionRoleListMock, userPermissionSpaceOptionMock, userPermissi
 import {
   createUserManagementUser,
   deleteUserManagementUser,
-  filterVisibleUserManagementUsers,
   formatUserManagementCreatedTime,
   formatUserManagementSpaceRoleSummary,
   formatUserManagementUserKindLabel,
@@ -30,9 +31,11 @@ registerHooks({
         url:
           "data:text/javascript," +
           encodeURIComponent(`
-            export async function getOntologyAdminUsersInterface() { return { data: [] }; }
+            export const queries=[];
+            export async function getOntologyAdminUsersInterface(params) { queries.push(params); return { data: [] }; }
             export async function deleteOntologyAdminUserInterface() {}
-            export async function putOntologyAdminUserInterface() { return { data: {} }; }
+            export const updates=[];
+            export async function putOntologyAdminUserInterface(id,body) { updates.push({id,body}); return { data: {} }; }
             export async function putOntologyAdminUserPasswordInterface() {}
           `),
       };
@@ -108,9 +111,12 @@ function createUserManagementScope(options = {}) {
 
 /**
  * @description 编译并渲染用户管理面板，供结构与文案断言。
+ * @param {string} username 当前登录用户名。
+ * @param {string} rowUsername 要渲染操作列的用户名。
+ * @param {object} login 登录权限。
  * @returns {Promise<string>} 面板 HTML。
  */
-async function renderUserManagementPanel() {
+async function renderUserManagementPanel(username = "", rowUsername = "operator-a", login = {}) {
   const source = readSource("src/views/UserPermission/components/UserManagementPanel.vue");
   const { descriptor } = parse(source);
   const compiled = compileScript(descriptor, { id: "user-management-panel", inlineTemplate: true });
@@ -119,6 +125,9 @@ async function renderUserManagementPanel() {
 
   new Function("require", "exports", outputText)((id) => {
     if (id === "vue") return Vue;
+    if (id === "@/utils/userPermissionAdmin") return userPermissionAdmin;
+    if (id === "@/utils/authToken") return { getLoginPermissions: () => login, getLoginUsername: () => username };
+    if (id === "@/utils/spacePermissions") return spacePermissions;
     if (id.includes("AircasLoading")) {
       return {
         __esModule: true,
@@ -184,8 +193,9 @@ async function renderUserManagementPanel() {
     }
     if (id.includes("useUserManagement")) {
       return {
-        useUserManagement: () => ({
-          users: Vue.ref(filterVisibleUserManagementUsers(userPermissionUserListMock)),
+        useUserManagement: (options) => ({
+          ...useUserManagement(options),
+          users: Vue.ref(userPermissionUserListMock),
           listStatus: Vue.ref("success"),
           listError: Vue.ref(""),
           createStatus: Vue.ref("idle"),
@@ -205,11 +215,19 @@ async function renderUserManagementPanel() {
   }, exports);
 
   const app = Vue.createSSRApp(exports.default);
-  app.component("el-button", {
+  app.component("el-select", {
     setup:
       (_, { slots }) =>
       () =>
-        Vue.h("button", { type: "button" }, slots.default?.()),
+        Vue.h("select", slots.default?.()),
+  });
+  app.component("el-option", { props: ["label", "value"], setup: (props) => () => Vue.h("option", { value: props.value }, props.label) });
+  app.component("el-button", {
+    props: ["disabled"],
+    setup:
+      (props, { slots }) =>
+      () =>
+        Vue.h("button", { type: "button", disabled: props.disabled }, slots.default?.()),
   });
   app.component("el-table", {
     props: ["data"],
@@ -226,7 +244,7 @@ async function renderUserManagementPanel() {
     setup:
       (props, { slots }) =>
       () =>
-        Vue.h("th", [props.label ?? props.prop ?? "", slots.default?.({ row: filterVisibleUserManagementUsers(userPermissionUserListMock)[0] })]),
+        Vue.h("th", [props.label ?? props.prop ?? "", slots.default?.({ row: userPermissionUserListMock.find((user) => user.username === rowUsername) })]),
   });
   return renderToString(app);
 }
@@ -380,7 +398,7 @@ test("user kind and space role formatters use display labels", () => {
   );
 });
 
-test("user management mock store updates space roles and deletes non-admin users", () => {
+test("user management mock store protects admin while allowing edits and deletion of other users", () => {
   resetUserManagementMockStore();
   const operator = listUserManagementUsers().find((user) => user.username === "operator-a");
   assert.ok(operator);
@@ -394,8 +412,9 @@ test("user management mock store updates space roles and deletes non-admin users
 
   const admin = listUserManagementUsers().find((user) => user.username === "admin");
   assert.ok(admin);
-  assert.throws(() => updateUserManagementUser(resolveUserManagementRowKey(admin), operator.spaceRoles), /管理员不可修改/);
-  assert.throws(() => deleteUserManagementUser(resolveUserManagementRowKey(admin)), /管理员不可删除/);
+  assert.throws(() => updateUserManagementUser("admin", operator.spaceRoles), /管理员不可修改/);
+  assert.throws(() => deleteUserManagementUser("admin"), /管理员不可删除/);
+  assert.ok(listUserManagementUsers().some((user) => user.username === "admin"));
 
   deleteUserManagementUser(resolveUserManagementRowKey(operator));
   assert.equal(
@@ -410,10 +429,10 @@ test("user management composable loads mock users and creates a ui user", async 
   const { scope, management } = createUserManagementScope();
   await management.loadUserManagementUsers();
   assert.equal(management.listStatus.value, "success");
-  assert.equal(management.users.value.length, filterVisibleUserManagementUsers(userPermissionUserListMock).length);
+  assert.equal(management.users.value.length, userPermissionUserListMock.length);
   assert.equal(
     management.users.value.some((user) => user.username === "admin"),
-    false,
+    true,
   );
 
   const created = await management.submitCreateUserManagementUser(createUserDraft({ username: "created-user" }));
@@ -543,9 +562,6 @@ test("user management composable updates space roles and deletes visible users",
     false,
   );
 
-  const adminRejected = await management.submitDeleteUserManagementUser("admin");
-  assert.equal(adminRejected, false);
-  assert.equal(management.deleteError.value, "管理员不可删除");
   scope.stop();
   resetUserManagementMockStore();
 });
@@ -645,7 +661,7 @@ test("user management panel renders list columns and the create action", async (
   assert.match(html, /操作/);
   assert.match(html, /查看权限/);
   assert.match(html, /operator-a/);
-  assert.doesNotMatch(html, />admin</);
+  assert.match(html, />admin</);
   const openApiUser = userPermissionUserListMock.find((user) => user.userKind === "openapi");
   assert.ok(openApiUser);
   assert.doesNotMatch(html, new RegExp(openApiUser.apiKey));
@@ -658,4 +674,442 @@ test("user permission dialog is a readonly apiKey and space-role viewer", () => 
   assert.match(dialogSource, /apiKey/);
   assert.match(dialogSource, /空间角色/);
   assert.match(dialogSource, /formatUserManagementSpaceRoleSummary/);
+});
+
+test("new and edited users only get managed spaces and keep other bindings on replacement", async () => {
+  const source = readSource("src/views/UserPermission/components/UserManagementPanel.vue");
+  const compiled = compileScript(parse(source).descriptor, { id: "create-space-options" });
+  const { outputText } = transpileModule(compiled.content, { compilerOptions: { module: ModuleKind.CommonJS } });
+  const spaces = [
+    { spaceId: 1, displayName: "对象空间" },
+    { spaceId: 2, displayName: "普通用户空间" },
+    { spaceId: 3, displayName: "主题空间" },
+  ];
+  const { updates } = await import("@/apis");
+  const target = {
+    ...userPermissionUserListMock[0],
+    username: "edited",
+    id: 72,
+    userKind: "ui",
+    spaceRoles: spaces.map(({ spaceId }) => ({ spaceId: String(spaceId), roleId: "9", roleCode: "ORIGINAL" })),
+  };
+  const mixed = {
+    spacePermissions: [
+      { spaceId: 1, role: "SPACE_ADMIN" },
+      { spaceId: 2, role: "EDITOR", permissions: ["SPACE_WRITE"] },
+      { spaceId: 3, role: "SPACE_ADMIN" },
+    ],
+  };
+  for (const [login, ids] of [
+    [mixed, ["1", "3"]],
+    [{ role: "PLATFORM_ADMIN" }, ["1", "2", "3"]],
+    [{}, []],
+  ]) {
+    const scope = effectScope();
+    const exports = {};
+    const submissions = [];
+    const modules = {
+      vue: { ...Vue, onMounted: () => {} },
+      "@/apis": {
+        getOntologySpaceListInterface: async () => ({ data: spaces }),
+        getOntologyAdminRolesInterface: async () => ({ data: userPermissionRoleListMock.map((role) => ({ ...role, roleCode: "UPDATED" })) }),
+      },
+      "@/utils/authToken": { getLoginPermissions: () => login, getLoginUsername: () => "operator" },
+      "@/utils/userPermissionAdmin": userPermissionAdmin,
+      "@/utils/spacePermissions": spacePermissions,
+      "../composables/useUserManagement": { useUserManagement },
+      "../utils/userManagementMockStore": { resolveUserManagementRowKey },
+      "../utils/roleManagementMockStore": { mapOntologyAdminRoleVoToRoleItem: (role) => role },
+      "../utils/createOntologyAdminUser": {
+        createOntologyAdminUser: async (draft) => {
+          submissions.push(draft);
+          return draft;
+        },
+      },
+    };
+    new Function("require", "exports", outputText)((id) => modules[id] ?? {}, exports);
+    try {
+      const panel = scope.run(() => exports.default.setup({}, { expose: () => {} }));
+      await panel.loadUserCreationOptions();
+      assert.deepEqual(
+        panel.spaceOptions.value.map((space) => space.spaceId),
+        ids,
+      );
+      panel.users.value = [target];
+      const adminRow = { ...target, username: "admin" };
+      panel.openEditUserDialog(adminRow);
+      panel.openPermissionDialog(adminRow);
+      assert.equal(panel.userDialogVisible.value, false);
+      assert.equal(panel.permissionDialogVisible.value, false);
+      if (login === mixed) {
+        updates.length = 0;
+        const self = { ...target, username: "operator" };
+        panel.users.value = [self];
+        panel.openEditUserDialog(self);
+        assert.equal(panel.userDialogVisible.value, false);
+        assert.equal(await panel.submitUpdateUserManagementUser(resolveUserManagementRowKey(self), [], "", ""), false);
+        assert.equal(panel.editError.value, "空间管理员不能编辑自己");
+        assert.deepEqual(updates, []);
+        panel.users.value = [target];
+      }
+      panel.openEditUserDialog(target);
+      assert.deepEqual(
+        panel.spaceOptions.value.map((space) => space.spaceId),
+        ids,
+      );
+      assert.deepEqual(
+        panel.editingUser.value.spaceRoles.map((row) => row.spaceId),
+        ids,
+      );
+      updates.length = 0;
+      if (!ids.includes("2")) {
+        assert.equal(
+          await panel.submitUpdateUserManagementUser(resolveUserManagementRowKey(target), [{ spaceId: "2", roleId: findMockRole("空间读").id }], "", ""),
+          false,
+        );
+        assert.equal(updates.length, 0);
+      }
+      await panel.submitUserForm(createUserDraft({ spaceRoles: [], picture: "avatar", password: "" }));
+      const preserved = spaces.filter((space) => !ids.includes(String(space.spaceId))).map((space) => ({ spaceId: space.spaceId, roleCode: "ORIGINAL" }));
+      assert.deepEqual(updates, [{ id: 72, body: { picture: "avatar", spaceRoles: preserved } }]);
+      if (login === mixed) {
+        panel.users.value = [target];
+        const selected = [{ spaceId: "1", roleId: findMockRole("空间读").id, roleCode: "IGNORED" }];
+        assert.equal(await panel.submitUpdateUserManagementUser(resolveUserManagementRowKey(target), selected, "", ""), true);
+        assert.deepEqual(updates[1].body.spaceRoles, [
+          { spaceId: 1, roleCode: "UPDATED" },
+          { spaceId: 2, roleCode: "ORIGINAL" },
+        ]);
+      }
+      panel.openCreateUserDialog();
+      assert.deepEqual(
+        panel.spaceOptions.value.map((space) => space.spaceId),
+        ids,
+      );
+      for (const userKind of ["ui", "openapi"]) {
+        const roleId = findMockRole(userKind === "ui" ? "空间读" : "openApi空间读").id;
+        const draft = createUserDraft({ userKind, spaceRoles: [{ spaceId: "2", roleId }] });
+        assert.equal(await panel.submitCreateUserManagementUser(draft), ids.includes("2"));
+      }
+      assert.equal(submissions.length, ids.includes("2") ? 2 : 0);
+      if (login === mixed) {
+        const managedDraft = createUserDraft({ spaceRoles: [{ spaceId: "3", roleId: findMockRole("空间读").id }] });
+        assert.equal(await panel.submitCreateUserManagementUser(managedDraft), true);
+        assert.deepEqual(submissions[0].spaceRoles, managedDraft.spaceRoles);
+      }
+      assert.equal(await panel.submitCreateUserManagementUser(createUserDraft({ username: "unbound", spaceRoles: [] })), true);
+    } finally {
+      scope.stop();
+    }
+  }
+});
+
+test("last space can be removed, submitted empty and added again in both dialog modes", () => {
+  const source = readSource("src/views/UserPermission/components/UserManagementCreateDialog.vue");
+  const script = compileScript(parse(source).descriptor, { id: "space-rows" }).content;
+  const exports = {};
+  new Function("require", "exports", transpileModule(script, { compilerOptions: { module: ModuleKind.CommonJS } }).outputText)(
+    (id) => (id === "vue" ? { ...Vue, useModel: () => Vue.ref(true) } : {}),
+    exports,
+  );
+  for (const editingUser of [null, createUserDraft()]) {
+    const scope = effectScope();
+    try {
+      const submissions = [];
+      const props = { editingUser, spaceOptions: userPermissionSpaceOptionMock, roleOptions: userPermissionRoleListMock, busy: false };
+      const form = scope.run(() => exports.default.setup(props, { expose: () => {}, emit: (_, draft) => submissions.push(draft) }));
+      form.applyEditingUser();
+      form.username.value = "demo";
+      form.password.value = "secret";
+      const key = form.spaceRoleRows.value[0].rowKey;
+      props.busy = true;
+      form.removeSpaceRoleRow(key);
+      assert.equal(form.spaceRoleRows.value.length, 1);
+      props.busy = false;
+      form.removeSpaceRoleRow(key);
+      assert.deepEqual(form.spaceRoleRows.value, []);
+      form.submitCreateUserForm();
+      assert.deepEqual(submissions[0].spaceRoles, []);
+      form.addSpaceRoleRow();
+      form.spaceRoleRows.value[0].spaceId = "1";
+      form.submitCreateUserForm();
+      assert.equal(submissions.length, 1);
+      assert.ok(form.spaceError.value);
+    } finally {
+      scope.stop();
+    }
+  }
+});
+
+test("current user moves first without changing other rows or adding missing search results", async () => {
+  const rows = ["first", "second", "myself", "last"].map((username, id) => ({ username, id, apiKey: "", spaceRoles: [] }));
+  const { scope, management } = createUserManagementScope({
+    currentUsername: "myself",
+    listUsers: async (keyword) => rows.filter((row) => row.username.includes(keyword)),
+  });
+  try {
+    await management.loadUserManagementUsers();
+    assert.deepEqual(
+      management.users.value.map((user) => user.id),
+      [2, 0, 1, 3],
+    );
+    assert.deepEqual(
+      rows.map((user) => user.id),
+      [0, 1, 2, 3],
+    );
+    await management.loadUserManagementUsers("s");
+    assert.deepEqual(
+      management.users.value.map((user) => user.id),
+      [2, 0, 1, 3],
+    );
+    await management.loadUserManagementUsers("first");
+    assert.deepEqual(
+      management.users.value.map((user) => user.id),
+      [0],
+    );
+    await management.loadUserManagementUsers("missing");
+    assert.deepEqual(management.users.value, []);
+  } finally {
+    scope.stop();
+  }
+});
+
+test("self deletion is disabled in the panel and rejected before calling the delete API", async () => {
+  const html = await renderUserManagementPanel("operator-a");
+  assert.match(html, /<button[^>]*disabled[^>]*>删除/);
+  assert.doesNotMatch(html, /<button[^>]*disabled[^>]*>(编辑|查看权限)/);
+  assert.doesNotMatch(await renderUserManagementPanel("viewer-b"), /<button[^>]*disabled[^>]*>删除/);
+  const deleted = [];
+  const { scope, management } = createUserManagementScope({ currentUsername: "operator-a", deleteUser: async (id) => deleted.push(id) });
+  try {
+    await management.loadUserManagementUsers();
+    assert.equal(await management.submitDeleteUserManagementUser("operator-a"), false);
+    assert.equal(management.deleteError.value, "不能删除当前登录用户");
+    assert.deepEqual(deleted, []);
+    assert.equal(await management.submitDeleteUserManagementUser("viewer-b"), true);
+    assert.equal(deleted.length, 1);
+  } finally {
+    scope.stop();
+  }
+});
+
+test("missing current user does not pin or protect blank OpenAPI usernames", async () => {
+  const rows = [
+    { id: 1, username: "operator", apiKey: "" },
+    { id: 2, username: "", apiKey: "example" },
+  ];
+  const { scope, management } = createUserManagementScope({ currentUsername: null, listUsers: async () => rows, deleteUser: async () => {} });
+  try {
+    await management.loadUserManagementUsers();
+    assert.deepEqual(
+      management.users.value.map((row) => row.id),
+      [1, 2],
+    );
+    assert.equal(await management.submitDeleteUserManagementUser("example"), true);
+  } finally {
+    scope.stop();
+  }
+});
+
+test("role display follows role codes and late options without overwriting manual choices", () => {
+  const source = readSource("src/views/UserPermission/components/UserManagementCreateDialog.vue");
+  const script = compileScript(parse(source).descriptor, { id: "edit-role-display" }).content;
+  const exports = {};
+  new Function("require", "exports", transpileModule(script, { compilerOptions: { module: ModuleKind.CommonJS } }).outputText)(
+    (id) => (id === "vue" ? { ...Vue, useModel: () => Vue.ref(true) } : {}),
+    exports,
+  );
+  const scope = effectScope();
+  try {
+    const submissions = [];
+    const editingUser = createUserDraft({
+      spaceRoles: [
+        { spaceId: "1", roleId: "4", roleCode: "VIEW", roleName: "旧名称" },
+        { spaceId: "2", roleId: "7" },
+        { spaceId: "3", roleId: "4", roleCode: "LEGACY", roleName: "历史角色" },
+      ],
+    });
+    const props = Vue.reactive({ editingUser, spaceOptions: [], roleOptions: [], busy: false });
+    const form = scope.run(() => exports.default.setup(props, { expose: () => {}, emit: (_, draft) => submissions.push(draft) }));
+    form.applyEditingUser();
+    assert.equal(form.resolvedSpaceRows.value[0].originalLabel, "旧名称");
+    props.roleOptions = [
+      { id: "4", roleCode: "EDIT", audience: "ui", displayName: "编辑" },
+      { id: "6", roleCode: "VIEW", audience: "openapi", displayName: "接口读" },
+      { id: "9", roleCode: "VIEW", audience: "ui", displayName: "空间读" },
+      { id: "7", roleCode: "ADMIN", audience: "ui", displayName: "空间管理员" },
+    ];
+    const [first, second, third] = form.resolvedSpaceRows.value;
+    assert.equal(first.roleId, "9");
+    assert.equal(second.roleId, "7");
+    assert.equal(third.originalLabel, "历史角色");
+    form.submitCreateUserForm();
+    assert.deepEqual(submissions[0].spaceRoles, [
+      { spaceId: "1", roleId: "9" },
+      { spaceId: "2", roleId: "7" },
+      { spaceId: "3", roleId: "", roleCode: "LEGACY" },
+    ]);
+    form.updateSpaceRoleRowRole(first.rowKey, "4");
+    form.removeSpaceRoleRow(second.rowKey);
+    form.updateSpaceRoleRowRole(third.rowKey, "9");
+    props.roleOptions = [...props.roleOptions];
+    form.submitCreateUserForm();
+    assert.deepEqual(submissions[1].spaceRoles, [
+      { spaceId: "1", roleId: "4" },
+      { spaceId: "3", roleId: "9" },
+    ]);
+  } finally {
+    scope.stop();
+  }
+});
+
+test("original binding with a missing option can only be retained on its own space", async () => {
+  const { updates } = await import("@/apis");
+  updates.length = 0;
+  const target = { ...createUserDraft(), id: 84, spaceRoles: [{ spaceId: "1", roleId: "4", roleCode: "LEGACY" }] };
+  const { scope, management } = createUserManagementScope({
+    listUsers: async () => [target],
+    listSpaces: () => [{ spaceId: "1" }, { spaceId: "2" }],
+    listRoles: () => [],
+  });
+  try {
+    await management.loadUserManagementUsers();
+    const original = { spaceId: "1", roleId: "", roleCode: "LEGACY" };
+    for (const row of [
+      { ...original, spaceId: "2" },
+      { ...original, roleCode: "OTHER" },
+    ]) {
+      assert.equal(await management.submitUpdateUserManagementUser(target.username, [row], "", ""), false);
+    }
+    assert.equal(updates.length, 0);
+    assert.equal(await management.submitUpdateUserManagementUser(target.username, [original], "photo", ""), true);
+    assert.deepEqual(updates, [{ id: 84, body: { picture: "photo", spaceRoles: [{ spaceId: 1, roleCode: "LEGACY" }] } }]);
+  } finally {
+    scope.stop();
+  }
+});
+
+test("admin row disables all three actions for self and other users", async () => {
+  for (const login of ["operator-a", "admin"]) {
+    const html = await renderUserManagementPanel(login, "admin");
+    for (const label of ["查看权限", "编辑", "删除"]) {
+      const button = html.match(new RegExp("<button([^>]*)>" + label + "</button>"));
+      assert.ok(button);
+      assert.equal(button[1].includes("disabled"), true);
+    }
+  }
+});
+
+test("admin updates and deletes never reach the service", async () => {
+  for (const currentUsername of ["admin", "operator-a"]) {
+    const admin = { ...userPermissionUserListMock.find((user) => user.username === "admin"), id: 42 };
+    const calls = [];
+    const { scope, management } = createUserManagementScope({
+      currentUsername,
+      listUsers: async () => [admin],
+      updateUser: async (id) => {
+        calls.push(["edit", id]);
+        return admin;
+      },
+      deleteUser: async (id) => {
+        calls.push(["delete", id]);
+      },
+      resetPassword: async (id) => {
+        calls.push(["password", id]);
+      },
+    });
+    try {
+      await management.loadUserManagementUsers();
+      assert.equal(await management.submitUpdateUserManagementUser("admin", [], "", "new-password"), false);
+      assert.equal(management.editError.value, "管理员不可修改");
+      assert.equal(await management.submitDeleteUserManagementUser("admin"), false);
+      assert.equal(management.deleteError.value, "管理员不可删除");
+      assert.deepEqual(calls, []);
+    } finally {
+      scope.stop();
+    }
+  }
+});
+
+test("space admins can view themselves and edit others, platform admins can edit themselves", async () => {
+  const login = { spacePermissions: [{ spaceId: 1, role: "SPACE_ADMIN" }] };
+  const html = await renderUserManagementPanel("operator-a", "operator-a", login);
+  assert.doesNotMatch(html, /<button[^>]*disabled[^>]*>查看权限/);
+  assert.match(html, /<button[^>]*disabled[^>]*>编辑/);
+  assert.match(html, /<button[^>]*disabled[^>]*>删除/);
+  assert.doesNotMatch(await renderUserManagementPanel("operator-b", "operator-a", login), /<button[^>]*disabled[^>]*>编辑/);
+  assert.doesNotMatch(await renderUserManagementPanel("operator-a", "operator-a", { ...login, role: "PLATFORM_ADMIN" }), /<button[^>]*disabled[^>]*>编辑/);
+});
+
+test("user type filter renders all supported options", async () => {
+  const html = await renderUserManagementPanel();
+  assert.match(html, /<option value(?:="")?>全部用户<\/option>/);
+  assert.match(html, /<option value="SYSTEM_USER">界面用户<\/option>/);
+  assert.match(html, /<option value="OPENAPI_USER">openApi用户<\/option>/);
+});
+
+test("user type filter sends combined parameters, persists on refresh and clears independently", async () => {
+  const { queries } = await import("@/apis");
+  queries.length = 0;
+  const { scope, management } = createUserManagementScope({ listUsers: undefined });
+  try {
+    await management.loadUserManagementUsers("  sj ", "SYSTEM_USER");
+    await management.loadUserManagementUsers();
+    await management.loadUserManagementUsers("  ", "OPENAPI_USER");
+    await management.loadUserManagementUsers("sj", "");
+    await management.loadUserManagementUsers("", "");
+    assert.deepEqual(queries, [
+      { username: "sj", userType: "SYSTEM_USER" },
+      { username: "sj", userType: "SYSTEM_USER" },
+      { userType: "OPENAPI_USER" },
+      { username: "sj" },
+      {},
+    ]);
+  } finally {
+    scope.stop();
+  }
+});
+
+test("user type filter ignores stale results and deduplicates matching requests", async () => {
+  const first = Promise.withResolvers();
+  const calls = [];
+  const { scope, management } = createUserManagementScope({
+    listUsers: async (keyword, type) => {
+      calls.push(type);
+      return calls.length === 1 ? first.promise : [];
+    },
+  });
+  try {
+    const old = management.loadUserManagementUsers("sj", "SYSTEM_USER");
+    const next = management.loadUserManagementUsers("sj", "OPENAPI_USER");
+    const repeat = management.loadUserManagementUsers("sj", "OPENAPI_USER");
+    assert.deepEqual(calls, ["SYSTEM_USER", "OPENAPI_USER"]);
+    await Promise.all([next, repeat]);
+    first.resolve(userPermissionUserListMock);
+    await old;
+    assert.deepEqual(management.users.value, []);
+    assert.equal(management.listStatus.value, "empty");
+  } finally {
+    scope.stop();
+  }
+});
+
+test("user type filter refreshes after creating a user of another type", async () => {
+  resetUserManagementMockStore();
+  const calls = [];
+  const { scope, management } = createUserManagementScope({
+    listUsers: async (keyword, type) => {
+      calls.push(type);
+      return [];
+    },
+  });
+  try {
+    await management.loadUserManagementUsers("", "OPENAPI_USER");
+    assert.equal(await management.submitCreateUserManagementUser(createUserDraft({ username: "created-user" })), true);
+    assert.deepEqual(calls, ["OPENAPI_USER", "OPENAPI_USER"]);
+    assert.deepEqual(management.users.value, []);
+  } finally {
+    scope.stop();
+    resetUserManagementMockStore();
+  }
 });

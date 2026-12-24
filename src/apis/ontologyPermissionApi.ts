@@ -1,4 +1,10 @@
-import type { ApiResponse, GetOntologyPermissionSpacesData, GetOntologyPermissionSpaceUsersData } from "@/types";
+import type {
+  ApiResponse,
+  GetOntologyPermissionSpacesData,
+  GetOntologyPermissionSpaceUsersData,
+  PutOntologyPermissionSpaceUserData,
+  PutOntologyPermissionSpaceUserParams,
+} from "@/types";
 import { request } from "@/utils/request";
 
 /** 查询当前用户可管理的空间列表。 */
@@ -14,5 +20,18 @@ export function getOntologyPermissionSpaceUsersInterface(spaceId: number): Promi
   return request<GetOntologyPermissionSpaceUsersData>({
     url: `${DOMAIN_CONFIG.ONTOLOGYMANAGE_URL}/ontology/permission/spaces/${spaceId}/users`,
     method: "get",
+  });
+}
+
+/** 更新指定空间下用户的角色。 */
+export function putOntologyPermissionSpaceUserInterface(
+  spaceId: number,
+  userId: number,
+  params: PutOntologyPermissionSpaceUserParams,
+): Promise<ApiResponse<PutOntologyPermissionSpaceUserData>> {
+  return request<PutOntologyPermissionSpaceUserData>({
+    url: `${DOMAIN_CONFIG.ONTOLOGYMANAGE_URL}/ontology/permission/spaces/${spaceId}/users/${userId}`,
+    method: "put",
+    data: params,
   });
 }

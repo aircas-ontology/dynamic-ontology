@@ -1,13 +1,15 @@
 <template>
   <section class="role-management-panel" aria-label="角色管理">
     <div class="role-management-panel__toolbar">
-      <div class="role-management-panel__filters">
-        <el-select v-model="selectedRoleType" class="role-management-panel__role-type-filter" placeholder="角色类型" @change="handleRoleTypeChange">
+      <form class="role-management-panel__filters" @submit.prevent="handleRoleSearch">
+        <el-input v-model="roleNameDraft" clearable placeholder="请输入角色名称" @clear="handleRoleSearch" />
+        <el-select v-model="selectedRoleType" class="role-management-panel__role-type-filter" placeholder="角色类型" @change="handleRoleSearch">
           <el-option label="全部角色" value="" />
           <el-option label="界面用户角色" value="USER" />
           <el-option label="OpenAPI 用户角色" value="OPENAPI" />
         </el-select>
-      </div>
+        <el-button type="primary" native-type="submit">查询</el-button>
+      </form>
       <el-button type="primary" @click="openCreateRoleDialog">新建角色</el-button>
     </div>
     <div v-if="listStatus === 'loading'" class="role-management-panel__state" role="status">
@@ -15,7 +17,7 @@
     </div>
     <div v-else-if="listStatus === 'error'" class="role-management-panel__state" role="alert">
       <span>{{ listError }}</span>
-      <el-button type="primary" @click="handleRetryRoleList">重试</el-button>
+      <el-button type="primary" @click="handleRoleSearch">重试</el-button>
     </div>
     <div v-else-if="listStatus === 'empty'" class="role-management-panel__state">暂无角色</div>
     <el-table v-else class="aircas-table--accent-header role-management-panel__table" :data="roles" stripe row-key="id" height="100%">
@@ -87,6 +89,7 @@ const roleDialogVisible = ref(false);
 const editingRole = ref<UserPermissionRoleItem | null>(null);
 const permissionDialogVisible = ref(false);
 const permissionDialogRole = ref<UserPermissionRoleItem | null>(null);
+const roleNameDraft = ref("");
 const selectedRoleType = ref<"" | OntologyAdminRoleType>("");
 const roleDialogBusy = computed(() => (editingRole.value ? editStatus.value === "submitting" : createStatus.value === "submitting"));
 const roleDialogError = computed(() => (editingRole.value ? editError.value : createError.value));
@@ -120,19 +123,11 @@ function openCreateRoleDialog(): void {
 }
 
 /**
- * @description 按角色类型重新加载角色列表。
- * @returns 列表加载完成后结束。
- */
-function handleRoleTypeChange(): void {
-  void loadRoleManagementRoles(selectedRoleType.value || undefined);
-}
-
-/**
- * @description 使用当前角色类型筛选条件重试角色列表。
+ * @description 按角色类型和名称查询或重试角色列表。
  * @returns 无返回值。
  */
-function handleRetryRoleList(): void {
-  void loadRoleManagementRoles(selectedRoleType.value || undefined);
+function handleRoleSearch(): void {
+  void loadRoleManagementRoles(selectedRoleType.value || undefined, roleNameDraft.value);
 }
 
 /**
@@ -212,18 +207,20 @@ async function submitRoleForm(displayName: string, permissions: UserPermissionRe
 .role-management-panel__toolbar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
 }
 
 .role-management-panel__filters {
   display: flex;
   flex: 1;
-  justify-content: flex-start;
+  min-width: 0;
+  max-width: 608px;
+  gap: 8px;
 }
 
 .role-management-panel__role-type-filter {
-  width: 180px;
+  flex: 0 0 180px;
 }
 
 .role-management-panel__state {

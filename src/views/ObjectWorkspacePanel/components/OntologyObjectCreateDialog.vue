@@ -114,21 +114,32 @@
 
     <div v-else-if="createMode === 'import'" class="ontology-object-create-dialog__panel" data-onboarding="object-create-import-file">
       <div class="ontology-object-create-dialog__import-head">
-        <p>上传符合字段结构的 JSON 文件，支持批量导入当前分类。</p>
-        <el-button :disabled="submitting" @click="downloadTemplate">下载模板</el-button>
+        <p>上传 JSON 或 OWL 文件，可将多个对象导入当前分类。</p>
+        <el-dropdown trigger="click" :disabled="submitting" @command="downloadTemplate">
+          <el-button :disabled="submitting">
+            下载模板
+            <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="json">JSON</el-dropdown-item>
+              <el-dropdown-item command="owl">OWL</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
       <el-upload
         class="ontology-object-create-dialog__upload"
         drag
         :auto-upload="false"
-        accept=".json,application/json"
+        accept=".json,.owl,application/json"
         :limit="1"
         :disabled="submitting"
         :on-change="handleImportChange"
       >
         <el-icon><UploadFilled /></el-icon>
         <p>将文件拖到此处，或<em>点击上传</em></p>
-        <span>仅支持 .json</span>
+        <span>支持 .json 和 .owl 文件</span>
       </el-upload>
       <p v-if="importError" class="ontology-object-create-dialog__error" role="alert">{{ importError }}</p>
     </div>
@@ -189,14 +200,15 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
-import { MagicStick, UploadFilled, Plus, Upload, Grid } from "@element-plus/icons-vue";
+import { ArrowDown, MagicStick, UploadFilled, Plus, Upload, Grid } from "@element-plus/icons-vue";
 import type { UploadFile } from "element-plus";
 
 import { postUploadOntologyThumbnailInterface } from "@/apis";
 import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
 import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 import { validateApiName } from "@/utils/validateApiName";
-import ontologyImportTemplate from "@/assets/pages/ontologyObjectCreate/ontologyImportTemplate.json";
+import jsonTemplateUrl from "@/assets/pages/ontologyObjectCreate/ontologyImportTemplate.json?url";
+import owlTemplateUrl from "@/assets/pages/ontologyObjectCreate/ontologyImportTemplate.owl?url";
 import type { OntologyConceptNode, OntologyObjectCreateDraft, OntologyObjectItem } from "@/types";
 import type { DatasourceBuildSelection } from "@/types";
 import DatasourceBuildDialog from "./DatasourceBuildDialog.vue";
@@ -245,7 +257,7 @@ const emit = defineEmits<{
 }>();
 const modes = [
   { value: "manual" as const, label: "手动创建", hint: "表单填写并可继承", icon: Plus },
-  { value: "import" as const, label: "导入创建", hint: "JSON 批量导入", icon: Upload },
+  { value: "import" as const, label: "导入创建", hint: "JSON / OWL 批量导入", icon: Upload },
   { value: "datasource" as const, label: "数据源构建", hint: "从数据表构建对象", icon: Grid },
   { value: "asset" as const, label: "资产构建", hint: "从资产模型配置", icon: Grid },
 ];
@@ -264,7 +276,6 @@ const apiNameError = ref("");
 const displayNameError = ref("");
 const categoryError = ref("");
 let iconUploadSerial = 0;
-const templateJson = JSON.stringify(ontologyImportTemplate, null, 2);
 const apiNameSuggestEnabled = computed(() => !(Boolean(props.editingItem) && props.apiNameLocked) && createMode.value === "manual");
 const {
   suggestedApiName,
@@ -451,14 +462,16 @@ function handleImportChange(file: UploadFile) {
   importFile.value = file.raw ?? null;
 }
 
-/** @description 下载当前项目可直接导入的对象 JSON 模板。 */
-function downloadTemplate() {
-  const url = URL.createObjectURL(new Blob([templateJson], { type: "application/json" }));
+/**
+ * @description 根据菜单选择下载对应格式的对象导入模板。
+ * @param format 选中的模板文件格式。
+ */
+function downloadTemplate(format: unknown) {
+  if (props.submitting || (format !== "json" && format !== "owl")) return;
   const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = "create_ontology_template.json";
+  anchor.href = format === "json" ? jsonTemplateUrl : owlTemplateUrl;
+  anchor.download = `create_ontology_template.${format}`;
   anchor.click();
-  URL.revokeObjectURL(url);
 }
 
 /** @description 校验当前创建模式并向父组件提交一个或多个对象草稿。 */

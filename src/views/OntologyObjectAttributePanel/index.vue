@@ -18,6 +18,7 @@
       @remove-category="removeCategory"
     />
     <AttributePropertyTable
+      :write-disabled="writeDisabled"
       :selected-category-name="selectedCategoryName"
       :attribute-search="attributeSearch"
       :attribute-loading="attributeLoading"
@@ -120,6 +121,8 @@ import type {
   OntologyTableFieldMapping,
 } from "@/types";
 import { useRoute } from "vue-router";
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess } from "@/utils/spacePermissions";
 import { useAttributeCategoryTree } from "./composables/useAttributeCategoryTree";
 import { useAttributePropertyList } from "./composables/useAttributePropertyList";
 import { findCategory, filterCategoryNode, isAttributeItem, mapOntologyPropertyItem } from "./utils/attributePanelHelpers";
@@ -188,6 +191,11 @@ interface DataSourceAssociateSubmitPayload {
 }
 
 const route = useRoute();
+const loginPermissions = getLoginPermissions();
+const writeDisabled = computed(() => {
+  const spaceId = route.query.spaceId;
+  return !resolveSpaceAccess(typeof spaceId === "string" ? spaceId : "", "OBJECT", loginPermissions).write;
+});
 /** @description 资产构建来源对象时在属性表展示「标准名称」列。 */
 const showStandardNameColumn = computed(() => {
   const objectSource = route.query.objectSource;

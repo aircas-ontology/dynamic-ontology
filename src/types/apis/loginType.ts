@@ -4,5 +4,8 @@ export interface LoginParams {
 }
 
 export interface LoginData {
+  picture?: string | null;
+  role?: string;
+  spacePermissions?: { spaceId: number; role?: string; permissions?: string[] }[];
   [key: string]: unknown;
 }

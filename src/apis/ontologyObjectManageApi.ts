@@ -96,14 +96,15 @@ async function readOntologyExportBlobResponse(blob: Blob): Promise<{ code?: numb
 }
 
 /**
- * @description 按 exportType 导出单个对象。SCHEMA 表示仅结构，INSTANCE 表示含实例数据。
+ * @description 按指定格式导出一个或多个对象。SCHEMA 表示仅结构，INSTANCE 表示含实例数据。
  *
  * 请求方式：GET `/ontology/meta/export`
  *
  * 在线文档未声明 JSON 响应体，成功结果按文件字节返回。
  * @param params 查询参数。
- * @param params.uniqueIdentifier 对象唯一标识，必填。
- * @param {string} params.exportType 导出类型，必填。SCHEMA 表示仅结构，INSTANCE 表示含实例数据。
+ * @param params.uniqueIdentifier 对象唯一标识，多个用英文逗号分隔。
+ * @param params.format 文件格式，JSON 或 OWL（RDF/XML）。
+ * @param params.exportType 导出类型，必填。SCHEMA 表示仅结构，INSTANCE 表示含实例数据。
  * @returns 文件内容和用于命名的响应头。
  */
 export async function getExportOntologyInterface(params: ExportOntologyParams): Promise<ExportOntologyFile> {

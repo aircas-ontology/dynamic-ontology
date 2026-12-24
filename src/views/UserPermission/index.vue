@@ -14,14 +14,14 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import type { TabPaneName } from "element-plus";
-import { getLoginUsername } from "@/utils/authToken";
+import { getLoginPermissions, getLoginUsername } from "@/utils/authToken";
 import RoleManagementPanel from "./components/RoleManagementPanel.vue";
 import UserManagementPanel from "./components/UserManagementPanel.vue";
 import SpaceUserManagementPanel from "./components/SpaceUserManagementPanel.vue";
 import { resolveUserPermissionDefaultTab, resolveUserPermissionTabs } from "./utils/resolveUserPermissionTabs";
 
 const loginUsername = getLoginUsername();
-const visibleTabs = resolveUserPermissionTabs(loginUsername);
+const visibleTabs = resolveUserPermissionTabs(loginUsername, getLoginPermissions().role);
 const activeTab = ref<TabPaneName>(resolveUserPermissionDefaultTab(loginUsername));
 </script>
 

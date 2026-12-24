@@ -1,3 +1,7 @@
+import { compile } from "@vue/compiler-dom";
+import * as Vue from "vue";
+import { renderToString } from "vue/server-renderer";
+import { ElUpload } from "element-plus";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -58,8 +62,22 @@ test("object create dialog import mode submits the selected file to the import a
   assert.match(panelSource, /@submit-import="importOntologyObjects"/);
   assert.match(actionsSource, /postImportOntologiesInterface\(\{ file, spaceId/);
   assert.match(actionsSource, /response\.code !== 200/);
-  assert.match(actionsSource, /ElMessage\.success\("导入成功"\)/);
   assert.match(actionsSource, /await load\(\)/);
+});
+
+test("import file picker and drop zone support JSON and OWL", async () => {
+  const source = readSource("../src/views/ObjectWorkspacePanel/components/OntologyObjectCreateDialog.vue");
+  const upload = source.match(/<el-upload\s+class="ontology-object-create-dialog__upload"[\s\S]*?<\/el-upload>/)[0];
+  const render = new Function("Vue", compile(upload, { mode: "function", prefixIdentifiers: true }).code)(Vue);
+  const app = Vue.createSSRApp({ render: () => render({ submitting: false, handleImportChange: () => {} }, []) });
+  app.component("el-upload", ElUpload);
+  app.component("el-icon", () => null);
+  app.component("UploadFilled", () => null);
+  const html = await renderToString(app);
+  const accept = html.match(/<input[^>]*accept="([^"]+)"/)[1].split(",");
+  assert.ok(accept.includes(".json"));
+  assert.ok(accept.includes(".owl"));
+  assert.match(html, /el-upload-dragger/);
 });
 
 test("import sends the file and current space id in multipart form data", async () => {
@@ -77,15 +95,21 @@ test("import sends the file and current space id in multipart form data", async 
     }),
     { ONTOLOGYMANAGE_URL: "" },
   );
-  const file = new File(["[]"], "objects.json", { type: "application/json" });
-  await exports.postImportOntologiesInterface({ file, spaceId: 42 });
-  assert.equal(requestConfig.data.get("spaceId"), "42");
-  assert.equal(requestConfig.data.get("file"), file);
+  for (const file of [
+    new File(["[]"], "objects.json", { type: "application/json" }),
+    new File(["<rdf:RDF/>"], "objects.owl", { type: "application/rdf+xml" }),
+    new File(["<rdf:RDF/>"], "objects.OWL"),
+  ]) {
+    await exports.postImportOntologiesInterface({ file, spaceId: 42 });
+    assert.equal(requestConfig.data.get("spaceId"), "42");
+    assert.equal(requestConfig.data.get("file"), file);
+  }
 });
 
 test("import action passes the active space id and refreshes after success", async () => {
   let payload;
   let refreshCount = 0;
+  const messages = [];
   const source = readSource("../src/views/ObjectWorkspacePanel/composables/useObjectWorkspaceObjectActions.ts");
   const code = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
   const exports = {};
@@ -96,10 +120,10 @@ test("import action passes the active space id and refreshes after success", asy
         ? {
             postImportOntologiesInterface: async (value) => {
               payload = value;
-              return { code: 200 };
+              return { code: 200, message: value.file.name.endsWith(".owl") ? "OWL 导入成功" : undefined };
             },
           }
-        : { ElMessage: { success() {} } },
+        : { ElMessage: { success: (message) => messages.push(message) } },
   );
   const actions = exports.useObjectWorkspaceObjectActions({
     spaceId: ref("42"),
@@ -112,6 +136,11 @@ test("import action passes the active space id and refreshes after success", asy
   await actions.importOntologyObjects(file);
   assert.deepEqual(payload, { file, spaceId: 42 });
   assert.equal(refreshCount, 1);
+  const owl = new File(["<rdf:RDF/>"], "objects.owl");
+  await actions.importOntologyObjects(owl);
+  assert.equal(payload.file, owl);
+  assert.equal(refreshCount, 2);
+  assert.deepEqual(messages, ["导入成功", "OWL 导入成功"]);
   assert.equal(actions.objectCreateSubmitting.value, false);
 });
 

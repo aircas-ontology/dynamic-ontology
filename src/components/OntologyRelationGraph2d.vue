@@ -12,10 +12,15 @@
       @click.stop
       @contextmenu.prevent
     >
-      <button type="button" class="relation-graph-2d-context-menu__item" @click="handleEdit">
+      <button type="button" class="relation-graph-2d-context-menu__item" :disabled="writeDisabled" @click="handleEdit">
         <el-icon><Edit /></el-icon>编辑
       </button>
-      <button type="button" class="relation-graph-2d-context-menu__item relation-graph-2d-context-menu__item-danger" @click="handleDelete">
+      <button
+        type="button"
+        class="relation-graph-2d-context-menu__item relation-graph-2d-context-menu__item-danger"
+        :disabled="writeDisabled"
+        @click="handleDelete"
+      >
         <el-icon><Delete /></el-icon>删除
       </button>
     </div>
@@ -31,6 +36,7 @@ import { useDocumentTheme } from "@/composables/shared/useDocumentTheme";
 
 const props = withDefaults(
   defineProps<{
+    writeDisabled?: boolean;
     items?: OntologyRelationClass[];
     seedNames?: string[];
     categoryColors?: Record<string, string>;
@@ -266,5 +272,9 @@ watch(
 .relation-graph-2d-context-menu__item-danger:focus-visible {
   color: var(--aircas-color-danger);
   background: var(--aircas-color-effect-danger-fill);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 </style>

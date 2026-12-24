@@ -18,6 +18,7 @@ export type { GetOntologyAdminRolesData, GetOntologyAdminRolesParams } from "./a
 export type { GetOntologyAdminUserItem, GetOntologyAdminUsersData, GetOntologyAdminUsersParams } from "./apis/getOntologyAdminUsersType";
 export type { GetOntologyPermissionSpaceItem, GetOntologyPermissionSpacesData } from "./apis/getOntologyPermissionSpacesType";
 export type { GetOntologyPermissionSpaceUserItem, GetOntologyPermissionSpaceUsersData } from "./apis/getOntologyPermissionSpaceUsersType";
+export type { PutOntologyPermissionSpaceUserData, PutOntologyPermissionSpaceUserParams } from "./apis/putOntologyPermissionSpaceUserType";
 export type { DeleteOntologyAdminUserData } from "./apis/deleteOntologyAdminUserType";
 export type { PutOntologyAdminUserData, PutOntologyAdminUserParams } from "./apis/putOntologyAdminUserType";
 export type { PutOntologyAdminUserPasswordData, PutOntologyAdminUserPasswordParams } from "./apis/putOntologyAdminUserPasswordType";

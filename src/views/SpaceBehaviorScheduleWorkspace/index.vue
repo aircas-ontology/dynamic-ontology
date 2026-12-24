@@ -24,6 +24,7 @@
         class="aircas-button aircas-button--tone-primary"
         data-onboarding="schedule-create-open"
         :icon="Plus"
+        :disabled="writeDisabled"
         @click="openCreateScheduleDialog"
         >新建调度</el-button
       >
@@ -68,7 +69,7 @@
               :width="60"
               ariaLabel="调度启停状态"
               :loading="pendingScheduleStatusIds.includes(row.id)"
-              :disabled="(row.status !== 'START' && row.status !== 'STOP') || pendingScheduleStatusIds.includes(row.id)"
+              :disabled="writeDisabled || (row.status !== 'START' && row.status !== 'STOP') || pendingScheduleStatusIds.includes(row.id)"
               @change="toggleScheduleStatus(row)"
             />
             <span v-else>{{ row.status === "START" ? "启用" : row.status === "STOP" ? "停止" : row.status || "—" }}</span>
@@ -89,12 +90,18 @@
                 v-if="!browseOnly"
                 class="aircas-button aircas-button--tone-secondary"
                 size="small"
-                :disabled="createStatus === 'submitting'"
+                :disabled="writeDisabled || createStatus === 'submitting'"
                 @click="openEditScheduleDialog(row)"
                 >编辑</el-button
               >
               <el-button class="aircas-button aircas-button--tone-ghost" size="small" @click="openInvocationLogDialog(row)">调用日志</el-button>
-              <el-button v-if="!browseOnly" class="aircas-button aircas-button--tone-danger" type="danger" size="small" @click="openDeleteScheduleDialog(row)"
+              <el-button
+                v-if="!browseOnly"
+                class="aircas-button aircas-button--tone-danger"
+                type="danger"
+                size="small"
+                :disabled="writeDisabled"
+                @click="openDeleteScheduleDialog(row)"
                 >删除</el-button
               >
             </div>
@@ -152,6 +159,9 @@
 </template>
 
 <script setup lang="ts">
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess } from "@/utils/spacePermissions";
+
 import type { CreateBehaviorScheduleParams, ListBehaviorSchedulingParams, ScheduleBehaviorOption, ScheduleRuleDetailGroup } from "@/types";
 import { restoreRuleScheduleDetail } from "@/views/SpaceBehaviorScheduleWorkspace/utils/restoreRuleScheduleDetail";
 import { hydrateRuleDetailVariableNames } from "@/views/SpaceBehaviorScheduleWorkspace/utils/hydrateRuleDetailVariableNames";
@@ -742,6 +752,8 @@ async function confirmDeleteSchedule(): Promise<void> {
     if (requestId === scheduleDeleteRequest && deleteStatus.value === "success") deleteStatus.value = "idle";
   }
 }
+const loginPermissions = getLoginPermissions();
+const writeDisabled = computed(() => !resolveSpaceAccess(scheduleSpaceId.value, "SCHEDULE", loginPermissions).write);
 </script>
 
 <style scoped lang="scss">

@@ -1,3 +1,7 @@
+import * as Vue from "vue";
+import { parse, compileScript } from "@vue/compiler-sfc";
+import { transpileModule, ModuleKind } from "typescript";
+import * as fileNames from "../src/views/ObjectWorkspacePanel/utils/resolveExportOntologyFileName.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -52,8 +56,8 @@ test("object card and list export confirms before calling the ontology export ap
   const panelSource = readSource("../src/views/ObjectWorkspacePanel/index.vue");
   const dialogSource = readSource("../src/views/ObjectWorkspacePanel/components/OntologyObjectExportDialog.vue");
   assert.match(actionsSource, /function openOntologyObjectExportDialog/);
-  assert.match(actionsSource, /function confirmExportOntologyObject\(exportType: OntologyExportType\)/);
-  assert.match(actionsSource, /getExportOntologyInterface\(\{ uniqueIdentifier, exportType \}\)/);
+  assert.match(actionsSource, /function confirmExportOntologyObject\(exportType: OntologyExportType, format:/);
+  assert.match(actionsSource, /getExportOntologyInterface\(\{ uniqueIdentifier, exportType, format \}\)/);
   assert.match(actionsSource, /缺少对象标识，无法导出。/);
   assert.match(panelSource, /if \(action === "export" && item\) \{\s*openOntologyObjectExportDialog\(item\);\s*return;\s*\}/);
   assert.match(panelSource, /<OntologyObjectExportDialog/);
@@ -68,7 +72,7 @@ test("object card and list export confirms before calling the ontology export ap
   assert.match(dialogSource, /class="ontology-object-export-dialog__export-type"/);
   assert.match(dialogSource, /value="SCHEMA"/);
   assert.match(dialogSource, /value="INSTANCE"/);
-  assert.match(dialogSource, /emit\('confirm', exportType\)/);
+  assert.match(dialogSource, /emit\('confirm', exportType, format\)/);
   assert.doesNotMatch(dialogSource, /schema 与实例数据/);
   assert.match(dialogSource, />导出<\/el-button>/);
 });
@@ -79,7 +83,7 @@ test("batch object export opens the shared type dialog and passes the selected e
   const dialogSource = readSource("../src/views/ObjectWorkspacePanel/components/OntologyObjectExportDialog.vue");
   assert.match(actionsSource, /function openBatchOntologyObjectExportDialog\(identifiers: string\[\]\)/);
   assert.match(actionsSource, /pendingBatchExportIds/);
-  assert.match(actionsSource, /getExportOntologyInterface\(\{ uniqueIdentifier, exportType \}\)/);
+  assert.match(actionsSource, /getExportOntologyInterface\(\{ uniqueIdentifier, exportType, format \}\)/);
   assert.doesNotMatch(actionsSource, /exportType:\s*"SCHEMA"/);
   assert.match(actionsSource, /批量导出文件已生成|导出文件已生成/);
   assert.match(panelSource, /@batch-export="exportSelectedObjects"/);
@@ -139,4 +143,77 @@ test("ontology export file name prefers content disposition and falls back by co
     }),
     "ship",
   );
+});
+
+/**
+ * @description 以替代依赖运行导出弹窗和业务模块。
+ * @param {string} source 模块源码。
+ * @param {Record<string,unknown>} modules 测试依赖。
+ * @returns {Record<string,unknown>} 模块导出。
+ */
+function compileExportModule(source, modules) {
+  const exports = {};
+  new Function("require", "exports", transpileModule(source, { compilerOptions: { module: ModuleKind.CommonJS } }).outputText)((id) => modules[id], exports);
+  return exports;
+}
+
+test("export dialog defaults to JSON and resets OWL on reopening", async () => {
+  const visible = Vue.ref(true);
+  const { descriptor } = parse(readSource("../src/views/ObjectWorkspacePanel/components/OntologyObjectExportDialog.vue"));
+  const code = compileScript(descriptor, { id: "export-dialog" }).content;
+  const component = compileExportModule(code, { vue: { ...Vue, useModel: () => visible } }).default;
+  const scope = Vue.effectScope();
+  try {
+    const state = scope.run(() => component.setup({}, { emit: () => {}, expose: () => {} }));
+    assert.equal(state.format?.value, "JSON");
+    state.setOntologyExportFormat("OWL");
+    state.setOntologyExportFormat("invalid");
+    assert.equal(state.format.value, "OWL");
+    visible.value = false;
+    await Vue.nextTick();
+    visible.value = true;
+    await Vue.nextTick();
+    assert.equal(state.format.value, "JSON");
+  } finally {
+    scope.stop();
+  }
+});
+
+test("single and batch export forward format, prevent duplicates and allow retry", async () => {
+  const requests = [],
+    downloads = [];
+  const modules = {
+    vue: Vue,
+    "element-plus": { ElMessage: { success: () => {} } },
+    "@/apis": {
+      getExportOntologyInterface: async (params) => {
+        requests.push(params);
+        if (requests.length === 2) throw new Error("retry");
+        return { contentDisposition: "", contentType: "application/octet-stream", blob: new Blob() };
+      },
+    },
+    "../utils/downloadOntologyFile": { downloadOntologyFile: (name) => downloads.push(name) },
+    "../utils/resolveExportOntologyFileName": fileNames,
+  };
+  const actions = compileExportModule(
+    readSource("../src/views/ObjectWorkspacePanel/composables/useObjectWorkspaceObjectActions.ts"),
+    modules,
+  ).useObjectWorkspaceObjectActions({});
+  actions.openOntologyObjectExportDialog({ id: "a", apiName: "ship" });
+  const first = actions.confirmExportOntologyObject("INSTANCE", "JSON");
+  await actions.confirmExportOntologyObject("INSTANCE", "OWL");
+  await first;
+  assert.deepEqual(requests, [{ uniqueIdentifier: "a", exportType: "INSTANCE", format: "JSON" }]);
+  actions.openBatchOntologyObjectExportDialog(["a", "b"]);
+  await actions.confirmExportOntologyObject("SCHEMA", "OWL");
+  assert.equal(actions.objectExportError.value, "retry");
+  assert.equal(actions.objectExporting.value, false);
+  assert.equal(actions.objectExportVisible.value, true);
+  await actions.confirmExportOntologyObject("SCHEMA", "OWL");
+  assert.deepEqual(requests.slice(1), Array(2).fill({ uniqueIdentifier: "a,b", exportType: "SCHEMA", format: "OWL" }));
+  assert.deepEqual(downloads, ["ship.json", "ontology-batch.owl"]);
+  assert.equal(actions.objectExportVisible.value, false);
+  const input = { format: "OWL", apiName: "ship", uniqueIdentifier: "a", contentType: "application/zip", contentDisposition: "" };
+  assert.equal(fileNames.resolveExportOntologyFileName(input), "ship.zip");
+  assert.equal(fileNames.resolveExportOntologyFileName({ ...input, contentDisposition: 'attachment; filename="server.rdf"' }), "server.rdf");
 });

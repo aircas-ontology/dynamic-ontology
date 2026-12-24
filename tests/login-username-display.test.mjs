@@ -7,7 +7,7 @@ import * as Vue from "vue";
 import * as icons from "@element-plus/icons-vue";
 import { renderToString } from "vue/server-renderer";
 
-import { clearLoginToken, getLoginUsername, saveLoginUsername } from "../src/utils/authToken.ts";
+import { clearLoginToken, getLoginUsername, saveLoginUsername, getLoginPermissions, saveLoginPermissions } from "../src/utils/authToken.ts";
 
 /**
  * @description 创建内存会话存储，供登录用户名读写。
@@ -65,9 +65,10 @@ async function renderWithLoginUsername(username, renderDisplay) {
  * @description 读取并编译 Vue 单文件组件，供 Node 测试渲染。
  * @param {string} file 相对仓库根目录的组件路径。
  * @param {string} compileId 编译标识。
+ * @param {object} [runtime] 测试使用的 Vue 运行时。
  * @returns {{ descriptor: object, component: object }} 描述符与组件导出。
  */
-function loadVueComponent(file, compileId) {
+function loadVueComponent(file, compileId, runtime = Vue) {
   const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
   const { descriptor } = parse(source);
   const compiled = compileScript(descriptor, { id: compileId, inlineTemplate: true });
@@ -75,7 +76,7 @@ function loadVueComponent(file, compileId) {
   const exports = {};
 
   new Function("require", "exports", outputText)((id) => {
-    if (id === "vue") return Vue;
+    if (id === "vue") return runtime;
     if (id === "vue-router") {
       return {
         useRoute: () => ({ name: "OntologySpaceManagement" }),
@@ -93,7 +94,7 @@ function loadVueComponent(file, compileId) {
     }
     if (id === "@/router/authGuard") return { LOGIN_ROUTE_NAME: "Login" };
     if (id === "@/utils/authToken") {
-      return { clearLoginToken, getLoginUsername };
+      return { clearLoginToken, getLoginUsername, getLoginPermissions };
     }
     throw new Error(`Unexpected import: ${id}`);
   }, exports);
@@ -167,4 +168,39 @@ test("welcome panel falls back to 访客 when the session has no username", asyn
   const html = await renderWithLoginUsername(null, renderWelcomePanel);
   assert.match(html, /欢迎回来/);
   assert.match(html, />访客</);
+});
+
+test("header avatar persists across renders and clears with the session", async () => {
+  await renderWithLoginUsername("operator-a", async () => {
+    saveLoginPermissions({ picture: "https://example.com/avatar.png" });
+    for (let i = 0; i < 2; i++) {
+      const html = await renderHeaderBar();
+      assert.match(html, /<img[^>]*src="https:\/\/example\.com\/avatar\.png"/);
+      assert.match(html, /operator-a/);
+    }
+    clearLoginToken();
+    assert.equal(getLoginPermissions().picture, undefined);
+    assert.doesNotMatch(await renderHeaderBar(), /<img/);
+  });
+});
+
+test("header avatar uses the original icon for empty or invalid pictures and image errors", async () => {
+  await renderWithLoginUsername("operator-a", async () => {
+    const { component } = loadVueComponent("src/layout/components/HeaderBar.vue", "header-avatar", { ...Vue, resolveComponent: (name) => ({ name }) });
+    for (const picture of [" /avatar.jpg ", null, 42, "   ", undefined]) {
+      saveLoginPermissions({ picture });
+      const render = component.setup({}, { expose: () => {} });
+      /**
+       * @description 读取用户菜单按钮中的头像节点。
+       * @returns {import("vue").VNode} 当前头像或回退图标。
+       */
+      const getAvatarNode = () => render({}, []).children.at(-1).children.at(-1).children.default()[0].children[0];
+      if (picture === " /avatar.jpg ") {
+        assert.equal(getAvatarNode().type, "img");
+        assert.equal(getAvatarNode().props.src, "/avatar.jpg");
+        getAvatarNode().props.onError();
+      }
+      assert.equal(getAvatarNode().type.name, "el-icon");
+    }
+  });
 });

@@ -1,3 +1,4 @@
+import type { LoginData } from "@/types";
 import { getStorage, removeStorage, setStorage, StorageError } from "./storage.ts";
 
 /** 登录令牌在会话存储中的键名。 */
@@ -6,6 +7,7 @@ export const LOGIN_TOKEN_STORAGE_KEY = "ontology-login-token";
 /** 当前登录用户名在会话存储中的键名。 */
 export const LOGIN_USERNAME_STORAGE_KEY = "ontology-login-username";
 
+const PERMISSIONS_KEY = "ontology-login-permissions";
 const BEARER_PREFIX = "Bearer ";
 
 /**
@@ -49,7 +51,9 @@ function normalizeBearerToken(rawToken: string): string {
 export function saveLoginToken(rawToken: string, storage?: Storage): void {
   const targetStorage = resolveSessionStorage(storage);
   if (!targetStorage) throw new StorageError("set");
-  setStorage(LOGIN_TOKEN_STORAGE_KEY, normalizeBearerToken(rawToken), targetStorage);
+  const token = normalizeBearerToken(rawToken);
+  removeStorage(PERMISSIONS_KEY, targetStorage);
+  setStorage(LOGIN_TOKEN_STORAGE_KEY, token, targetStorage);
 }
 
 /**
@@ -125,7 +129,7 @@ export function getLoginUsername(storage?: Storage): string | null {
 }
 
 /**
- * @description 清除登录令牌与用户名（登出或 401 时调用）；无可用存储时视为已清除。
+ * @description 清除登录令牌、用户名、头像与权限（登出或 401 时调用）；无可用存储时视为已清除。
  * @param storage 可选存储适配器。
  */
 export function clearLoginToken(storage?: Storage): void {
@@ -133,4 +137,67 @@ export function clearLoginToken(storage?: Storage): void {
   if (!targetStorage) return;
   removeStorage(LOGIN_TOKEN_STORAGE_KEY, targetStorage);
   removeStorage(LOGIN_USERNAME_STORAGE_KEY, targetStorage);
+  removeStorage(PERMISSIONS_KEY, targetStorage);
+}
+
+/**
+ * @description 只保留有效的头像地址、登录角色和空间授权字段。
+ * @param value 登录响应或会话数据。
+ * @returns 可用于界面判断的权限。
+ */
+function normalizeLoginPermissions(value: unknown): LoginData {
+  if (!value || typeof value !== "object") return {};
+  const picture = "picture" in value && typeof value.picture === "string" ? value.picture.trim() : "";
+  const role = "role" in value && typeof value.role === "string" ? value.role : undefined;
+  const spacePermissions: NonNullable<LoginData["spacePermissions"]> = [];
+  if ("spacePermissions" in value && Array.isArray(value.spacePermissions)) {
+    const entries: unknown[] = value.spacePermissions;
+    for (const entry of entries) {
+      if (
+        !entry ||
+        typeof entry !== "object" ||
+        !("spaceId" in entry) ||
+        typeof entry.spaceId !== "number" ||
+        !Number.isSafeInteger(entry.spaceId) ||
+        entry.spaceId <= 0
+      )
+        continue;
+      spacePermissions.push({
+        spaceId: entry.spaceId,
+        role: "role" in entry && typeof entry.role === "string" ? entry.role : undefined,
+        permissions:
+          "permissions" in entry && Array.isArray(entry.permissions)
+            ? entry.permissions.filter((code: unknown): code is string => typeof code === "string")
+            : [],
+      });
+    }
+  }
+  return { role, spacePermissions, ...(picture ? { picture } : {}) };
+}
+
+/**
+ * @description 以本次登录的头像和授权替换旧会话数据。
+ * @param data 登录结果。
+ * @param storage 可选会话存储。
+ */
+export function saveLoginPermissions(data: LoginData, storage?: Storage): void {
+  const target = resolveSessionStorage(storage);
+  if (!target) throw new StorageError("set");
+  setStorage(PERMISSIONS_KEY, normalizeLoginPermissions(data), target);
+}
+
+/**
+ * @description 读取会话授权，存储缺失或损坏时不授予权限。
+ * @param storage 可选会话存储。
+ * @returns 经校验的头像与登录授权。
+ */
+export function getLoginPermissions(storage?: Storage): LoginData {
+  const target = resolveSessionStorage(storage);
+  if (!target) return {};
+  try {
+    return normalizeLoginPermissions(getStorage(PERMISSIONS_KEY, undefined, target));
+  } catch (error) {
+    if (!(error instanceof StorageError)) throw error;
+    return {};
+  }
 }

@@ -7,6 +7,7 @@
     </div>
     <div v-else class="object-workspace-panel__layout">
       <ConceptHierarchyTree
+        :write-disabled="writeDisabled"
         :browse-only="browseOnly"
         :tree="workspaceTree"
         :objects="inheritanceObjects"
@@ -21,6 +22,7 @@
         @delete="openCategoryDeleteDialog"
       />
       <OntologyObjectList
+        :write-disabled="writeDisabled"
         :browse-only="browseOnly"
         :sections="workspaceSections"
         :view-mode="viewMode"
@@ -96,6 +98,9 @@
 </template>
 
 <script setup lang="ts">
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess } from "@/utils/spacePermissions";
+
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -291,6 +296,8 @@ function handleAction(action: string, item?: OntologyObjectItem) {
   const labels: Record<string, string> = { create: "新建", edit: "编辑", export: "导出", delete: "删除" };
   ElMessage.info(`${subject}${labels[action] ?? "操作"}功能尚未接入。`);
 }
+const loginPermissions = getLoginPermissions();
+const writeDisabled = computed(() => !resolveSpaceAccess(spaceId.value, "OBJECT", loginPermissions).write);
 </script>
 
 <style scoped lang="scss">

@@ -7,12 +7,15 @@
       type="primary"
       plain
       size="small"
+      :disabled="!access.read"
       :icon="Right"
       @click="$emit('action', 'enter', space)"
     >
       进入
     </el-button>
-    <el-button v-if="!browseOnly" type="primary" plain size="small" :icon="Edit" @click="$emit('action', 'edit', space)"> 编辑 </el-button>
+    <el-button v-if="!browseOnly" type="primary" plain size="small" :disabled="!access.write" :icon="Edit" @click="$emit('action', 'edit', space)">
+      编辑
+    </el-button>
     <el-dropdown v-if="!browseOnly" trigger="click" @command="command">
       <el-button type="primary" plain size="small">
         更多
@@ -24,16 +27,22 @@
         <el-dropdown-menu>
           <el-dropdown-item command="conceptual-model">概念构建</el-dropdown-item>
           <el-dropdown-item command="export">导出</el-dropdown-item>
-          <el-dropdown-item command="delete" divided>删除</el-dropdown-item>
+          <el-dropdown-item command="delete" :disabled="!access.write" divided>删除</el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
   </div>
 </template>
 <script setup lang="ts">
+import { computed } from "vue";
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess } from "@/utils/spacePermissions";
+
 import { ArrowDown, Edit, Right } from "@element-plus/icons-vue";
 import type { OntologySpaceAction, OntologySpaceItem } from "@/types";
 const props = defineProps<{ space: OntologySpaceItem; browseOnly?: boolean; gradient?: boolean }>();
+const login = getLoginPermissions();
+const access = computed(() => resolveSpaceAccess(props.space.id, "SPACE", login));
 const emit = defineEmits<{ action: [action: OntologySpaceAction, space: OntologySpaceItem] }>();
 /**
  * @description 将下拉命令转成空间运维动作。

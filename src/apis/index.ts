@@ -47,7 +47,11 @@ import {
   putOntologyAdminUserInterface,
   putOntologyAdminUserPasswordInterface,
 } from "./ontologyAdminUserApi";
-import { getOntologyPermissionSpaceUsersInterface, getOntologyPermissionSpacesInterface } from "./ontologyPermissionApi";
+import {
+  getOntologyPermissionSpaceUsersInterface,
+  getOntologyPermissionSpacesInterface,
+  putOntologyPermissionSpaceUserInterface,
+} from "./ontologyPermissionApi";
 import { getExampleInterface } from "./exampleApi";
 import {
   deleteFunctionRateLimitTemplateInterface,
@@ -297,6 +301,7 @@ export {
   putOntologyAdminUserPasswordInterface,
   getOntologyPermissionSpaceUsersInterface,
   getOntologyPermissionSpacesInterface,
+  putOntologyPermissionSpaceUserInterface,
   putOntologyAdminRoleInterface,
   deleteMetadataSchemaInterface,
   getMetadataSchemaInterface,

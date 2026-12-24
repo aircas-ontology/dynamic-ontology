@@ -12,7 +12,7 @@
       ></template>
     </el-input>
     <div v-if="mode === 'concept' && tree.length === 0" class="concept-hierarchy__empty">
-      <el-button v-if="!browseOnly" type="primary" data-onboarding="object-tree-create" @click="emit('create')">添加分类树</el-button>
+      <el-button v-if="!browseOnly" type="primary" data-onboarding="object-tree-create" :disabled="writeDisabled" @click="emit('create')">添加分类树</el-button>
     </div>
     <div v-else-if="mode === 'inheritance' && objects.length === 0" class="concept-hierarchy__empty">暂无对象继承关系</div>
     <el-tree
@@ -35,7 +35,13 @@
           <span class="concept-hierarchy__object-name" :title="data.label">{{ data.label }}</span>
           <span v-if="!browseOnly && mode === 'inheritance'" class="concept-hierarchy__create-child-wrap" @click.stop>
             <el-tooltip content="新建继承对象" placement="top" :show-after="200">
-              <button type="button" class="concept-hierarchy__create-child" aria-label="新建继承对象" @click="openInheritedObjectDialog(data)">
+              <button
+                type="button"
+                class="concept-hierarchy__create-child"
+                aria-label="新建继承对象"
+                :disabled="writeDisabled"
+                @click="openInheritedObjectDialog(data)"
+              >
                 <el-icon><Plus /></el-icon>
               </button>
             </el-tooltip>
@@ -59,6 +65,7 @@
                   class="concept-hierarchy__create-child"
                   data-onboarding="object-tree-create"
                   aria-label="新建子分类"
+                  :disabled="writeDisabled"
                   @click="openChildCategoryDialog(data)"
                 >
                   <el-icon><Plus /></el-icon>
@@ -69,6 +76,7 @@
                   type="button"
                   class="concept-hierarchy__action concept-hierarchy__action--edit"
                   aria-label="修改分类名称"
+                  :disabled="writeDisabled"
                   @click="openRenameCategoryDialog(data)"
                 >
                   <el-icon><Edit /></el-icon>
@@ -79,6 +87,7 @@
                   type="button"
                   class="concept-hierarchy__action concept-hierarchy__action--danger"
                   aria-label="删除分类"
+                  :disabled="writeDisabled"
                   @click="openDeleteCategoryDialog(data)"
                 >
                   <el-icon><Delete /></el-icon>
@@ -126,6 +135,7 @@ interface ConceptObjectTreeNode {
 type ConceptTreeNode = ConceptCategoryTreeNode | ConceptObjectTreeNode | InheritanceSpaceTreeNode;
 
 const props = defineProps<{
+  writeDisabled?: boolean;
   browseOnly?: boolean;
   tree: OntologyConceptNode[];
   selectedNodeId: string;
@@ -561,5 +571,9 @@ function openDeleteCategoryDialog(value: unknown) {
 
 .concept-hierarchy__node > .el-icon {
   color: var(--aircas-color-text-secondary);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 </style>

@@ -20,6 +20,7 @@
     <div v-else class="space-management-detail__layout">
       <WorkspaceTypeTabs
         v-if="!isWorkflowPage"
+        :disabled-tabs="disabledTabs"
         :active-tab="activeTab"
         :available-tabs="availableTabs"
         :counts="spaceOverviewCounts"
@@ -33,7 +34,8 @@
         </template>
       </WorkspaceTypeTabs>
       <div class="space-management-detail__content">
-        <router-view />
+        <el-empty v-if="!isWorkflowPage && disabledTabs.includes(activeTab)" description="暂无该资源的查看权限" />
+        <router-view v-else />
       </div>
     </div>
     <OnboardingGuideOverlay v-model="guideVisible" :steps="onboardingGuideSteps" :start-id="guideStartId" />
@@ -41,6 +43,9 @@
 </template>
 
 <script setup lang="ts">
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess, workspaceResources } from "@/utils/spacePermissions";
+
 import { computed, provide } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Connection, QuestionFilled } from "@element-plus/icons-vue";
@@ -59,6 +64,8 @@ const router = useRouter();
 const route = useRoute();
 const isEmbedded = computed(() => typeof route.query.userName === "string" && route.query.userName.trim().length > 0);
 const { status, error, space, spaceId, activeTab, availableTabs, load } = useSpaceWorkspace();
+const loginPermissions = getLoginPermissions();
+const disabledTabs = computed(() => availableTabs.value.filter((tab) => !resolveSpaceAccess(spaceId.value, workspaceResources[tab], loginPermissions).read));
 // 空间统计由布局层加载一次，供 tab 菜单后缀使用。
 const spaceOverview = useSpaceOverview(spaceId);
 const spaceOverviewCounts = computed(() => spaceOverview.data.value?.counts);

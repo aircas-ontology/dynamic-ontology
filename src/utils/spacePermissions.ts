@@ -1,0 +1,53 @@
+import type { LoginData, ManagementWorkspaceTab } from "@/types";
+
+type Resource = "SPACE" | "OBJECT" | "RELATION" | "FUNCTION" | "ACTION" | "SCHEDULE";
+export const workspaceResources: Record<ManagementWorkspaceTab, Resource> = {
+  object: "OBJECT",
+  relation: "RELATION",
+  "function-operator": "FUNCTION",
+  behavior: "ACTION",
+  "behavior-schedule": "SCHEDULE",
+};
+
+/**
+ * @description 平台管理员或至少管理一个空间的用户可见用户权限菜单。
+ * @param login 当前会话权限。
+ * @returns 是否展示用户权限菜单。
+ */
+export function canShowUserPermissionMenu(login: LoginData): boolean {
+  return login.role === "PLATFORM_ADMIN" || login.spacePermissions?.some((entry) => entry.role === "SPACE_ADMIN") === true;
+}
+
+/**
+ * @description 匹配当前空间的授权记录并判断平台或空间管理员身份。
+ * @param spaceId 空间标识。
+ * @param login 当前会话权限。
+ * @returns 空间授权和管理员标记。
+ */
+export function resolveSpaceMembership(spaceId: string | number, login: LoginData) {
+  const entry = login.spacePermissions?.find((item) => String(item.spaceId) === String(spaceId));
+  return { entry, isAdmin: login.role === "PLATFORM_ADMIN" || entry?.role === "SPACE_ADMIN" };
+}
+
+/**
+ * @description 按管理员身份展示用户类型，普通用户的写权限不影响身份。
+ * @param spaceId 列表行的空间标识。
+ * @param login 当前会话权限。
+ * @returns 当前用户在该空间的身份名称。
+ */
+export function resolveSpaceUserType(spaceId: string | number, login: LoginData) {
+  return resolveSpaceMembership(spaceId, login).isAdmin ? "管理员" : "普通用户";
+}
+
+/**
+ * @description 按当前空间判断资源访问，写权限同时允许查看。
+ * @param spaceId 路由或列表空间标识。
+ * @param resource 资源类型。
+ * @param login 当前会话权限。
+ * @returns 查看和修改能力。
+ */
+export function resolveSpaceAccess(spaceId: string | number, resource: Resource, login: LoginData) {
+  const { entry, isAdmin } = resolveSpaceMembership(spaceId, login);
+  const write = isAdmin || !!entry?.permissions?.includes(resource + "_WRITE");
+  return { read: write || !!entry?.permissions?.includes(resource + "_READ"), write };
+}

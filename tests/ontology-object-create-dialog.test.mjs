@@ -1,3 +1,4 @@
+import ts from "typescript";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -76,4 +77,46 @@ test("clicking a tree object node locates the object in the list instead of navi
   assert.doesNotMatch(panelSource, /function openObjectDetailFromTree/);
   assert.doesNotMatch(panelSource, /缺少对象唯一标识，无法进入对象详情/);
   assert.match(panelSource, /name: "OntologyObjectDetail", params: \{ objectId: item\.id \}/);
+});
+
+test("template menu downloads only the selected local JSON or OWL resource", () => {
+  const source = readSource("../src/views/ObjectWorkspacePanel/components/OntologyObjectCreateDialog.vue");
+  assert.match(source, /<el-dropdown\s[^>]*trigger="click"[^>]*@command="downloadTemplate"/);
+  assert.match(source, /<el-dropdown-item command="json">JSON<\/el-dropdown-item>/);
+  assert.match(source, /<el-dropdown-item command="owl">OWL<\/el-dropdown-item>/);
+  const body = source.match(/function downloadTemplate\([\s\S]*?\n\}/)[0];
+  const assets = {};
+  for (const [, name, path] of source.matchAll(/import (\w+) from "@\/assets\/(pages\/ontologyObjectCreate\/[^"]+)\?url";/g)) {
+    assets[name] = new URL("../src/assets/" + path, import.meta.url);
+  }
+  const downloads = [];
+  const document = {
+    createElement: () => {
+      const link = { click: () => downloads.push([link.download, link.href]) };
+      return link;
+    },
+  };
+  const props = { submitting: false };
+  const select = new Function(
+    "document",
+    "props",
+    ...Object.keys(assets),
+    ts.transpile(body, { target: ts.ScriptTarget.ES2022 }) + "\nreturn downloadTemplate;",
+  )(document, props, ...Object.values(assets));
+  select(undefined);
+  select("xml");
+  props.submitting = true;
+  select("owl");
+  assert.deepEqual(downloads, []);
+  props.submitting = false;
+  for (const format of ["json", "owl"]) {
+    select(format);
+    const [name, url] = downloads.at(-1);
+    assert.equal(name, "create_ontology_template." + format);
+    const content = readFileSync(url, "utf8");
+    assert.equal(content, readSource("../src/assets/pages/ontologyObjectCreate/ontologyImportTemplate." + format));
+    if (format === "json") JSON.parse(content);
+    else assert.match(content, /<rdf:RDF/);
+  }
+  assert.equal(downloads.length, 2);
 });

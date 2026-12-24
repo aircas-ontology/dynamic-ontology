@@ -1,12 +1,14 @@
 /** 对象导出类型。SCHEMA 表示仅结构，INSTANCE 表示含实例数据。 */
 export type OntologyExportType = "SCHEMA" | "INSTANCE";
 
-/** 导出单个对象的查询参数。 */
+/** 导出一个或多个对象的查询参数。 */
 export interface ExportOntologyParams {
-  /** 对象唯一标识，必填。文档未提供字段说明。 */
+  /** 对象唯一标识，多个用英文逗号分隔。 */
   uniqueIdentifier: string;
   /** 导出类型，必填。SCHEMA 表示仅结构，INSTANCE 表示含实例数据。 */
   exportType: OntologyExportType;
+  /** 文件格式，弹窗默认选择 JSON。 */
+  format: "JSON" | "OWL";
 }
 
 /** 导出接口的文件响应。在线文档未声明 JSON 结构，成功结果按文件字节读取。 */

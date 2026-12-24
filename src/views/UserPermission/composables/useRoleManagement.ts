@@ -24,7 +24,7 @@ import { hasUserManagementRoleAssignment } from "../utils/userManagementMockStor
 
 /** 角色管理可注入的列表与命令实现，便于测试替换。 */
 export interface UseRoleManagementOptions {
-  listRoles?: (roleType?: OntologyAdminRoleType) => Promise<UserPermissionRoleItem[]>;
+  listRoles?: (roleType?: OntologyAdminRoleType, roleName?: string) => Promise<UserPermissionRoleItem[]>;
   createRole?: (displayName: string, permissions: UserPermissionResourceAccess, roleCode: string) => Promise<UserPermissionRoleItem>;
   updateAccess?: (roleId: string, resourceKey: UserPermissionResourceKey, accessLevel: UserPermissionAccessLevel) => UserPermissionRoleItem;
   updateRole?: (roleId: string, displayName: string, permissions: UserPermissionResourceAccess) => Promise<UserPermissionRoleItem>;
@@ -34,10 +34,12 @@ export interface UseRoleManagementOptions {
 
 /**
  * @description 通过后台接口读取角色列表，并映射为页面模型。
+ * @param roleType 可选角色类型。
+ * @param roleName 已去除首尾空格的角色名称。
  * @returns 当前角色列表。
  */
-async function listMockRoleManagementRoles(roleType?: OntologyAdminRoleType): Promise<UserPermissionRoleItem[]> {
-  const response = await getOntologyAdminRolesInterface(roleType ? { roleType } : {});
+async function listMockRoleManagementRoles(roleType?: OntologyAdminRoleType, roleName?: string): Promise<UserPermissionRoleItem[]> {
+  const response = await getOntologyAdminRolesInterface({ ...(roleType ? { roleType } : {}), ...(roleName ? { roleName } : {}) });
   return response.data
     .slice()
     .sort((left, right) => left.id - right.id)
@@ -122,7 +124,7 @@ export function useRoleManagement(options: UseRoleManagementOptions = {}) {
   const deleteError = ref("");
   let disposed = false;
   let listPending: Promise<void> | null = null;
-  let pendingRoleType: OntologyAdminRoleType | undefined;
+  let currentRoleName = "";
   let currentRoleType: OntologyAdminRoleType | undefined;
   let listRequestId = 0;
 
@@ -132,20 +134,23 @@ export function useRoleManagement(options: UseRoleManagementOptions = {}) {
 
   /**
    * @description 加载角色列表；进行中的重复调用复用同一请求。
+   * @param roleType 可选角色类型。
+   * @param roleName 角色名称，空字符串表示不限名称。
    * @returns 列表加载完成后结束。
    */
-  async function loadRoleManagementRoles(roleType?: OntologyAdminRoleType): Promise<void> {
+  async function loadRoleManagementRoles(roleType?: OntologyAdminRoleType, roleName = ""): Promise<void> {
+    const name = roleName.trim();
+    if (listPending && currentRoleType === roleType && currentRoleName === name) return listPending;
     currentRoleType = roleType;
-    if (listPending && pendingRoleType === roleType) return listPending;
+    currentRoleName = name;
 
     const requestId = ++listRequestId;
-    pendingRoleType = roleType;
     listStatus.value = "loading";
     listError.value = "";
 
     listPending = (async () => {
       try {
-        const nextRoles = await listRoles(roleType);
+        const nextRoles = await listRoles(roleType, name || undefined);
         if (disposed || requestId !== listRequestId) return;
         roles.value = nextRoles;
         listStatus.value = nextRoles.length > 0 ? "success" : "empty";
@@ -157,7 +162,6 @@ export function useRoleManagement(options: UseRoleManagementOptions = {}) {
       } finally {
         if (requestId === listRequestId) {
           listPending = null;
-          pendingRoleType = undefined;
         }
       }
     })();
@@ -195,7 +199,7 @@ export function useRoleManagement(options: UseRoleManagementOptions = {}) {
     try {
       await createRole(displayName.trim(), permissions, roleCode.trim());
       if (disposed) return false;
-      await loadRoleManagementRoles(currentRoleType);
+      await loadRoleManagementRoles(currentRoleType, currentRoleName);
       if (disposed) return false;
       createStatus.value = "success";
       return true;
@@ -258,7 +262,7 @@ export function useRoleManagement(options: UseRoleManagementOptions = {}) {
     try {
       await updateRole(roleId, displayName.trim(), permissions);
       if (disposed) return false;
-      await loadRoleManagementRoles(currentRoleType);
+      await loadRoleManagementRoles(currentRoleType, currentRoleName);
       if (disposed) return false;
       editStatus.value = "success";
       return true;
@@ -301,7 +305,7 @@ export function useRoleManagement(options: UseRoleManagementOptions = {}) {
     try {
       await deleteRole(roleId);
       if (disposed) return false;
-      await loadRoleManagementRoles(currentRoleType);
+      await loadRoleManagementRoles(currentRoleType, currentRoleName);
       if (disposed) return false;
       deleteStatus.value = "success";
       return true;

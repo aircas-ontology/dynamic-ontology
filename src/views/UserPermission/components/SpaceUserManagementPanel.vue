@@ -40,19 +40,51 @@
                 ><template #default="{ row: user }">{{ user.roleName || "未绑定" }}</template></el-table-column
               ><el-table-column label="更新时间" width="180"
                 ><template #default="{ row: user }">{{ formatSpaceUserUpdateTime(user.updateTime) }}</template></el-table-column
+              ><el-table-column label="操作" width="80"
+                ><template #default="{ row: user }"
+                  ><el-button link type="primary" @click="openSpaceUserRoleDialog(row.spaceId, user)">编辑</el-button></template
+                ></el-table-column
               ></el-table
             >
           </div></template
         ></el-table-column
       >
     </el-table>
+    <el-dialog v-model="roleDialogVisible" title="编辑空间用户角色" width="420px" :close-on-click-modal="false">
+      <div v-if="roleDialogStatus === 'loading'" class="space-user-management-panel__dialog-state">正在加载角色…</div>
+      <div v-else-if="roleDialogStatus === 'error'" class="space-user-management-panel__dialog-state" role="alert">
+        {{ roleDialogError }}
+        <el-button link type="primary" @click="reloadSpaceUserRoles">重试</el-button>
+      </div>
+      <el-form v-else label-position="top">
+        <el-form-item label="用户">
+          <span>{{ editingSpaceUser?.username }}</span>
+        </el-form-item>
+        <el-form-item label="角色">
+          <el-select v-model="selectedRoleCode" :placeholder="rolePlaceholder" :disabled="roleSubmitting || !roleOptions.length" style="width: 100%">
+            <el-option v-for="role in roleOptions" :key="role.id" :label="role.roleName" :value="role.roleCode" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <p v-if="roleDialogError && roleDialogStatus === 'success'" class="space-user-management-panel__dialog-error" role="alert">{{ roleDialogError }}</p>
+      <template #footer>
+        <el-button :disabled="roleSubmitting" @click="roleDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="roleSubmitting" :disabled="!canSubmitRole" @click="submitSpaceUserRole">确定</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
-import { getOntologyPermissionSpaceUsersInterface, getOntologyPermissionSpacesInterface } from "@/apis";
-import type { GetOntologyPermissionSpaceItem, GetOntologyPermissionSpaceUserItem } from "@/types";
+import { computed, onMounted, reactive, ref } from "vue";
+import {
+  getOntologyAdminRolesInterface,
+  getOntologyPermissionSpaceUsersInterface,
+  getOntologyPermissionSpacesInterface,
+  putOntologyPermissionSpaceUserInterface,
+} from "@/apis";
+import type { GetOntologyPermissionSpaceItem, GetOntologyPermissionSpaceUserItem, OntologyAdminRoleVo } from "@/types";
+import { getLoginUsername } from "@/utils/authToken";
 import AircasLoading from "@/components/AircasLoading.vue";
 type LoadStatus = "loading" | "success" | "empty" | "error";
 interface SpaceUserState {
@@ -65,6 +97,24 @@ const spaces = ref<GetOntologyPermissionSpaceItem[]>([]);
 const spaceStatus = ref<LoadStatus>("loading");
 const spaceError = ref("");
 const userStates = reactive<Record<number, SpaceUserState>>({});
+type RoleDialogStatus = "loading" | "success" | "error";
+const roleDialogVisible = ref(false);
+const roleDialogStatus = ref<RoleDialogStatus>("success");
+const roleDialogError = ref("");
+const roleSubmitting = ref(false);
+const roleOptions = ref<OntologyAdminRoleVo[]>([]);
+const selectedRoleCode = ref("");
+const editingSpaceId = ref<number | null>(null);
+const editingSpaceUser = ref<GetOntologyPermissionSpaceUserItem | null>(null);
+const rolePlaceholder = computed(() => {
+  const name = editingSpaceUser.value?.roleName?.trim();
+  if (!roleOptions.value.length) return name ? name + "（暂无可选角色）" : "暂无可选角色";
+  return name ? name + "（请重新选择）" : "请选择角色";
+});
+const canSubmitRole = computed(
+  () => roleDialogStatus.value === "success" && !!selectedRoleCode.value && roleOptions.value.some((role) => role.roleCode === selectedRoleCode.value),
+);
+let roleRequestId = 0;
 onMounted(() => {
   void loadSpaces();
 });
@@ -82,7 +132,11 @@ async function loadSpaces(): Promise<void> {
     spaceError.value = cause instanceof Error ? cause.message : "空间列表加载失败";
   }
 }
-/** @description 加载指定空间用户权限列表。 */
+/**
+ * @description 加载空间成员，排除当前登录用户和无权限的用户后确定列表状态。
+ * @param spaceId 待查询的空间标识。
+ * @returns 空间用户列表加载结束。
+ */
 async function loadSpaceUsers(spaceId: number): Promise<void> {
   if (!userStates[spaceId]) {
     userStates[spaceId] = { status: "loading", users: [], error: "", requestId: 0 };
@@ -95,7 +149,10 @@ async function loadSpaceUsers(spaceId: number): Promise<void> {
   try {
     const response = await getOntologyPermissionSpaceUsersInterface(spaceId);
     if (requestId !== state.requestId) return;
-    state.users = response.data.filter((user) => Array.isArray(user.permissions) && user.permissions.length > 0);
+    const currentUsername = getLoginUsername();
+    state.users = response.data.filter(
+      (user) => Array.isArray(user.permissions) && user.permissions.length > 0 && (!currentUsername || user.username !== currentUsername),
+    );
     state.status = state.users.length ? "success" : "empty";
   } catch (cause) {
     if (requestId !== state.requestId) return;
@@ -118,6 +175,95 @@ function formatSpaceUserUpdateTime(value?: string): string {
   const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/.exec(value?.trim() ?? "");
   if (!match) return "";
   return `${match[1]} ${match[2]}-${match[3]}-${match[4] ?? "00"}`;
+}
+
+/**
+ * @description 打开角色编辑弹窗，按被编辑用户类型加载角色。
+ * @param spaceId 当前空间标识。
+ * @param user 待编辑用户行。
+ */
+function openSpaceUserRoleDialog(spaceId: number, user: unknown): void {
+  if (!isSpaceUserItem(user)) return;
+  editingSpaceId.value = spaceId;
+  editingSpaceUser.value = user;
+  roleDialogVisible.value = true;
+  void loadSpaceUserRoles();
+}
+
+/**
+ * @description 判断表格行是否为支持的空间用户。
+ * @param value 表格行。
+ * @returns 是否可以编辑其角色。
+ */
+function isSpaceUserItem(value: unknown): value is GetOntologyPermissionSpaceUserItem {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "userType" in value &&
+    (value.userType === "SYSTEM_USER" || value.userType === "OPENAPI_USER") &&
+    "userId" in value &&
+    typeof value.userId === "number" &&
+    "username" in value &&
+    typeof value.username === "string" &&
+    "permissions" in value &&
+    Array.isArray(value.permissions)
+  );
+}
+
+/**
+ * @description 仅加载同类型角色，按编码匹配，缺少编码时按角色 ID 回显。
+ * @returns 角色选项及回显处理结束。
+ */
+async function loadSpaceUserRoles(): Promise<void> {
+  const user = editingSpaceUser.value;
+  if (!user) return;
+  const roleType = user.userType === "OPENAPI_USER" ? "OPENAPI" : "USER";
+  const requestId = ++roleRequestId;
+  selectedRoleCode.value = "";
+  roleOptions.value = [];
+  roleDialogStatus.value = "loading";
+  roleDialogError.value = "";
+  try {
+    const response = await getOntologyAdminRolesInterface({ roleType });
+    if (requestId !== roleRequestId) return;
+    roleOptions.value = response.data.filter((role) => role.roleType === roleType && role.roleCode?.trim() && role.roleName?.trim());
+    const code = user.roleCode?.trim();
+    const match = roleOptions.value.find((role) => (code ? role.roleCode === code : role.id === user.roleId));
+    selectedRoleCode.value = match?.roleCode ?? "";
+    roleDialogStatus.value = "success";
+  } catch (cause) {
+    if (requestId !== roleRequestId) return;
+    roleOptions.value = [];
+    roleDialogStatus.value = "error";
+    roleDialogError.value = cause instanceof Error ? cause.message : "角色列表加载失败";
+  }
+}
+
+/** @description 重试空间用户角色列表请求。 */
+function reloadSpaceUserRoles(): void {
+  void loadSpaceUserRoles();
+}
+
+/**
+ * @description 仅提交可选角色并刷新当前空间用户列表。
+ * @returns 本次更新及刷新处理结束。
+ */
+async function submitSpaceUserRole(): Promise<void> {
+  if (roleSubmitting.value || editingSpaceId.value === null || !editingSpaceUser.value || !canSubmitRole.value) return;
+  roleSubmitting.value = true;
+  roleDialogError.value = "";
+  try {
+    const response = await putOntologyPermissionSpaceUserInterface(editingSpaceId.value, editingSpaceUser.value.userId, {
+      roleCode: selectedRoleCode.value,
+    });
+    if (response.code !== 200 && response.code !== 0) throw new Error(response.message || "空间用户角色更新失败");
+    roleDialogVisible.value = false;
+    await loadSpaceUsers(editingSpaceId.value);
+  } catch (cause) {
+    roleDialogError.value = cause instanceof Error ? cause.message : "空间用户角色更新失败";
+  } finally {
+    roleSubmitting.value = false;
+  }
 }
 
 /** @description 展开空间行时加载对应用户权限。 */
@@ -158,5 +304,20 @@ function handleExpandChange(row: GetOntologyPermissionSpaceItem): void {
   height: 28px;
   border-radius: 4px;
   object-fit: cover;
+}
+.space-user-management-panel__dialog-state,
+.space-user-management-panel__dialog-error {
+  color: var(--aircas-color-text-secondary);
+}
+.space-user-management-panel__dialog-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 80px;
+}
+.space-user-management-panel__dialog-error {
+  margin: 0 0 12px;
+  color: var(--aircas-color-danger);
 }
 </style>

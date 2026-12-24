@@ -48,12 +48,12 @@
 <script setup lang="ts">
 import { useRoute } from "vue-router";
 import { Box, Collection, Document, Expand, Files, Fold, Monitor, Search, User } from "@element-plus/icons-vue";
-import { getLoginUsername } from "@/utils/authToken";
-import { isUserPermissionAdmin } from "@/utils/userPermissionAdmin";
+import { getLoginPermissions } from "@/utils/authToken";
+import { canShowUserPermissionMenu } from "@/utils/spacePermissions";
 
 const collapsed = defineModel<boolean>("collapsed", { default: true });
 const route = useRoute();
-const showUserPermissionMenu = isUserPermissionAdmin(getLoginUsername());
+const showUserPermissionMenu = canShowUserPermissionMenu(getLoginPermissions());
 </script>
 
 <style scoped lang="scss">

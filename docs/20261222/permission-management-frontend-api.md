@@ -207,9 +207,10 @@ OpenAPI Key 请求不能调用上述管理类接口（403）。
 }
 ```
 
-### 3.3 用户列表：`GET /ontology/admin/users?keyword=`
+### 3.3 用户列表：`GET /ontology/admin/users?username=&userType=`
 
-`keyword` 可选，按用户名模糊匹配；按用户 ID 倒序返回。
+`username` 可选，按用户名模糊匹配；按用户 ID 倒序返回。
+`userType` 可选，可选值为OPENAPI_USER【openApi用户】SYSTEM_USER【界面用户】。
 
 响应 `data` 为用户数组：
 
@@ -476,9 +477,10 @@ OpenAPI Key 请求不能调用上述管理类接口（403）。
 - `requiredPermissionCodes` 逗号分隔，仅 `ACTION_WRITE` 有值（`OBJECT_WRITE,RELATION_WRITE`）；
 - 为 `null` 的字段不会返回。
 
-### 4.2 角色列表：`GET /ontology/admin/roles?roleType=`
+### 4.2 角色列表：`GET /ontology/admin/roles?roleType=&roleName=`
 
 `roleType` 可选：`USER` / `OPENAPI`，不传返回全部（含预置和自定义）。
+`roleName` 可选 角色名称，不传返回全部
 
 每个角色除了 `permissionCodes`，还返回 `permissions` 数组：**固定包含全部 12 个权限**，按 `sortOrder` 排好，每项带 `selected` 点亮状态。前端不需要再单独查权限列表接口，直接遍历角色的 `permissions` 渲染六组读写开关即可。
 

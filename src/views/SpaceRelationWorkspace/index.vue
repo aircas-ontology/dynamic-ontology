@@ -1,6 +1,7 @@
 <template>
   <div class="space-relation-workspace">
     <RelationCategoryPanel
+      :write-disabled="writeDisabled"
       :tree-data="categoryPanelTreeData"
       :selected-node-id="selectedRelationCategoryId"
       :relations="categoryPanelRelations"
@@ -47,7 +48,9 @@
             <el-radio-button :value="1">1跳</el-radio-button>
             <el-radio-button :value="2">2跳</el-radio-button>
           </el-radio-group>
-          <el-button v-if="!browseOnly" :icon="Plus" data-onboarding="relation-create-open" @click="openRelationCreate">添加</el-button>
+          <el-button v-if="!browseOnly" :icon="Plus" data-onboarding="relation-create-open" :disabled="writeDisabled" @click="openRelationCreate"
+            >添加</el-button
+          >
           <el-radio-group
             :model-value="relationViewMode"
             class="space-relation-workspace__view-switch"
@@ -96,6 +99,7 @@
         <RelationGraphView
           v-if="relationViewMode === 'graph'"
           :readonly="browseOnly"
+          :write-disabled="writeDisabled"
           layout-mode="network"
           :items="visibleSpaceRelations"
           :seed-names="graphSeedNames"
@@ -106,6 +110,7 @@
         <RelationGraph2dView
           v-else-if="relationViewMode === 'graph2d'"
           :readonly="browseOnly"
+          :write-disabled="writeDisabled"
           :items="visibleSpaceRelations"
           :seed-names="graphSeedNames"
           @edit="openRelationEdit"
@@ -129,8 +134,8 @@
                   <div class="space-relation-workspace__row-actions">
                     <el-button v-if="browseOnly" size="small" @click="openRelationDetail(asRelation(scope.row))">查看</el-button>
                     <template v-else>
-                      <el-button size="small" @click="openRelationEdit(asRelation(scope.row))">编辑</el-button>
-                      <el-button type="danger" size="small" @click="openRelationDelete(asRelation(scope.row))">删除</el-button>
+                      <el-button size="small" :disabled="writeDisabled" @click="openRelationEdit(asRelation(scope.row))">编辑</el-button>
+                      <el-button type="danger" size="small" :disabled="writeDisabled" @click="openRelationDelete(asRelation(scope.row))">删除</el-button>
                     </template>
                   </div>
                 </template>
@@ -181,6 +186,9 @@
 </template>
 
 <script setup lang="ts">
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess } from "@/utils/spacePermissions";
+
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -604,6 +612,8 @@ async function handleRelationDelete() {
     actionLoading.value = false;
   }
 }
+const loginPermissions = getLoginPermissions();
+const writeDisabled = computed(() => !resolveSpaceAccess(spaceId.value, "RELATION", loginPermissions).write);
 </script>
 
 <style scoped lang="scss">

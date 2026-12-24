@@ -15,7 +15,7 @@
         </el-select>
         <el-button @click="emit('query')">查询</el-button>
         <el-button @click="emit('reset')">重置</el-button>
-        <el-button :icon="Plus" data-onboarding="behavior-create-open" @click="emit('create')">新建行为</el-button>
+        <el-button :icon="Plus" data-onboarding="behavior-create-open" :disabled="writeDisabled" @click="emit('create')">新建行为</el-button>
       </div>
     </header>
 
@@ -55,7 +55,7 @@
           <template #default="{ row }">
             <div class="behavior-list-panel__row-actions">
               <el-button size="small" @click="emit('view', asBehavior(row))">查看</el-button>
-              <el-button size="small" @click="emit('edit', asBehavior(row))">编辑</el-button>
+              <el-button size="small" :disabled="writeDisabled" @click="emit('edit', asBehavior(row))">编辑</el-button>
               <el-button size="small" @click="emit('test', asBehavior(row))">测试</el-button>
               <el-dropdown trigger="click" @command="handleMoreCommand($event, asBehavior(row))">
                 <el-button size="small"
@@ -63,7 +63,7 @@
                 ></el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item command="status">状态管理</el-dropdown-item>
+                    <el-dropdown-item :disabled="writeDisabled" command="status">状态管理</el-dropdown-item>
                     <el-dropdown-item command="delete" :disabled="!canMutateBehavior(asBehavior(row))">删除</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -104,6 +104,7 @@ import {
 import { mapSpaceBehaviorItemToListStatus } from "@/utils/behaviorParameters/mapListOntologyActionRecord";
 
 const props = defineProps<{
+  writeDisabled?: boolean;
   categoryLabel: string;
   items: SpaceBehaviorItem[];
   total: number;
@@ -181,12 +182,12 @@ function statusTagType(status: SpaceBehaviorStatus): "success" | "warning" {
 }
 
 /**
- * @description 已发布行为不允许删除；编辑可打开只读弹框查看。
+ * @description 无写权限或行为已发布时禁止删除。
  * @param item 行为记录。
  * @returns 是否允许删除等破坏性变更。
  */
 function canMutateBehavior(item: SpaceBehaviorItem): boolean {
-  return item.status !== "published";
+  return !props.writeDisabled && item.status !== "published";
 }
 
 /**

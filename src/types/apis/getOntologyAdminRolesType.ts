@@ -3,6 +3,7 @@ import type { OntologyAdminRoleType, OntologyAdminRoleVo } from "./postOntologyA
 /** 角色列表查询参数。 */
 export interface GetOntologyAdminRolesParams {
   roleType?: OntologyAdminRoleType;
+  roleName?: string;
 }
 
 /** 角色列表响应数据。 */

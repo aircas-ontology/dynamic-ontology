@@ -1,4 +1,7 @@
+import type { ExportOntologyParams } from "@/types";
+
 interface ExportOntologyFileNameInput {
+  format?: ExportOntologyParams["format"];
   contentDisposition: string;
   contentType: string;
   apiName: string;
@@ -41,13 +44,14 @@ function sanitizeExportFileName(fileName: string): string {
  * @param apiName 对象 API 名称。
  * @param uniqueIdentifier 对象唯一标识。
  * @param contentType 响应 Content-Type。
+ * @param format 所选格式，用于响应未提供明确文件类型时。
  * @returns 备用下载文件名。
  */
-function buildFallbackExportFileName(apiName: string, uniqueIdentifier: string, contentType: string): string {
+function buildFallbackExportFileName(apiName: string, uniqueIdentifier: string, contentType: string, format?: ExportOntologyParams["format"]): string {
   const base = apiName.trim() || `ontology-${uniqueIdentifier}`;
   if (/json/i.test(contentType)) return `${base}.json`;
   if (/zip/i.test(contentType)) return `${base}.zip`;
-  return base;
+  return format ? base + "." + format.toLowerCase() : base;
 }
 
 /**
@@ -58,5 +62,5 @@ function buildFallbackExportFileName(apiName: string, uniqueIdentifier: string, 
 export function resolveExportOntologyFileName(input: ExportOntologyFileNameInput): string {
   const fromHeader = sanitizeExportFileName(readDispositionFileName(input.contentDisposition));
   if (fromHeader) return fromHeader;
-  return buildFallbackExportFileName(input.apiName, input.uniqueIdentifier, input.contentType);
+  return buildFallbackExportFileName(input.apiName, input.uniqueIdentifier, input.contentType, input.format);
 }

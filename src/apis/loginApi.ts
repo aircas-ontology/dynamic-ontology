@@ -1,7 +1,7 @@
 import type { AxiosResponse } from "axios";
 
 import type { ApiResponse, LoginData, LoginParams } from "@/types";
-import { saveLoginToken, saveLoginUsername } from "../utils/authToken.ts";
+import { saveLoginPermissions, saveLoginToken, saveLoginUsername } from "../utils/authToken.ts";
 import { requestFull } from "../utils/request.ts";
 
 /**
@@ -45,8 +45,10 @@ export function postLoginInterface(params: LoginParams): Promise<ApiResponse<Log
     method: "post",
     data: params,
   }).then(({ data, headers }) => {
+    if (data.code !== 200) throw new Error(data.message || "登录失败，请检查账号密码后重试。");
     persistLoginToken(headers);
     saveLoginUsername(params.username);
+    saveLoginPermissions(data.data);
     return data;
   });
 }

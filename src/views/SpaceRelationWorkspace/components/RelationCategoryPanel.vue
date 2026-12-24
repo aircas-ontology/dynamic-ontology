@@ -10,7 +10,7 @@
     </el-input>
     <div class="relation-category-panel__content">
       <div v-if="!displayTreeData.length" class="relation-category-panel__empty">
-        <el-button data-onboarding="relation-tree-create" @click="emit('create', '')">添加关系分类</el-button>
+        <el-button data-onboarding="relation-tree-create" :disabled="writeDisabled" @click="emit('create', '')">添加关系分类</el-button>
       </div>
       <el-tree
         v-else-if="displayTreeData.length"
@@ -44,6 +44,7 @@
                     class="relation-category-panel__action relation-category-panel__action--add"
                     data-onboarding="relation-tree-create"
                     aria-label="添加子分类"
+                    :disabled="writeDisabled"
                     @click="emit('create', data.id)"
                   >
                     <el-icon><Plus /></el-icon>
@@ -54,6 +55,7 @@
                     type="button"
                     class="relation-category-panel__action relation-category-panel__action--edit"
                     aria-label="编辑分类"
+                    :disabled="writeDisabled"
                     @click="emit('edit', data.id)"
                   >
                     <el-icon><EditPen /></el-icon>
@@ -64,6 +66,7 @@
                     type="button"
                     class="relation-category-panel__action relation-category-panel__action--danger"
                     aria-label="删除分类"
+                    :disabled="writeDisabled"
                     @click="emit('delete', data.id)"
                   >
                     <el-icon><Delete /></el-icon>
@@ -108,6 +111,7 @@ type DisplayTreeNode = DisplayCategoryNode | DisplayRelationNode;
 
 const props = withDefaults(
   defineProps<{
+    writeDisabled?: boolean;
     treeData?: OntologyRelationCategoryNode[];
     selectedNodeId?: string | null;
     relations?: OntologyRelationClass[];
@@ -429,5 +433,9 @@ watch(
   color: var(--aircas-color-danger);
   border-color: var(--aircas-color-danger);
   background: var(--aircas-color-effect-danger-fill);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 </style>
