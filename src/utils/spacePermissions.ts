@@ -19,6 +19,15 @@ export function canShowUserPermissionMenu(login: LoginData): boolean {
 }
 
 /**
+ * @description 判断当前登录用户是否可以创建对象空间。
+ * @param login 当前会话权限。
+ * @returns 平台管理员可创建对象空间。
+ */
+export function canCreateOntologySpace(login: LoginData): boolean {
+  return login.role === "PLATFORM_ADMIN";
+}
+
+/**
  * @description 匹配当前空间的授权记录并判断平台或空间管理员身份。
  * @param spaceId 空间标识。
  * @param login 当前会话权限。

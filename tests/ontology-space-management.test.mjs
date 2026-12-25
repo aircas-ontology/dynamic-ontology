@@ -195,7 +195,9 @@ test("embedded object space management hides the create space button", () => {
   assert.match(pageSource, /useRoute/);
   assert.match(pageSource, /route\.query\.userName/);
   assert.match(pageSource, /:show-create="!isEmbedded && !browseOnly"/);
+  assert.match(pageSource, /:create-disabled="!canCreateSpace"/);
   assert.match(welcomeSource, /v-if="showCreate"/);
+  assert.match(welcomeSource, /:disabled="createDisabled"/);
   assert.match(welcomeSource, /withDefaults\(defineProps/);
 });
 
@@ -236,4 +238,13 @@ test("space form limits icon upload to one image and hides the add card after pr
   assert.match(source, /:on-exceed="handleIconExceed"/);
   assert.match(source, /仅支持上传一张图片/);
   assert.match(source, /el-upload--picture-card/);
+});
+
+test("space import supports JSON and OWL template downloads and file selection", () => {
+  const source = readFileSync(new URL("../src/views/OntologySpaceManagement/components/SpaceFormDialog.vue", import.meta.url), "utf8");
+  assert.match(source, /ontologySpaceTemplate\.owl/);
+  assert.match(source, /command="json"/);
+  assert.match(source, /command="owl"/);
+  assert.match(source, /accept="\.json,\.owl,application\/json,application\/owl\+xml"/);
+  assert.match(source, /请选择 JSON 或 OWL 文件/);
 });

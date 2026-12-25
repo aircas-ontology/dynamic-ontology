@@ -645,6 +645,11 @@ test("attribute page uses the prototype panel, button, and table surfaces", () =
   assert.match(formSource, /<el-button[\s\S]*保存/);
 });
 
+test("attribute page preserves property type for datasource mapping", () => {
+  const panelSource = readSource("../src/views/OntologyObjectAttributePanel/index.vue");
+  assert.match(panelSource, /propertyType:\s*item\.propertyType \?\? ""/);
+});
+
 test("attribute layout uses a 360px tree, zebra rows, and prototype detail tabs", () => {
   const panelSource = readSource("../src/views/OntologyObjectAttributePanel/index.vue");
   const tableSource = readSource("../src/views/OntologyObjectAttributePanel/components/AttributePropertyTable.vue");

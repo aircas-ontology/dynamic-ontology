@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { saveLoginPermissions, getLoginPermissions, clearLoginToken } from "../src/utils/authToken.ts";
-import { resolveSpaceAccess } from "../src/utils/spacePermissions.ts";
+import { canCreateOntologySpace, resolveSpaceAccess } from "../src/utils/spacePermissions.ts";
 
 import { readFileSync } from "node:fs";
 import { compileScript, parse } from "@vue/compiler-sfc";
@@ -36,6 +36,13 @@ test("permissions isolate spaces, resources and sessions", () => {
   }
   clearLoginToken(storage);
   assert.equal(resolveSpaceAccess(1, "SPACE", getLoginPermissions(storage)).write, false);
+});
+
+test("only platform admins can create ontology spaces", () => {
+  assert.equal(canCreateOntologySpace({ role: "PLATFORM_ADMIN" }), true);
+  assert.equal(canCreateOntologySpace({ role: "SPACE_ADMIN" }), false);
+  assert.equal(canCreateOntologySpace({ spacePermissions: [{ role: "SPACE_ADMIN", spaceId: 1 }] }), false);
+  assert.equal(canCreateOntologySpace({}), false);
 });
 
 test("space actions keep edit visible but disabled for a reader", async () => {

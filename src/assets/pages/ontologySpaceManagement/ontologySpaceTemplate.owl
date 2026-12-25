@@ -1,0 +1,374 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns="http://www.w3.org/2002/07/owl#"
+     xml:base="http://www.w3.org/2002/07/owl"
+     xmlns:v1="urn:aircas:foundry:owl:v1:"
+     xmlns:owl="http://www.w3.org/2002/07/owl#"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:xml="http://www.w3.org/XML/1998/namespace"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:property="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:property:"
+     xmlns:property1="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:property:"
+     xmlns:property2="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI:property:">
+    <Ontology/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Annotation properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:objectPayload -->
+
+
+    <AnnotationProperty rdf:about="urn:aircas:foundry:owl:v1:objectPayload"/>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:spacePayload -->
+
+
+    <AnnotationProperty rdf:about="urn:aircas:foundry:owl:v1:spacePayload"/>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:storageGroup -->
+
+
+    <AnnotationProperty rdf:about="urn:aircas:foundry:owl:v1:storageGroup"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Data properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI:property:ZGlzcGxhY2VtZW50 -->
+
+
+    <DatatypeProperty rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI:property:ZGlzcGxhY2VtZW50">
+        <rdfs:domain rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#double"/>
+        <rdfs:comment>排水量（吨）</rdfs:comment>
+        <rdfs:label>排水量</rdfs:label>
+        <v1:storageGroup>main</v1:storageGroup>
+    </DatatypeProperty>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI:property:aWQ -->
+
+
+    <DatatypeProperty rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI:property:aWQ">
+        <rdfs:domain rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#long"/>
+        <rdfs:comment>主键ID</rdfs:comment>
+        <rdfs:label>id</rdfs:label>
+        <v1:storageGroup>main</v1:storageGroup>
+    </DatatypeProperty>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI:property:c2hpcG5hbWU -->
+
+
+    <DatatypeProperty rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI:property:c2hpcG5hbWU">
+        <rdfs:domain rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment>舰船名称</rdfs:comment>
+        <rdfs:label>舰船名称</rdfs:label>
+        <v1:storageGroup>main</v1:storageGroup>
+    </DatatypeProperty>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:property:aWQ -->
+
+
+    <DatatypeProperty rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:property:aWQ">
+        <rdfs:domain rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment>主键id</rdfs:comment>
+        <rdfs:label>id</rdfs:label>
+        <v1:storageGroup>main</v1:storageGroup>
+    </DatatypeProperty>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:property:bWF4X21hY2g -->
+
+
+    <DatatypeProperty rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:property:bWF4X21hY2g">
+        <rdfs:domain rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#double"/>
+        <rdfs:comment>最大飞行速度（马赫）</rdfs:comment>
+        <rdfs:label>最大速度</rdfs:label>
+        <v1:storageGroup>main</v1:storageGroup>
+    </DatatypeProperty>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:property:bmFtZQ -->
+
+
+    <DatatypeProperty rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:property:bmFtZQ">
+        <rdfs:domain rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment>飞机名称</rdfs:comment>
+        <rdfs:label>飞机名称</rdfs:label>
+        <v1:storageGroup>main</v1:storageGroup>
+    </DatatypeProperty>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:property:ZGlzcGxhY2VtZW50 -->
+
+
+    <DatatypeProperty rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:property:ZGlzcGxhY2VtZW50">
+        <rdfs:domain rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#double"/>
+        <rdfs:comment>排水量（吨）</rdfs:comment>
+        <rdfs:label>排水量</rdfs:label>
+        <v1:storageGroup>main</v1:storageGroup>
+    </DatatypeProperty>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:property:aWQ -->
+
+
+    <DatatypeProperty rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:property:aWQ">
+        <rdfs:domain rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#long"/>
+        <rdfs:comment>主键ID</rdfs:comment>
+        <rdfs:label>id</rdfs:label>
+        <v1:storageGroup>main</v1:storageGroup>
+    </DatatypeProperty>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:property:bGVuZ3Ro -->
+
+
+    <DatatypeProperty rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:property:bGVuZ3Ro">
+        <rdfs:domain rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#double"/>
+        <rdfs:comment>舰体长度（米）</rdfs:comment>
+        <rdfs:label>舰长</rdfs:label>
+        <v1:storageGroup>main</v1:storageGroup>
+    </DatatypeProperty>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:property:c2hpcG5hbWU -->
+
+
+    <DatatypeProperty rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:property:c2hpcG5hbWU">
+        <rdfs:domain rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment>舰船名称</rdfs:comment>
+        <rdfs:label>舰船名称</rdfs:label>
+        <v1:storageGroup>main</v1:storageGroup>
+    </DatatypeProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Classes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI -->
+
+
+    <Class rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI">
+        <rdfs:comment>驱逐舰本体</rdfs:comment>
+        <rdfs:label>驱逐舰</rdfs:label>
+        <v1:objectPayload>{&quot;metadata&quot;:{&quot;apiName&quot;:&quot;demo_destroyer&quot;,&quot;ontologySpaceName&quot;:&quot;示例本体空间&quot;,&quot;description&quot;:&quot;驱逐舰本体&quot;,&quot;displayName&quot;:&quot;驱逐舰&quot;,&quot;groupNames&quot;:[],&quot;categoryPath&quot;:&quot;平台/舰船/驱逐舰&quot;,&quot;parentOntologyDisplayName&quot;:null},&quot;propertyCategory&quot;:{&quot;ontologyIdentifier&quot;:null,&quot;parentId&quot;:0,&quot;name&quot;:&quot;全部属性&quot;,&quot;children&quot;:[{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;标识信息&quot;,&quot;children&quot;:[{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;编号&quot;,&quot;children&quot;:[]}]}]},&quot;properties&quot;:[{&quot;dataType&quot;:&quot;Long&quot;,&quot;description&quot;:&quot;主键ID&quot;,&quot;displayName&quot;:&quot;id&quot;,&quot;apiName&quot;:&quot;id&quot;,&quot;isPrimaryKey&quot;:true,&quot;isTitleKey&quot;:false,&quot;storageGroup&quot;:&quot;main&quot;,&quot;categoryPath&quot;:&quot;全部属性/标识信息/编号&quot;},{&quot;dataType&quot;:&quot;String&quot;,&quot;description&quot;:&quot;舰船名称&quot;,&quot;displayName&quot;:&quot;舰船名称&quot;,&quot;apiName&quot;:&quot;shipname&quot;,&quot;isPrimaryKey&quot;:false,&quot;isTitleKey&quot;:true,&quot;storageGroup&quot;:&quot;main&quot;,&quot;categoryPath&quot;:&quot;全部属性/标识信息/编号&quot;},{&quot;dataType&quot;:&quot;Double&quot;,&quot;description&quot;:&quot;排水量（吨）&quot;,&quot;displayName&quot;:&quot;排水量&quot;,&quot;apiName&quot;:&quot;displacement&quot;,&quot;isPrimaryKey&quot;:false,&quot;isTitleKey&quot;:false,&quot;storageGroup&quot;:&quot;main&quot;,&quot;categoryPath&quot;:&quot;全部属性/标识信息/编号&quot;}],&quot;instances&quot;:{&quot;nodes&quot;:[{&quot;primaryKey&quot;:1,&quot;displayName&quot;:&quot;朱姆沃尔特号&quot;,&quot;properties&quot;:{&quot;id&quot;:1,&quot;shipname&quot;:&quot;朱姆沃尔特号&quot;,&quot;displacement&quot;:15000},&quot;relatedTables&quot;:null},{&quot;primaryKey&quot;:2,&quot;displayName&quot;:&quot;迈克尔·蒙苏尔号&quot;,&quot;properties&quot;:{&quot;id&quot;:2,&quot;shipname&quot;:&quot;迈克尔·蒙苏尔号&quot;,&quot;displacement&quot;:14500},&quot;relatedTables&quot;:null}]}}</v1:objectPayload>
+    </Class>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy -->
+
+
+    <Class rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy">
+        <rdfs:comment>战斗机本体</rdfs:comment>
+        <rdfs:label>战斗机</rdfs:label>
+        <v1:objectPayload>{&quot;metadata&quot;:{&quot;apiName&quot;:&quot;demo_fighter&quot;,&quot;ontologySpaceName&quot;:&quot;示例本体空间&quot;,&quot;description&quot;:&quot;战斗机本体&quot;,&quot;displayName&quot;:&quot;战斗机&quot;,&quot;groupNames&quot;:[],&quot;categoryPath&quot;:&quot;平台/飞行器/战斗机&quot;,&quot;parentOntologyDisplayName&quot;:null},&quot;propertyCategory&quot;:{&quot;ontologyIdentifier&quot;:null,&quot;parentId&quot;:0,&quot;name&quot;:&quot;全部属性&quot;,&quot;children&quot;:[{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;标识信息&quot;,&quot;children&quot;:[]},{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;性能参数&quot;,&quot;children&quot;:[{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;速度&quot;,&quot;children&quot;:[]}]}]},&quot;properties&quot;:[{&quot;dataType&quot;:&quot;String&quot;,&quot;description&quot;:&quot;主键id&quot;,&quot;displayName&quot;:&quot;id&quot;,&quot;apiName&quot;:&quot;id&quot;,&quot;isPrimaryKey&quot;:true,&quot;isTitleKey&quot;:false,&quot;storageGroup&quot;:&quot;main&quot;,&quot;categoryPath&quot;:&quot;全部属性/标识信息&quot;},{&quot;dataType&quot;:&quot;String&quot;,&quot;description&quot;:&quot;飞机名称&quot;,&quot;displayName&quot;:&quot;飞机名称&quot;,&quot;apiName&quot;:&quot;name&quot;,&quot;isPrimaryKey&quot;:false,&quot;isTitleKey&quot;:true,&quot;storageGroup&quot;:&quot;main&quot;,&quot;categoryPath&quot;:&quot;全部属性/标识信息&quot;},{&quot;dataType&quot;:&quot;Double&quot;,&quot;description&quot;:&quot;最大飞行速度（马赫）&quot;,&quot;displayName&quot;:&quot;最大速度&quot;,&quot;apiName&quot;:&quot;max_mach&quot;,&quot;isPrimaryKey&quot;:false,&quot;isTitleKey&quot;:false,&quot;storageGroup&quot;:&quot;main&quot;,&quot;categoryPath&quot;:&quot;全部属性/性能参数/速度&quot;}],&quot;instances&quot;:{&quot;nodes&quot;:[{&quot;primaryKey&quot;:1,&quot;displayName&quot;:&quot;F-22&quot;,&quot;properties&quot;:{&quot;id&quot;:1,&quot;name&quot;:&quot;F-22&quot;,&quot;max_mach&quot;:2.25},&quot;relatedTables&quot;:null},{&quot;primaryKey&quot;:2,&quot;displayName&quot;:&quot;F-35&quot;,&quot;properties&quot;:{&quot;id&quot;:2,&quot;name&quot;:&quot;F-35&quot;,&quot;max_mach&quot;:1.6},&quot;relatedTables&quot;:null},{&quot;primaryKey&quot;:3,&quot;displayName&quot;:&quot;苏-57&quot;,&quot;properties&quot;:{&quot;id&quot;:3,&quot;name&quot;:&quot;苏-57&quot;,&quot;max_mach&quot;:2},&quot;relatedTables&quot;:null}]}}</v1:objectPayload>
+    </Class>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl -->
+
+
+    <Class rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl">
+        <rdfs:comment>护卫舰本体，注意 ontologySpaceName 必须与上面 ontologySpace.displayName 完全一致</rdfs:comment>
+        <rdfs:label>护卫舰</rdfs:label>
+        <v1:objectPayload>{&quot;metadata&quot;:{&quot;apiName&quot;:&quot;demo_frigate&quot;,&quot;ontologySpaceName&quot;:&quot;示例本体空间&quot;,&quot;description&quot;:&quot;护卫舰本体，注意 ontologySpaceName 必须与上面 ontologySpace.displayName 完全一致&quot;,&quot;displayName&quot;:&quot;护卫舰&quot;,&quot;groupNames&quot;:[],&quot;categoryPath&quot;:&quot;平台/舰船/护卫舰&quot;,&quot;parentOntologyDisplayName&quot;:null},&quot;propertyCategory&quot;:{&quot;ontologyIdentifier&quot;:null,&quot;parentId&quot;:0,&quot;name&quot;:&quot;全部属性&quot;,&quot;children&quot;:[{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;标识信息&quot;,&quot;children&quot;:[{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;编号&quot;,&quot;children&quot;:[]}]},{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;物理特征&quot;,&quot;children&quot;:[{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;尺度&quot;,&quot;children&quot;:[]},{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;重量排水&quot;,&quot;children&quot;:[]}]}]},&quot;properties&quot;:[{&quot;dataType&quot;:&quot;Long&quot;,&quot;description&quot;:&quot;主键ID&quot;,&quot;displayName&quot;:&quot;id&quot;,&quot;apiName&quot;:&quot;id&quot;,&quot;isPrimaryKey&quot;:true,&quot;isTitleKey&quot;:false,&quot;storageGroup&quot;:&quot;main&quot;,&quot;categoryPath&quot;:&quot;全部属性/标识信息/编号&quot;},{&quot;dataType&quot;:&quot;String&quot;,&quot;description&quot;:&quot;舰船名称&quot;,&quot;displayName&quot;:&quot;舰船名称&quot;,&quot;apiName&quot;:&quot;shipname&quot;,&quot;isPrimaryKey&quot;:false,&quot;isTitleKey&quot;:true,&quot;defaultValue&quot;:&quot;&quot;,&quot;storageGroup&quot;:&quot;main&quot;,&quot;categoryPath&quot;:&quot;全部属性/标识信息/编号&quot;},{&quot;dataType&quot;:&quot;Double&quot;,&quot;description&quot;:&quot;排水量（吨）&quot;,&quot;displayName&quot;:&quot;排水量&quot;,&quot;apiName&quot;:&quot;displacement&quot;,&quot;isPrimaryKey&quot;:false,&quot;isTitleKey&quot;:false,&quot;storageGroup&quot;:&quot;main&quot;,&quot;categoryPath&quot;:&quot;全部属性/物理特征/重量排水&quot;},{&quot;dataType&quot;:&quot;Double&quot;,&quot;description&quot;:&quot;舰体长度（米）&quot;,&quot;displayName&quot;:&quot;舰长&quot;,&quot;apiName&quot;:&quot;length&quot;,&quot;isPrimaryKey&quot;:false,&quot;isTitleKey&quot;:false,&quot;storageGroup&quot;:&quot;main&quot;,&quot;categoryPath&quot;:&quot;全部属性/物理特征/尺度&quot;}],&quot;instances&quot;:{&quot;nodes&quot;:[{&quot;primaryKey&quot;:1,&quot;displayName&quot;:&quot;星座号&quot;,&quot;properties&quot;:{&quot;id&quot;:1,&quot;shipname&quot;:&quot;星座号&quot;,&quot;displacement&quot;:3000.5,&quot;length&quot;:151.2},&quot;relatedTables&quot;:null},{&quot;primaryKey&quot;:2,&quot;displayName&quot;:&quot;国会号&quot;,&quot;properties&quot;:{&quot;id&quot;:2,&quot;shipname&quot;:&quot;国会号&quot;,&quot;displacement&quot;:3100,&quot;length&quot;:152.4},&quot;relatedTables&quot;:null},{&quot;primaryKey&quot;:3,&quot;displayName&quot;:&quot;约翰·巴斯隆号&quot;,&quot;properties&quot;:{&quot;id&quot;:3,&quot;shipname&quot;:&quot;约翰·巴斯隆号&quot;,&quot;displacement&quot;:3200.8,&quot;length&quot;:153},&quot;relatedTables&quot;:null}]}}</v1:objectPayload>
+    </Class>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Individuals
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI:instance:MQ -->
+
+
+    <NamedIndividual rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI:instance:MQ">
+        <rdf:type rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI"/>
+        <property2:ZGlzcGxhY2VtZW50 rdf:datatype="http://www.w3.org/2001/XMLSchema#double">15000.0</property2:ZGlzcGxhY2VtZW50>
+        <property2:aWQ rdf:datatype="http://www.w3.org/2001/XMLSchema#long">1</property2:aWQ>
+        <property2:c2hpcG5hbWU>朱姆沃尔特号</property2:c2hpcG5hbWU>
+        <rdfs:label>朱姆沃尔特号</rdfs:label>
+    </NamedIndividual>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI:instance:Mg -->
+
+
+    <NamedIndividual rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI:instance:Mg">
+        <rdf:type rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI"/>
+        <property2:ZGlzcGxhY2VtZW50 rdf:datatype="http://www.w3.org/2001/XMLSchema#double">14500.0</property2:ZGlzcGxhY2VtZW50>
+        <property2:aWQ rdf:datatype="http://www.w3.org/2001/XMLSchema#long">2</property2:aWQ>
+        <property2:c2hpcG5hbWU>迈克尔·蒙苏尔号</property2:c2hpcG5hbWU>
+        <rdfs:label>迈克尔·蒙苏尔号</rdfs:label>
+    </NamedIndividual>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:instance:MQ -->
+
+
+    <NamedIndividual rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:instance:MQ">
+        <rdf:type rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy"/>
+        <property1:aWQ>1</property1:aWQ>
+        <property1:bWF4X21hY2g rdf:datatype="http://www.w3.org/2001/XMLSchema#double">2.25</property1:bWF4X21hY2g>
+        <property1:bmFtZQ>F-22</property1:bmFtZQ>
+        <rdfs:label>F-22</rdfs:label>
+    </NamedIndividual>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:instance:Mg -->
+
+
+    <NamedIndividual rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:instance:Mg">
+        <rdf:type rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy"/>
+        <property1:aWQ>2</property1:aWQ>
+        <property1:bWF4X21hY2g rdf:datatype="http://www.w3.org/2001/XMLSchema#double">1.6</property1:bWF4X21hY2g>
+        <property1:bmFtZQ>F-35</property1:bmFtZQ>
+        <rdfs:label>F-35</rdfs:label>
+    </NamedIndividual>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:instance:Mw -->
+
+
+    <NamedIndividual rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy:instance:Mw">
+        <rdf:type rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy"/>
+        <property1:aWQ>3</property1:aWQ>
+        <property1:bWF4X21hY2g rdf:datatype="http://www.w3.org/2001/XMLSchema#double">2.0</property1:bWF4X21hY2g>
+        <property1:bmFtZQ>苏-57</property1:bmFtZQ>
+        <rdfs:label>苏-57</rdfs:label>
+    </NamedIndividual>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:instance:MQ -->
+
+
+    <NamedIndividual rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:instance:MQ">
+        <rdf:type rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl"/>
+        <property:ZGlzcGxhY2VtZW50 rdf:datatype="http://www.w3.org/2001/XMLSchema#double">3000.5</property:ZGlzcGxhY2VtZW50>
+        <property:aWQ rdf:datatype="http://www.w3.org/2001/XMLSchema#long">1</property:aWQ>
+        <property:bGVuZ3Ro rdf:datatype="http://www.w3.org/2001/XMLSchema#double">151.2</property:bGVuZ3Ro>
+        <property:c2hpcG5hbWU>星座号</property:c2hpcG5hbWU>
+        <rdfs:label>星座号</rdfs:label>
+    </NamedIndividual>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:instance:Mg -->
+
+
+    <NamedIndividual rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:instance:Mg">
+        <rdf:type rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl"/>
+        <property:ZGlzcGxhY2VtZW50 rdf:datatype="http://www.w3.org/2001/XMLSchema#double">3100.0</property:ZGlzcGxhY2VtZW50>
+        <property:aWQ rdf:datatype="http://www.w3.org/2001/XMLSchema#long">2</property:aWQ>
+        <property:bGVuZ3Ro rdf:datatype="http://www.w3.org/2001/XMLSchema#double">152.4</property:bGVuZ3Ro>
+        <property:c2hpcG5hbWU>国会号</property:c2hpcG5hbWU>
+        <rdfs:label>国会号</rdfs:label>
+    </NamedIndividual>
+    
+
+
+    <!-- urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:instance:Mw -->
+
+
+    <NamedIndividual rdf:about="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl:instance:Mw">
+        <rdf:type rdf:resource="urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl"/>
+        <property:ZGlzcGxhY2VtZW50 rdf:datatype="http://www.w3.org/2001/XMLSchema#double">3200.8</property:ZGlzcGxhY2VtZW50>
+        <property:aWQ rdf:datatype="http://www.w3.org/2001/XMLSchema#long">3</property:aWQ>
+        <property:bGVuZ3Ro rdf:datatype="http://www.w3.org/2001/XMLSchema#double">153.0</property:bGVuZ3Ro>
+        <property:c2hpcG5hbWU>约翰·巴斯隆号</property:c2hpcG5hbWU>
+        <rdfs:label>约翰·巴斯隆号</rdfs:label>
+    </NamedIndividual>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Annotations
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    <rdf:Description rdf:about="urn:aircas:foundry:owl:v1:space">
+        <v1:spacePayload>{&quot;config&quot;:{&quot;ontologySpace&quot;:{&quot;apiName&quot;:&quot;demo_space&quot;,&quot;displayName&quot;:&quot;示例本体空间&quot;,&quot;description&quot;:&quot;空间级导入模板（完整，含实例数据）。提交到 POST /space/import，导入时会创建空间、分类树、本体并回写实例&quot;},&quot;ontologyCategory&quot;:{&quot;spaceId&quot;:null,&quot;parentId&quot;:0,&quot;name&quot;:&quot;平台&quot;,&quot;children&quot;:[{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;舰船&quot;,&quot;children&quot;:[{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;护卫舰&quot;,&quot;children&quot;:[]},{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;驱逐舰&quot;,&quot;children&quot;:[]},{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;航空母舰&quot;,&quot;children&quot;:[]}]},{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;飞行器&quot;,&quot;children&quot;:[{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;战斗机&quot;,&quot;children&quot;:[]},{&quot;parentId&quot;:null,&quot;path&quot;:null,&quot;name&quot;:&quot;运输机&quot;,&quot;children&quot;:[]}]}]},&quot;ontologies&quot;:null,&quot;linkCategory&quot;:null,&quot;links&quot;:null,&quot;functions&quot;:null,&quot;actionCategory&quot;:null,&quot;actions&quot;:null},&quot;objectIris&quot;:[&quot;urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19mcmlnYXRl&quot;,&quot;urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19kZXN0cm95ZXI&quot;,&quot;urn:aircas:foundry:owl:v1:class:56S65L6L5pys5L2T56m66Ze0:ZGVtb19maWdodGVy&quot;]}</v1:spacePayload>
+    </rdf:Description>
+</rdf:RDF>
+
+
+
+<!-- Generated by the OWL API (version 5.5.0.2023-01-14T12:41:38Z) https://github.com/owlcs/owlapi/ -->
+
+

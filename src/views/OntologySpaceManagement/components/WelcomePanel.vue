@@ -5,14 +5,20 @@
     </h1>
     <p v-if="browseOnly">在这里浏览{{ spaceLabel }}，支持搜索、排序与进入空间。</p>
     <p v-else>在这里统一管理{{ spaceLabel }}，支持创建、编辑、导入导出与空间运维。</p>
-    <el-button v-if="showCreate" class="welcome-panel__create" type="primary" :icon="Plus" @click="$emit('create')">新建{{ spaceLabel }}</el-button>
+    <el-button v-if="showCreate" class="welcome-panel__create" type="primary" :icon="Plus" :disabled="createDisabled" @click="$emit('create')"
+      >新建{{ spaceLabel }}</el-button
+    >
   </el-card>
 </template>
 <script setup lang="ts">
 import { Plus } from "@element-plus/icons-vue";
 import { getLoginUsername } from "@/utils/authToken";
 
-withDefaults(defineProps<{ browseOnly?: boolean; showCreate?: boolean; spaceLabel?: string }>(), { showCreate: true, spaceLabel: "空间" });
+withDefaults(defineProps<{ browseOnly?: boolean; showCreate?: boolean; createDisabled?: boolean; spaceLabel?: string }>(), {
+  showCreate: true,
+  createDisabled: false,
+  spaceLabel: "空间",
+});
 defineEmits<{ create: [] }>();
 
 /**

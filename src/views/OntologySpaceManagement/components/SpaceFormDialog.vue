@@ -50,8 +50,18 @@
     </el-form>
     <div v-else-if="mode === 'import'" class="space-form" data-onboarding="space-create-import-file">
       <p>选择导入文件后点击确定。</p>
-      <el-button link type="primary" :disabled="busy" @click="template">下载模板</el-button>
-      <label class="space-form__file">选择文件<input type="file" :disabled="busy" @change="selectImportFile" /></label>
+      <el-dropdown :disabled="busy" @command="downloadTemplate">
+        <el-button link type="primary" :disabled="busy">下载模板</el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="json">JSON 模板</el-dropdown-item>
+            <el-dropdown-item command="owl">OWL 模板</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+      <label class="space-form__file"
+        >选择文件<input type="file" accept=".json,.owl,application/json,application/owl+xml" :disabled="busy" @change="selectImportFile"
+      /></label>
       <p v-if="importFile">已选择：{{ importFile.name }}</p>
     </div>
     <p v-if="error || externalError" class="space-form__error" role="alert">{{ error || externalError }}</p>
@@ -70,7 +80,8 @@ import { postImportOntologySpaceInterface, postUploadOntologyThumbnailInterface 
 import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
 import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
 import spaceImportTemplate from "@/assets/pages/ontologySpaceManagement/spaceImportTemplate.json";
-import { downloadSpaceJson } from "../utils/downloadSpaceJson";
+import owlTemplateUrl from "@/assets/pages/ontologySpaceManagement/ontologySpaceTemplate.owl?url";
+import { downloadSpaceFile, downloadSpaceJson } from "../utils/downloadSpaceJson";
 import { isValidSpaceApiName } from "../utils/spaceOperations";
 const props = defineProps<{ space: OntologySpaceItem | null; externalError: string }>();
 const visible = defineModel<boolean>({ required: true });
@@ -138,8 +149,29 @@ function selectedFile(event: Event): File | undefined {
  */
 function selectImportFile(event: Event) {
   const file = selectedFile(event);
+  if (file && !isSupportedSpaceImportFile(file)) {
+    importFile.value = null;
+    error.value = "请选择 JSON 或 OWL 文件。";
+    return;
+  }
   importFile.value = file ?? null;
   if (file) error.value = "";
+}
+
+/**
+ * @description 校验空间导入文件的扩展名和已声明 MIME 类型。
+ * @param file 待导入文件。
+ * @returns 是否为 JSON 或 OWL 文件。
+ */
+function isSupportedSpaceImportFile(file: File): boolean {
+  const extension = file.name.toLowerCase().split(".").pop();
+  if (extension !== "json" && extension !== "owl") return false;
+  if (!file.type) return true;
+  const allowedTypes =
+    extension === "json"
+      ? ["application/json", "text/json", "text/plain"]
+      : ["application/owl+xml", "application/rdf+xml", "application/xml", "text/xml", "text/plain"];
+  return allowedTypes.includes(file.type.toLowerCase());
 }
 /**
  * @description 提示空间图标仅允许选择一张图片。
@@ -176,10 +208,20 @@ async function readIcon(upload: UploadFile) {
   }
 }
 /**
- * @description 下载空间导入 JSON 模板。
+ * @description 根据选择下载 JSON 或 OWL 空间导入模板。
+ * @param format 模板格式。
  */
-function template() {
-  downloadSpaceJson("ontologySpaceTemplate.json", JSON.stringify(spaceImportTemplate, null, 2));
+function downloadTemplate(format: unknown): void {
+  if (format === "json") {
+    downloadSpaceJson("ontologySpaceTemplate.json", JSON.stringify(spaceImportTemplate, null, 2));
+    return;
+  }
+  if (format === "owl") {
+    const anchor = document.createElement("a");
+    anchor.href = owlTemplateUrl;
+    anchor.download = "ontologySpaceTemplate.owl";
+    anchor.click();
+  }
 }
 /**
  * @description 校验并提交当前模式：手动创建提交草稿，导入创建提交所选文件。

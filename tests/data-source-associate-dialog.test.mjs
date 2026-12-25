@@ -148,6 +148,12 @@ test("data source mapping dialog renders mind-node tables, field-list and proper
   assert.match(source, /@pointerdown\.prevent="startDrag/);
 });
 
+test("data source mapping dialog renders object property data type", () => {
+  const source = readSource("../src/views/OntologyObjectAttributePanel/components/DataSourceAssociateDialog.vue");
+  assert.match(source, /<span>数据类型<\/span>/);
+  assert.match(source, /property\.propertyType \|\| "—"/);
+});
+
 test("data source mapping dialog operation cache panel exposes submit and hint text", () => {
   const source = readSource("../src/views/OntologyObjectAttributePanel/components/DataSourceAssociateDialog.vue");
   assert.match(source, /操作缓存/);

@@ -172,7 +172,7 @@ export type { DisableFunctionRateLimitTemplateParams } from "./apis/disableFunct
 export type { EnableFunctionRateLimitTemplateParams } from "./apis/enableFunctionRateLimitTemplateType";
 export type { ExampleData, ExampleItem, ExampleParams } from "./apis/exampleType";
 export type { ExportApiDocFile, ExportApiDocParams } from "./apis/exportApiDocType";
-export type { ExportOntologySpaceFile, ExportOntologySpaceParams, OntologySpaceExportType } from "./apis/exportOntologySpaceType";
+export type { ExportOntologySpaceFile, ExportOntologySpaceParams, OntologySpaceExportFormat, OntologySpaceExportType } from "./apis/exportOntologySpaceType";
 export type { ExportOntologyFile, ExportOntologyParams, OntologyExportType } from "./apis/exportOntologyType";
 export type { FunctionOperatorTemplateLanguage, FunctionOperatorTemplateParams, FunctionOperatorTemplate } from "./apis/functionOperatorTemplateType";
 export type { FunctionPublishData, FunctionPublishParams } from "./apis/functionPublishType";

@@ -3,6 +3,7 @@ interface ExportOntologySpaceFileNameInput {
   contentType: string;
   apiName: string;
   spaceId: number;
+  format?: "JSON" | "OWL";
 }
 
 /**
@@ -43,10 +44,11 @@ function sanitizeExportFileName(fileName: string): string {
  * @param contentType 响应 Content-Type。
  * @returns 备用下载文件名。
  */
-function buildFallbackExportFileName(apiName: string, spaceId: number, contentType: string): string {
+function buildFallbackExportFileName(apiName: string, spaceId: number, contentType: string, format?: "JSON" | "OWL"): string {
   const base = apiName.trim() || `ontology-space-${spaceId}`;
   if (/json/i.test(contentType)) return `${base}.json`;
   if (/zip/i.test(contentType)) return `${base}.zip`;
+  if (format) return `${base}.${format.toLowerCase()}`;
   return base;
 }
 
@@ -58,5 +60,5 @@ function buildFallbackExportFileName(apiName: string, spaceId: number, contentTy
 export function resolveExportOntologySpaceFileName(input: ExportOntologySpaceFileNameInput): string {
   const fromHeader = sanitizeExportFileName(readDispositionFileName(input.contentDisposition));
   if (fromHeader) return fromHeader;
-  return buildFallbackExportFileName(input.apiName, input.spaceId, input.contentType);
+  return buildFallbackExportFileName(input.apiName, input.spaceId, input.contentType, input.format);
 }

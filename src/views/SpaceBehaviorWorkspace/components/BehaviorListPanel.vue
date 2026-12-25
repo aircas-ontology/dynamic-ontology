@@ -56,7 +56,7 @@
             <div class="behavior-list-panel__row-actions">
               <el-button size="small" @click="emit('view', asBehavior(row))">查看</el-button>
               <el-button size="small" :disabled="writeDisabled" @click="emit('edit', asBehavior(row))">编辑</el-button>
-              <el-button size="small" @click="emit('test', asBehavior(row))">测试</el-button>
+              <el-button size="small" :disabled="writeDisabled" @click="emit('test', asBehavior(row))">测试</el-button>
               <el-dropdown trigger="click" @command="handleMoreCommand($event, asBehavior(row))">
                 <el-button size="small"
                   >更多<el-icon><ArrowDown /></el-icon

@@ -12,7 +12,7 @@
       <el-icon><QuestionFilled /></el-icon>
     </button>
     <section class="ontology-space-management__overview">
-      <WelcomePanel :show-create="!isEmbedded && !browseOnly" :browse-only="browseOnly" @create="openOntologySpaceForm()" />
+      <WelcomePanel :show-create="!isEmbedded && !browseOnly" :create-disabled="!canCreateSpace" :browse-only="browseOnly" @create="openOntologySpaceForm()" />
       <div class="ontology-space-management__stats" :aria-busy="overviewStatus === 'loading'">
         <StatCard v-for="stat in summaryStats" :key="stat.id" :stat="stat" />
       </div>
@@ -65,6 +65,8 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
+import { getLoginPermissions } from "@/utils/authToken";
+import { canCreateOntologySpace } from "@/utils/spacePermissions";
 import { QuestionFilled } from "@element-plus/icons-vue";
 import { useOnboardingGuide } from "@/composables/shared/useOnboardingGuide";
 import OnboardingGuideOverlay from "@/components/OnboardingGuide/OnboardingGuideOverlay.vue";
@@ -122,6 +124,7 @@ const {
   embeddedUserName: () => embeddedUserName.value,
 });
 const isEmbedded = computed(() => typeof route.query.userName === "string" && route.query.userName.trim().length > 0);
+const canCreateSpace = computed(() => canCreateOntologySpace(getLoginPermissions()));
 const onboardingGuideSteps = computed(() =>
   isEmbedded.value ? ONBOARDING_GUIDE_STEPS.filter((step) => step.chain !== CHAIN_CREATE_SPACE) : ONBOARDING_GUIDE_STEPS,
 );

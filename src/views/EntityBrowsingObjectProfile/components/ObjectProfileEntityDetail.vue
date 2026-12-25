@@ -228,6 +228,7 @@
           :page="behaviorPage"
           :page-size="behaviorPageSize"
           :total="behaviorTotal"
+          :action-write-allowed="actionWriteAllowed"
           @retry="loadEntityBehaviors()"
           @page-change="loadEntityBehaviors"
           @execute="openEntityBehaviorTest"
@@ -296,6 +297,8 @@ import type {
 } from "@/types";
 import { mapListOntologyActionRecord } from "@/utils/behaviorParameters/mapListOntologyActionRecord";
 import { createBehaviorTestInitialEntity } from "@/utils/behaviorParameters/createBehaviorTestInitialEntity";
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess } from "@/utils/spacePermissions";
 import AircasLoading from "@/components/AircasLoading.vue";
 import OntologyRelationGraph2d from "@/components/OntologyRelationGraph2d.vue";
 import ObjectProfileActionCallLogDialog from "./ObjectProfileActionCallLogDialog.vue";
@@ -389,6 +392,8 @@ const {
   fetchRelationCategories,
 } = useEntityRelationCategories(() => props.spaceId);
 const activeBehavior = ref<SpaceBehaviorItem | null>(null);
+const loginPermissions = getLoginPermissions();
+const actionWriteAllowed = computed(() => resolveSpaceAccess(props.spaceId, "ACTION", loginPermissions).write);
 const behaviorDetailVisible = ref(false);
 const behaviorTestVisible = ref(false);
 const behaviorTreeTestVisible = ref(false);
@@ -422,6 +427,7 @@ function assignActiveBehaviorFromRecord(record: ListOntologyActionRecord): Space
 /** @description 打开当前卡片对应的测试弹窗并传递当前实例，不自动执行行为。 @param record 行为列表记录。 */
 function openEntityBehaviorTest(record: ListOntologyActionRecord): void {
   try {
+    if (!actionWriteAllowed.value) throw new Error("当前空间没有行为写权限，无法执行行为");
     if (!props.objectId.trim() || !props.spaceId.trim() || !record.actionApi.trim()) throw new Error("缺少空间、对象或行为标识，无法执行");
     const primaryKey = props.entityPrimaryKey ?? parseEntityPrimaryKey(props.instanceId);
     initialBehaviorEntity.value = createBehaviorTestInitialEntity(props.objectId, primaryKey, props.entityName);

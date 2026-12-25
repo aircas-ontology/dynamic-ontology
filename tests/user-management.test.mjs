@@ -668,6 +668,16 @@ test("user management panel renders list columns and the create action", async (
   assert.doesNotMatch(html, /password/);
 });
 
+test("user management gates OpenAPI creation and user type filter by platform role", () => {
+  const panelSource = readSource("src/views/UserPermission/components/UserManagementPanel.vue");
+  const dialogSource = readSource("src/views/UserPermission/components/UserManagementCreateDialog.vue");
+  assert.match(panelSource, /isPlatformAdmin/);
+  assert.match(panelSource, /v-if="isPlatformAdmin"[\s\S]*user-management-panel__user-type-filter/);
+  assert.match(panelSource, /:allow-open-api-user="isPlatformAdmin"/);
+  assert.match(dialogSource, /allowOpenApiUser/);
+  assert.match(dialogSource, /v-if="allowOpenApiUser"/);
+});
+
 test("user permission dialog is a readonly apiKey and space-role viewer", () => {
   const dialogSource = readSource("src/views/UserPermission/components/UserManagementPermissionDialog.vue");
   assert.match(dialogSource, /查看权限/);

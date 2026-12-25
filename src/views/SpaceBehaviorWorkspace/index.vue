@@ -286,6 +286,10 @@ function openBehaviorEdit(item: SpaceBehaviorItem): void {
  * @param item 行为记录。
  */
 function openBehaviorTest(item: SpaceBehaviorItem): void {
+  if (writeDisabled.value) {
+    ElMessage.warning("当前空间没有行为写权限，无法测试");
+    return;
+  }
   if (item.kind === "behaviorTree") {
     if (!item.behaviorApiName.trim()) {
       ElMessage.warning("当前行为缺少 api 名称，无法读取执行要求");

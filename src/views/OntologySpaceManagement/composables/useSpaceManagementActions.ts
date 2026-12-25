@@ -1,9 +1,16 @@
 import { getLoginPermissions } from "@/utils/authToken";
-import { canEnterSpace } from "@/utils/spacePermissions";
+import { canCreateOntologySpace, canEnterSpace } from "@/utils/spacePermissions";
 import { computed, ref, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import type { OntologySpaceAction, OntologySpaceCommandStatus, OntologySpaceDraft, OntologySpaceExportType, OntologySpaceItem } from "@/types";
+import type {
+  OntologySpaceAction,
+  OntologySpaceCommandStatus,
+  OntologySpaceDraft,
+  OntologySpaceExportFormat,
+  OntologySpaceExportType,
+  OntologySpaceItem,
+} from "@/types";
 import { createOntologySpaceInterface, deleteOntologySpaceInterface, getExportOntologySpaceInterface, updateOntologySpaceInterface } from "@/apis";
 import { downloadSpaceFile } from "../utils/downloadSpaceJson";
 import { resolveExportOntologySpaceFileName } from "../utils/resolveExportOntologySpaceFileName";
@@ -45,6 +52,11 @@ export function useSpaceManagementActions(options: SpaceManagementActionOptions)
    * @param space 待编辑空间；新建时传 null。
    */
   function openOntologySpaceForm(space: OntologySpaceItem | null = null) {
+    if (space === null && !canCreateOntologySpace(getLoginPermissions())) {
+      actionStatus.value = "error";
+      actionError.value = "仅平台管理员可以新建空间。";
+      return;
+    }
     activeSpace.value = space;
     resetOntologySpaceCommandState();
     formVisible.value = true;
@@ -100,6 +112,11 @@ export function useSpaceManagementActions(options: SpaceManagementActionOptions)
    */
   async function submitOntologySpaceForm(draft: OntologySpaceDraft) {
     if (actionBusy.value) return;
+    if (activeSpace.value == null && !canCreateOntologySpace(getLoginPermissions())) {
+      actionStatus.value = "error";
+      actionError.value = "仅平台管理员可以新建空间。";
+      return;
+    }
     actionStatus.value = "submitting";
     actionError.value = "";
     if (activeSpace.value == null) {
@@ -179,8 +196,9 @@ export function useSpaceManagementActions(options: SpaceManagementActionOptions)
   /**
    * @description 确认导出当前选中对象空间，按所选类型下载接口返回的文件。
    * @param exportType 导出类型。SCHEMA 表示仅结构，INSTANCE 表示含实例数据。
+   * @param format 文件格式。JSON 或 OWL。
    */
-  async function confirmExportOntologySpace(exportType: OntologySpaceExportType) {
+  async function confirmExportOntologySpace(exportType: OntologySpaceExportType, format: OntologySpaceExportFormat) {
     if (!activeSpace.value || actionBusy.value) return;
     const spaceId = Number(activeSpace.value.id);
     if (!Number.isInteger(spaceId)) {
@@ -191,12 +209,13 @@ export function useSpaceManagementActions(options: SpaceManagementActionOptions)
     actionStatus.value = "submitting";
     actionError.value = "";
     try {
-      const file = await getExportOntologySpaceInterface({ spaceId, exportType });
+      const file = await getExportOntologySpaceInterface({ spaceId, exportType, format });
       const fileName = resolveExportOntologySpaceFileName({
         contentDisposition: file.contentDisposition,
         contentType: file.contentType,
         apiName: activeSpace.value.apiName,
         spaceId,
+        format,
       });
       downloadSpaceFile(fileName, file.blob);
       exportVisible.value = false;

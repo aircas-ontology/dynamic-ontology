@@ -86,7 +86,7 @@
             <span>更新时间<br />{{ operator.updatedAt || "-" }}</span>
           </div>
           <div class="function-operator-card__actions" @click.stop>
-            <el-button type="primary" text size="small" @click="openTest(operator)">测试</el-button>
+            <el-button type="primary" text size="small" :disabled="functionWriteDisabled" @click="handleFunctionOperatorTest(operator)">测试</el-button>
             <el-button v-if="!browseOnly && operator.status !== 'published'" text size="small" :disabled="writeDisabled" @click="openEdit(operator)"
               >编辑</el-button
             >
@@ -122,7 +122,7 @@
         <el-table-column prop="updatedAt" label="最后更新" width="160" />
         <el-table-column label="操作" :width="browseOnly ? 100 : 260" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click.stop="openTest(asOperator(row))">测试</el-button>
+            <el-button link type="primary" :disabled="functionWriteDisabled" @click.stop="handleFunctionOperatorTest(asOperator(row))">测试</el-button>
             <el-button v-if="!browseOnly && asOperator(row).status !== 'published'" link :disabled="writeDisabled" @click.stop="openEdit(asOperator(row))"
               >编辑</el-button
             >
@@ -400,7 +400,16 @@ function onDetailTest(): void {
   if (!selectedOperator.value) {
     return;
   }
-  void openTest(selectedOperator.value);
+  handleFunctionOperatorTest(selectedOperator.value);
+}
+
+/**
+ * @description 按当前空间函数写权限打开函数测试，阻止无权限用户执行测试。
+ * @param operator 目标函数算子。
+ */
+function handleFunctionOperatorTest(operator: FunctionOperator): void {
+  if (functionWriteDisabled.value) return;
+  void openTest(operator);
 }
 
 /**
@@ -446,7 +455,8 @@ function statusTagType(status: FunctionOperatorStatus): TagProps["type"] {
   return undefined;
 }
 const loginPermissions = getLoginPermissions();
-const writeDisabled = computed(() => !resolveSpaceAccess(spaceId.value, "FUNCTION", loginPermissions).write);
+const functionWriteDisabled = computed(() => !resolveSpaceAccess(spaceId.value, "FUNCTION", loginPermissions).write);
+const writeDisabled = functionWriteDisabled;
 </script>
 
 <style scoped lang="scss">

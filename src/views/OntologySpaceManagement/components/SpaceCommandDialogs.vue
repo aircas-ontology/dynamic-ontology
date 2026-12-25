@@ -37,17 +37,24 @@
       <el-radio value="SCHEMA">仅结构</el-radio>
       <el-radio value="INSTANCE">含实例数据</el-radio>
     </el-radio-group>
+    <div class="space-command-dialogs__format">
+      <span>文件格式</span>
+      <el-radio-group :model-value="format" :disabled="busy" ariaLabel="文件格式" @update:model-value="setOntologySpaceExportFormat">
+        <el-radio value="JSON">JSON</el-radio>
+        <el-radio value="OWL">OWL</el-radio>
+      </el-radio-group>
+    </div>
     <p v-if="error" class="space-command-dialogs__error" role="alert">{{ error }}</p>
     <template #footer>
       <el-button :disabled="busy" @click="exportVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="emit('confirmExport', exportType)">导出</el-button>
+      <el-button type="primary" :loading="busy" @click="emit('confirmExport', exportType, format)">导出</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import type { OntologySpaceExportType, OntologySpaceItem } from "@/types";
+import type { OntologySpaceExportFormat, OntologySpaceExportType, OntologySpaceItem } from "@/types";
 
 defineProps<{
   space: OntologySpaceItem | null;
@@ -58,7 +65,16 @@ defineProps<{
 const deleteVisible = defineModel<boolean>("deleteVisible", { required: true });
 const exportVisible = defineModel<boolean>("exportVisible", { required: true });
 const exportType = ref<OntologySpaceExportType>("INSTANCE");
-const emit = defineEmits<{ confirmDelete: []; confirmExport: [exportType: OntologySpaceExportType] }>();
+const format = ref<OntologySpaceExportFormat>("JSON");
+const emit = defineEmits<{ confirmDelete: []; confirmExport: [exportType: OntologySpaceExportType, format: OntologySpaceExportFormat] }>();
+
+/**
+ * @description 切换对象空间导出文件格式。只接受 JSON 与 OWL。
+ * @param value 单选组当前值。
+ */
+function setOntologySpaceExportFormat(value: string | number | boolean | undefined): void {
+  if (value === "JSON" || value === "OWL") format.value = value;
+}
 
 /**
  * @description 切换对象空间导出类型。只接受 SCHEMA 与 INSTANCE。
@@ -77,6 +93,7 @@ function setOntologySpaceExportType(value: string | number | boolean | undefined
 function resetOntologySpaceExportType(visible: boolean) {
   if (visible) {
     exportType.value = "INSTANCE";
+    format.value = "JSON";
   }
 }
 
@@ -91,6 +108,13 @@ watch(exportVisible, resetOntologySpaceExportType);
 }
 
 .space-command-dialogs__export-type {
+  margin-top: 12px;
+}
+
+.space-command-dialogs__format {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   margin-top: 12px;
 }
 

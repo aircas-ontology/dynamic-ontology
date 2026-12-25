@@ -13,7 +13,7 @@
       <el-form-item label="用户类型">
         <el-radio-group :model-value="userKind" :disabled="Boolean(editingUser)" @update:model-value="updateUserKind">
           <el-radio-button value="ui">界面用户</el-radio-button>
-          <el-radio-button value="openapi">openApi用户</el-radio-button>
+          <el-radio-button v-if="allowOpenApiUser" value="openapi">openApi用户</el-radio-button>
         </el-radio-group>
       </el-form-item>
       <el-form-item v-if="userKind === 'ui'" label="用户名" :error="usernameError">
@@ -114,6 +114,7 @@ const props = defineProps<{
   spaceOptions: UserPermissionSpaceOption[];
   roleOptions: UserPermissionRoleItem[];
   editingUser?: UserPermissionUserItem | null;
+  allowOpenApiUser?: boolean;
 }>();
 const emit = defineEmits<{ submit: [draft: UserPermissionCreateUserDraft] }>();
 let nextSpaceRoleRowSequence = 1;
@@ -224,6 +225,7 @@ function applyEditingUser(): void {
  */
 function updateUserKind(value: string | number | boolean | undefined): void {
   if (!isUserPermissionUserKind(value)) return;
+  if (value === "openapi" && !props.allowOpenApiUser) return;
   userKind.value = value;
   usernameError.value = "";
   passwordError.value = "";
@@ -324,6 +326,11 @@ function submitCreateUserForm(): void {
   passwordError.value = "";
   spaceError.value = "";
   missingRoleRowKeys.value = [];
+
+  if (!props.editingUser && userKind.value === "openapi" && !props.allowOpenApiUser) {
+    spaceError.value = "空间管理员不能创建 OpenAPI 用户。";
+    return;
+  }
 
   if (!props.editingUser && userKind.value === "ui") {
     if (!username.value.trim()) {

@@ -277,6 +277,7 @@ function readExportResponseHeader(headers: AxiosResponse["headers"], name: strin
  * @param params 查询参数。
  * @param {number} params.spaceId 对象空间 id，必填。
  * @param {string} params.exportType 导出类型，必填。SCHEMA 表示仅结构，INSTANCE 表示含实例数据。
+ * @param {string} params.format 文件格式，必填。JSON 或 OWL。
  * @returns 文件内容和用于命名的响应头。
  */
 export async function getExportOntologySpaceInterface(params: ExportOntologySpaceParams): Promise<ExportOntologySpaceFile> {

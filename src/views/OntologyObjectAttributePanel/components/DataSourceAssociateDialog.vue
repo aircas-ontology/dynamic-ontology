@@ -188,6 +188,7 @@
                     <span class="property-list__anchor-col" aria-hidden="true" />
                     <span>名称</span>
                     <span>API 名称</span>
+                    <span>数据类型</span>
                     <span>分类</span>
                   </div>
                   <div
@@ -207,6 +208,7 @@
                       {{ property.displayName }}{{ formatDatasourceKeyMarks(property) }}
                     </span>
                     <span :title="property.apiName">{{ property.apiName }}</span>
+                    <span :title="property.propertyType || undefined">{{ property.propertyType || "—" }}</span>
                     <span :title="property.categoryName">{{ property.categoryName }}</span>
                   </div>
                   <div v-if="!properties.length" class="property-list__empty">暂无属性</div>
@@ -1488,7 +1490,7 @@ onBeforeUnmount(() => {
 .property-list__header,
 .property-list__row {
   display: grid;
-  grid-template-columns: 20px 1.1fr 1.2fr 0.9fr;
+  grid-template-columns: 20px 1.1fr 1.2fr 0.9fr 0.9fr;
   gap: 8px;
   align-items: center;
   min-height: 34px;

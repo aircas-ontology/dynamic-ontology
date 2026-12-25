@@ -562,6 +562,22 @@ test("space behavior workspace uses shared tree and relation table surfaces", ()
   assert.match(listSource, /command="delete"/);
 });
 
+test("behavior execution controls require ACTION_WRITE", () => {
+  const listSource = readSource("../src/views/SpaceBehaviorWorkspace/components/BehaviorListPanel.vue");
+  const workspaceSource = readSource("../src/views/SpaceBehaviorWorkspace/index.vue");
+  const detailSource = readSource("../src/views/EntityBrowsingObjectProfile/components/ObjectProfileEntityDetail.vue");
+  const behaviorCardSource = readSource("../src/views/EntityBrowsingObjectProfile/components/ObjectProfileEntityBehaviors.vue");
+
+  assert.match(listSource, /<el-button[^>]*:disabled="writeDisabled"[^>]*@click="emit\('test'/);
+  assert.match(workspaceSource, /resolveSpaceAccess\(spaceId\.value, "ACTION", loginPermissions\)/);
+  assert.match(workspaceSource, /if \(writeDisabled\.value\)/);
+  assert.match(detailSource, /resolveSpaceAccess\(props\.spaceId, "ACTION", loginPermissions\)/);
+  assert.match(detailSource, /:action-write-allowed="actionWriteAllowed"/);
+  assert.match(detailSource, /if \(!actionWriteAllowed\.value\)/);
+  assert.match(behaviorCardSource, /actionWriteAllowed\?: boolean/);
+  assert.match(behaviorCardSource, /:disabled="!actionWriteAllowed"/);
+});
+
 test("space behavior workspace loads the action category tree on entry", () => {
   const source = readSource("../src/views/SpaceBehaviorWorkspace/composables/useSpaceBehaviorWorkspace.ts");
   const panelSource = readSource("../src/views/SpaceBehaviorWorkspace/components/BehaviorCategoryPanel.vue");

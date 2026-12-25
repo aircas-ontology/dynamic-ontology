@@ -4,6 +4,7 @@
       <form class="user-management-panel__search" @submit.prevent="handleUserSearch">
         <el-input v-model="keywordDraft" clearable placeholder="请输入用户名" @clear="handleUserSearch" />
         <el-select
+          v-if="isPlatformAdmin"
           v-model="selectedUserType"
           class="user-management-panel__user-type-filter"
           ariaLabel="用户类型"
@@ -57,6 +58,7 @@
       :space-options="spaceOptions"
       :role-options="roleOptions"
       :editing-user="editingUser"
+      :allow-open-api-user="isPlatformAdmin"
       @submit="submitUserForm"
     />
     <UserManagementPermissionDialog v-model="permissionDialogVisible" :user="permissionUser" />
@@ -80,6 +82,7 @@ import { getLoginPermissions, getLoginUsername } from "@/utils/authToken";
 import { resolveSpaceMembership } from "@/utils/spacePermissions";
 
 const loginPermissions = getLoginPermissions();
+const isPlatformAdmin = loginPermissions.role === "PLATFORM_ADMIN";
 const editingUser = ref<UserPermissionUserItem | null>(null);
 const allSpaceOptions = ref<UserPermissionSpaceOption[]>([]);
 /**
@@ -252,6 +255,11 @@ async function submitUserForm(draft: UserPermissionCreateUserDraft): Promise<voi
       userDialogVisible.value = false;
       editingUser.value = null;
     }
+    return;
+  }
+  if (!isPlatformAdmin && draft.userKind === "openapi") {
+    createError.value = "空间管理员不能创建 OpenAPI 用户。";
+    createStatus.value = "error";
     return;
   }
   const created = await submitCreateUserManagementUser(draft);

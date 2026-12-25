@@ -172,6 +172,7 @@ interface OntologyPropertyMappingItem {
   id: string;
   displayName: string;
   apiName: string;
+  propertyType: string;
   categoryName: string;
   storageGroup: string;
   isPrimary: boolean;
@@ -348,6 +349,7 @@ const ontologyPropertyMappings = computed<OntologyPropertyMappingItem[]>(() =>
         id,
         displayName: item.displayName ?? "",
         apiName: item.apiName ?? "",
+        propertyType: item.propertyType ?? "",
         categoryName: findCategory(categories.value, item.categoryId === undefined ? "" : String(item.categoryId))?.label ?? "未分类",
         storageGroup: item.storageGroup ?? "",
         isPrimary: item.isPrimaryKey === true,

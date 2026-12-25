@@ -37,6 +37,7 @@ test("export ontology space api gets the prefixed space export uri as a blob", (
   assert.match(fn[0], /responseType:\s*"blob"/);
   assert.match(fn[0], /timeout:\s*msPerDay/);
   assert.match(apiSource, /params\.exportType 导出类型，必填。SCHEMA 表示仅结构，INSTANCE 表示含实例数据。/);
+  assert.match(apiSource, /params\.format 文件格式，必填。JSON 或 OWL。/);
   assert.match(apiSource, /import \{ msPerDay \} from "@\/utils\/constants"/);
   assert.match(apiSource, /import type \{[\s\S]*ExportOntologySpaceFile[\s\S]*ExportOntologySpaceParams[\s\S]*\} from "@\/types"/);
 });
@@ -53,18 +54,18 @@ test("apis barrel exports the space export interface in dictionary order", () =>
 test("space export confirmation calls the export api instead of local json", () => {
   const actionsSource = readSource("../src/views/OntologySpaceManagement/composables/useSpaceManagementActions.ts");
   const dialogSource = readSource("../src/views/OntologySpaceManagement/components/SpaceCommandDialogs.vue");
-  assert.match(actionsSource, /confirmExportOntologySpace\(exportType: OntologySpaceExportType\)/);
-  assert.match(actionsSource, /getExportOntologySpaceInterface\(\{ spaceId, exportType \}\)/);
+  assert.match(actionsSource, /confirmExportOntologySpace\(exportType: OntologySpaceExportType, format: OntologySpaceExportFormat\)/);
+  assert.match(actionsSource, /getExportOntologySpaceInterface\(\{ spaceId, exportType, format \}\)/);
   assert.doesNotMatch(actionsSource, /serializeSpace/);
   assert.match(dialogSource, /导出「\{\{ space\?\.displayName \}\}」。/);
-  assert.match(dialogSource, /SCHEMA：仅结构/);
-  assert.match(dialogSource, /INSTANCE：含实例数据/);
+  assert.match(dialogSource, /<el-radio value="SCHEMA">仅结构<\/el-radio>/);
+  assert.match(dialogSource, /<el-radio value="INSTANCE">含实例数据<\/el-radio>/);
   assert.match(dialogSource, /ref<OntologySpaceExportType>\("INSTANCE"\)/);
   assert.match(dialogSource, /exportType\.value = "INSTANCE"/);
   assert.match(dialogSource, /class="space-command-dialogs__export-type"/);
   assert.match(dialogSource, /value="SCHEMA"/);
   assert.match(dialogSource, /value="INSTANCE"/);
-  assert.match(dialogSource, /emit\('confirmExport', exportType\)/);
+  assert.match(dialogSource, /emit\('confirmExport', exportType, format\)/);
   assert.doesNotMatch(dialogSource, /分类树、对象 schema 与实例数据/);
   assert.doesNotMatch(dialogSource, /尚未接入/);
   assert.doesNotMatch(dialogSource, /导出 JSON/);
@@ -118,4 +119,12 @@ test("export file name prefers content disposition and falls back by content typ
     }),
     "ship",
   );
+});
+
+test("space export dialog exposes JSON and OWL format options with JSON default", () => {
+  const source = readSource("../src/views/OntologySpaceManagement/components/SpaceCommandDialogs.vue");
+  assert.match(source, /文件格式/);
+  assert.match(source, /value="JSON"/);
+  assert.match(source, /value="OWL"/);
+  assert.match(source, /format = ref<OntologySpaceExportFormat>\(\s*"JSON"\s*\)/);
 });

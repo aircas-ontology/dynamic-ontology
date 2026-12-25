@@ -48,7 +48,14 @@
           </dl>
           <div class="entity-detail-behavior-card__actions">
             <el-button class="entity-detail-behavior-card__log" size="small" @click.stop="emit('open-logs', item)">调用日志</el-button>
-            <el-button class="entity-detail-behavior-card__execute" type="primary" size="small" @click.stop="emit('execute', item)">执行</el-button>
+            <el-button
+              class="entity-detail-behavior-card__execute"
+              type="primary"
+              size="small"
+              :disabled="!actionWriteAllowed"
+              @click.stop="emit('execute', item)"
+              >执行</el-button
+            >
             <el-button class="entity-detail-behavior-card__detail" size="small" @click.stop="emit('open-detail', item)">详情</el-button>
           </div>
         </div>
@@ -78,6 +85,7 @@ defineProps<{
   page: number;
   pageSize: number;
   total: number;
+  actionWriteAllowed?: boolean;
 }>();
 const actionKindLabels: Record<string, string> = { BASE: "基础行为", APPLICATION: "应用行为", TREE: "行为树" };
 const emit = defineEmits<{

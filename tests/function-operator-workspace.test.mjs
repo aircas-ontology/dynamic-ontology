@@ -109,9 +109,9 @@ test("function operator panel wires workspace composable and basic form", () => 
   assert.doesNotMatch(formSource, /v-for="item in FUNCTION_OPERATOR_TYPE_OPTIONS"/);
   {
     const detailSource = readSource("../src/components/FunctionOperatorDetailDrawer/FunctionOperatorDetailDrawer.vue");
-    assert.match(panelSource, /class="function-operator-card__actions"[\s\S]*@click="openTest\(operator\)">测试<\/el-button>/);
+    assert.match(panelSource, /class="function-operator-card__actions"[\s\S]*@click="handleFunctionOperatorTest\(operator\)">测试<\/el-button>/);
     assert.doesNotMatch(panelSource, /v-if="!browseOnly"[^\n]*class="function-operator-card__actions"/);
-    assert.match(panelSource, /label="操作"[\s\S]*@click\.stop="openTest\(asOperator\(row\)\)">测试<\/el-button>/);
+    assert.match(panelSource, /label="操作"[\s\S]*@click\.stop="handleFunctionOperatorTest\(asOperator\(row\)\)">测试<\/el-button>/);
     assert.doesNotMatch(panelSource, /el-table-column v-if="!browseOnly" label="操作"/);
     assert.match(panelSource, /v-if="!browseOnly && operator\.status !== ['"]published['"]"[^\n]*@click="openEdit\(operator\)"/);
     assert.match(panelSource, /v-if="!browseOnly && asOperator\(row\)\.status !== ['"]published['"]"[^\n]*@click\.stop="openEdit\(asOperator\(row\)\)"/);
@@ -472,6 +472,14 @@ test("function operator panel wires workspace composable and basic form", () => 
 
   assert.equal((drawerSource.match(/<el-tag/g) || []).length, 3);
   assert.equal((drawerSource.match(/<el-tag\b/g) || []).length, 3);
+});
+
+test("function operator test controls require FUNCTION_WRITE", () => {
+  const panelSource = readSource("../src/views/FunctionOperatorPanel/index.vue");
+  assert.match(panelSource, /resolveSpaceAccess\(spaceId\.value, "FUNCTION", loginPermissions\)/);
+  assert.match(panelSource, /:disabled="functionWriteDisabled"[^>]*@click="handleFunctionOperatorTest\(operator\)"/);
+  assert.match(panelSource, /:disabled="functionWriteDisabled"[^>]*@click\.stop="handleFunctionOperatorTest\(asOperator\(row\)\)"/);
+  assert.match(panelSource, /if \(functionWriteDisabled\.value\)/);
 });
 
 test("external api function create form shows endpoint method and auth without saving", () => {
