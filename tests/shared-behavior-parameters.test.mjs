@@ -254,6 +254,18 @@ test("behavior test execute can skip param validation while snapshots stay stric
   scope.stop();
 });
 
+test("OBJECT mode allows schedule snapshots without relation endpoint selections", async () => {
+  const { state, scope } = createBindingContext(true);
+  await state.loadApplicationTestForm();
+  state.updateApplicationInputMode("OBJECT");
+  state.updateParamValue("amount", "5");
+  const result = state.createParameterSnapshot({ allowMissingDataPrimaryKeys: true });
+  assert.equal(result.ok, true);
+  assert.equal(result.snapshot.request.inputMode, "OBJECT");
+  assert.equal(result.snapshot.request.linkEntitySelection, undefined);
+  scope.stop();
+});
+
 test("saved execution request restores property bindings, outputs, external values and link endpoints", async () => {
   const { state, scope } = createBindingContext(true);
   await state.loadApplicationTestForm();
