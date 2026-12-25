@@ -245,6 +245,7 @@
       :space-id="spaceId"
       :behavior="activeBehavior"
       :initial-entity="initialBehaviorEntity"
+      :action-write-allowed="actionWriteAllowed"
     />
     <BehaviorTreeTestDialog
       v-if="activeBehavior && activeBehavior.kind === 'behaviorTree'"

@@ -8,6 +8,7 @@
         class="workspace-type-tabs__item"
         :class="{ 'workspace-type-tabs__item-active': tab.id === activeTab }"
         role="tab"
+        :disabled="disabledTabs.includes(tab.id)"
         :aria-selected="tab.id === activeTab"
         @click="emit('update:activeTab', tab.id)"
       >
@@ -26,6 +27,7 @@ import { formatOverviewStat } from "../utils/overviewStats";
 const props = defineProps<{
   activeTab: ManagementWorkspaceTab;
   availableTabs: readonly ManagementWorkspaceTab[];
+  disabledTabs?: readonly ManagementWorkspaceTab[];
   counts?: Partial<Record<ManagementWorkspaceTab, number>>;
   countsLoading?: boolean;
 }>();
@@ -43,6 +45,7 @@ const workspaceTabs = computed(() => [
 ]);
 
 const visibleWorkspaceTabs = computed(() => workspaceTabs.value.filter((tab) => props.availableTabs.includes(tab.id)));
+const disabledTabs = computed(() => props.disabledTabs ?? []);
 
 /**
  * @description 计算资源 tab 的统计后缀文本；未传统计数据时不显示。
@@ -114,6 +117,10 @@ function countSuffix(tabId: ManagementWorkspaceTab): string {
 .workspace-type-tabs__item:hover {
   color: var(--aircas-color-text-primary);
   background: var(--aircas-color-card-background);
+}
+
+.workspace-type-tabs__item:disabled {
+  cursor: not-allowed;
 }
 
 .workspace-type-tabs__item:focus-visible {

@@ -24,8 +24,8 @@
       </el-button>
       <template #dropdown>
         <el-dropdown-menu>
-          <el-dropdown-item command="conceptual-model">概念构建</el-dropdown-item>
-          <el-dropdown-item command="export">导出</el-dropdown-item>
+          <el-dropdown-item command="conceptual-model" :disabled="!platformAdminAllowed">概念构建</el-dropdown-item>
+          <el-dropdown-item command="export" :disabled="!platformAdminAllowed">导出</el-dropdown-item>
           <el-dropdown-item command="delete" :disabled="!access.write" divided>删除</el-dropdown-item>
         </el-dropdown-menu>
       </template>
@@ -35,12 +35,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { getLoginPermissions } from "@/utils/authToken";
-import { canEnterSpace, resolveSpaceAccess } from "@/utils/spacePermissions";
+import { canEnterSpace, resolveSpaceAccess, resolveSpaceMembership } from "@/utils/spacePermissions";
 
 import { ArrowDown, Edit, Right } from "@element-plus/icons-vue";
 import type { OntologySpaceAction, OntologySpaceItem } from "@/types";
 const props = defineProps<{ space: OntologySpaceItem; browseOnly?: boolean; gradient?: boolean }>();
 const login = getLoginPermissions();
+const platformAdminAllowed = computed(() => resolveSpaceMembership(props.space.id, login).isAdmin);
 const access = computed(() => resolveSpaceAccess(props.space.id, "SPACE", login));
 const emit = defineEmits<{ action: [action: OntologySpaceAction, space: OntologySpaceItem] }>();
 /**
@@ -48,6 +49,7 @@ const emit = defineEmits<{ action: [action: OntologySpaceAction, space: Ontology
  * @param value 下拉菜单提交的未知命令。
  */
 function command(value: unknown) {
+  if (!platformAdminAllowed.value && (value === "conceptual-model" || value === "export")) return;
   if (value === "conceptual-model") {
     emit("action", value, props.space);
     return;

@@ -567,6 +567,9 @@ test("behavior execution controls require ACTION_WRITE", () => {
   const workspaceSource = readSource("../src/views/SpaceBehaviorWorkspace/index.vue");
   const detailSource = readSource("../src/views/EntityBrowsingObjectProfile/components/ObjectProfileEntityDetail.vue");
   const behaviorCardSource = readSource("../src/views/EntityBrowsingObjectProfile/components/ObjectProfileEntityBehaviors.vue");
+  const treeDialogSource = readSource("../src/components/BehaviorTreeTestDialog.vue");
+  const treePanelSource = readSource("../src/components/BehaviorTreeExecPanel.vue");
+  const browseSource = readSource("../src/views/EntityBrowsingBehavior/index.vue");
 
   assert.match(listSource, /<el-button[^>]*:disabled="writeDisabled"[^>]*@click="emit\('test'/);
   assert.match(workspaceSource, /resolveSpaceAccess\(spaceId\.value, "ACTION", loginPermissions\)/);
@@ -576,6 +579,13 @@ test("behavior execution controls require ACTION_WRITE", () => {
   assert.match(detailSource, /if \(!actionWriteAllowed\.value\)/);
   assert.match(behaviorCardSource, /actionWriteAllowed\?: boolean/);
   assert.match(behaviorCardSource, /:disabled="!actionWriteAllowed"/);
+  assert.match(treePanelSource, /:disabled="!actionWriteAllowed"[^>]*@click="emit\('run-test'\)"/);
+  assert.match(treeDialogSource, /:action-write-allowed="actionWriteAllowed"/);
+  assert.match(treeDialogSource, /if \(!props\.actionWriteAllowed\)/);
+  assert.match(treeDialogSource, /无法执行行为树/);
+  assert.match(workspaceSource, /:action-write-allowed="!writeDisabled"/);
+  assert.match(browseSource, /resolveSpaceAccess\(spaceId\.value, "ACTION", loginPermissions\)/);
+  assert.match(browseSource, /:action-write-allowed="actionWriteAllowed"/);
 });
 
 test("space behavior workspace loads the action category tree on entry", () => {

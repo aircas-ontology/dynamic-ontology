@@ -25,6 +25,11 @@ test("entity browsing exposes behavior-schedule tab and browseOnly schedule work
   assert.match(browseStatistics, /actionSchedulingCount/);
   assert.match(browseStatistics, /actionScheduling/);
   assert.match(browsingIndex, /"behavior-schedule":\s*counts\.value\.actionScheduling/);
+  assert.match(tabsSource, /:disabled="disabledTabs\.includes\(tab\.id\)"/);
+  assert.match(tabsSource, /disabledTabs\?: readonly ManagementWorkspaceTab\[\]/);
+  assert.match(browsingIndex, /resolveSpaceAccess\(spaceId\.value, workspaceResources\[tab\], loginPermissions\)\.read/);
+  assert.match(browsingIndex, /:disabled-tabs="disabledTabs"/);
+  assert.match(browsingIndex, /disabledTabs\.value\.includes\(tab\)/);
 });
 
 test("both space kinds share the browse workspace and preserve origin in nested routes", () => {

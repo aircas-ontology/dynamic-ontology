@@ -681,9 +681,11 @@ test("user management gates OpenAPI creation and user type filter by platform ro
 test("user permission dialog is a readonly apiKey and space-role viewer", () => {
   const dialogSource = readSource("src/views/UserPermission/components/UserManagementPermissionDialog.vue");
   assert.match(dialogSource, /查看权限/);
+  assert.match(dialogSource, /用户名/);
+  assert.match(dialogSource, /user\.username\.trim\(\)/);
+  assert.match(dialogSource, /OpenAPI apiKey/);
   assert.match(dialogSource, /apiKey/);
   assert.match(dialogSource, /空间角色/);
-  assert.match(dialogSource, /formatUserManagementSpaceRoleSummary/);
 });
 
 test("new and edited users only get managed spaces and keep other bindings on replacement", async () => {

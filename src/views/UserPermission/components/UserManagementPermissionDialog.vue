@@ -1,8 +1,12 @@
 <template>
   <el-dialog v-model="visible" title="查看权限" width="min(480px, 94vw)" :close-on-click-modal="true" destroy-on-close>
     <dl v-if="user" class="user-management-permission-dialog__fields">
+      <div class="user-management-permission-dialog__field">
+        <dt>用户名</dt>
+        <dd>{{ user.username.trim() || "—" }}</dd>
+      </div>
       <div v-if="user.apiKey.trim()" class="user-management-permission-dialog__field">
-        <dt>apiKey</dt>
+        <dt>OpenAPI apiKey</dt>
         <dd class="user-management-permission-dialog__api-key">{{ user.apiKey.trim() }}</dd>
       </div>
       <div class="user-management-permission-dialog__field">

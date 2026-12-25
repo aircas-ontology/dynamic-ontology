@@ -34,17 +34,20 @@
       :query-object-catalog="behaviorTestApis.getOntologyCategoryTreeInterface"
       :space-id="spaceId"
       :behavior="activeBehavior"
+      :action-write-allowed="actionWriteAllowed"
       show-behavior-detail-panel
     />
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import * as behaviorTestApis from "@/apis";
 import BehaviorTestDialog from "@/components/BehaviorTestDialog/BehaviorTestDialog.vue";
 import BehaviorTreeTestDialog from "@/components/BehaviorTreeTestDialog.vue";
 import type { SpaceBehaviorItem } from "@/types";
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess } from "@/utils/spacePermissions";
 import BehaviorCategoryPanel from "./components/BehaviorCategoryPanel.vue";
 import BehaviorInstancePanel from "./components/BehaviorInstancePanel.vue";
 import { useEntityBrowsingBehaviorWorkspace } from "./composables/useEntityBrowsingBehaviorWorkspace";
@@ -71,6 +74,8 @@ const {
 } = useEntityBrowsingBehaviorWorkspace();
 
 const activeBehavior = ref<SpaceBehaviorItem | null>(null);
+const loginPermissions = getLoginPermissions();
+const actionWriteAllowed = computed(() => resolveSpaceAccess(spaceId.value, "ACTION", loginPermissions).write);
 const behaviorTestVisible = ref(false);
 const behaviorTreeTestVisible = ref(false);
 

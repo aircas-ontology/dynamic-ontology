@@ -57,6 +57,7 @@
           :instance-options="instanceOptions"
           :instance-loading-ids="instanceLoadingIds"
           :resolve-object-label="resolveObjectLabel"
+          :action-write-allowed="actionWriteAllowed"
           :show-load-plan-button="false"
           @run-test="runBehaviorTreeTest"
           @clear-logs="clearBehaviorTreeExecLogs"
@@ -77,6 +78,7 @@
 
 <script setup lang="ts">
 import { computed, onScopeDispose, reactive, ref, watch } from "vue";
+import { ElMessage } from "element-plus";
 import { getOntologyActionInfoInterface, type getOntologyCategoryTreeInterface } from "@/apis";
 import BehaviorTreeExecPanel from "@/components/BehaviorTreeExecPanel.vue";
 import { useBehaviorTreeExecution } from "@/composables/behaviorTree/useBehaviorTreeExecution";
@@ -92,10 +94,12 @@ const props = withDefaults(
     modelValue: boolean;
     spaceId: string;
     behavior: SpaceBehaviorItem | null;
+    /** 当前空间是否拥有 ACTION_WRITE。 */
+    actionWriteAllowed?: boolean;
     /** 为 true 时展示左侧行为详情栏；仅空间浏览行为详情使用。 */
     showBehaviorDetailPanel?: boolean;
   }>(),
-  { showBehaviorDetailPanel: false },
+  { showBehaviorDetailPanel: false, actionWriteAllowed: true },
 );
 
 const emit = defineEmits<{
@@ -137,7 +141,7 @@ const {
   execNodeBlocks,
   resolveObjectLabel,
   loadBehaviorTreeExecutePlan,
-  runBehaviorTreeTest,
+  runBehaviorTreeTest: executeBehaviorTreeTest,
   clearBehaviorTreeExecLogs,
   loadBehaviorTreeEntityOptions,
   loadBehaviorTreeGroupRowOptions,
@@ -156,6 +160,17 @@ const {
   objectOptions,
   objectProperties,
 });
+
+/**
+ * @description 按空间 ACTION_WRITE 权限执行行为树测试，无权限时阻止命令提交。
+ */
+async function runBehaviorTreeTest(): Promise<void> {
+  if (!props.actionWriteAllowed) {
+    ElMessage.warning("当前空间没有行为写权限，无法执行行为树");
+    return;
+  }
+  await executeBehaviorTreeTest();
+}
 
 /**
  * @description 加载空间对象目录，供实例标签展示。

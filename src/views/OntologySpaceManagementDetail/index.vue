@@ -28,7 +28,7 @@
         @update:active-tab="openTab"
       >
         <template #actions>
-          <el-button v-if="status === 'ready' && space" type="primary" @click="openConceptualModel">
+          <el-button v-if="status === 'ready' && space" type="primary" :disabled="!canBuildConceptualModel" @click="openConceptualModel">
             <el-icon><Connection /></el-icon>概念构建
           </el-button>
         </template>
@@ -44,7 +44,7 @@
 
 <script setup lang="ts">
 import { getLoginPermissions } from "@/utils/authToken";
-import { resolveSpaceAccess, workspaceResources } from "@/utils/spacePermissions";
+import { resolveSpaceAccess, resolveSpaceMembership, workspaceResources } from "@/utils/spacePermissions";
 
 import { computed, provide } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -65,6 +65,7 @@ const route = useRoute();
 const isEmbedded = computed(() => typeof route.query.userName === "string" && route.query.userName.trim().length > 0);
 const { status, error, space, spaceId, activeTab, availableTabs, load } = useSpaceWorkspace();
 const loginPermissions = getLoginPermissions();
+const canBuildConceptualModel = computed(() => resolveSpaceMembership(spaceId.value, loginPermissions).isAdmin);
 const disabledTabs = computed(() => availableTabs.value.filter((tab) => !resolveSpaceAccess(spaceId.value, workspaceResources[tab], loginPermissions).read));
 // 空间统计由布局层加载一次，供 tab 菜单后缀使用。
 const spaceOverview = useSpaceOverview(spaceId);
@@ -98,7 +99,7 @@ function openTab(tab: ManagementWorkspaceTab) {
 /** @description 使用当前已加载空间进入概念构建画布。 */
 function openConceptualModel() {
   const current = space.value;
-  if (status.value !== "ready" || !current) return;
+  if (status.value !== "ready" || !current || !canBuildConceptualModel.value) return;
   void router.push({
     name: "OntologyConceptualModelCreate",
     query: { ...route.query, spaceId: current.id, spaceName: current.displayName, spaceApiName: current.apiName },

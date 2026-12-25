@@ -169,15 +169,30 @@ test("theme space light theme uses light backgrounds for list and creation panel
 test("space actions expose conceptual model build with current space context", () => {
   const actionsSource = readFileSync(new URL("../src/views/OntologySpaceManagement/components/SpaceActions.vue", import.meta.url), "utf8");
   const composableSource = readFileSync(new URL("../src/views/OntologySpaceManagement/composables/useSpaceManagementActions.ts", import.meta.url), "utf8");
+  const detailSource = readFileSync(new URL("../src/views/OntologySpaceManagementDetail/index.vue", import.meta.url), "utf8");
   assert.match(actionsSource, /command="conceptual-model"/);
-  assert.match(actionsSource, /v-if="canBuildConceptualModel"/);
-  assert.match(actionsSource, /metrics\.ontology === 0/);
+  assert.match(actionsSource, /:disabled="!platformAdminAllowed"/);
+  assert.match(actionsSource, /command="export" :disabled="!platformAdminAllowed"/);
+  assert.match(actionsSource, /resolveSpaceMembership\(props\.space\.id, login\)\.isAdmin/);
   assert.match(actionsSource, /value === "conceptual-model"/);
   assert.match(composableSource, /action === "conceptual-model"/);
   assert.match(composableSource, /name: "OntologyConceptualModelCreate"/);
   assert.match(composableSource, /spaceId: space\.id/);
   assert.match(composableSource, /spaceName: space\.displayName/);
   assert.match(composableSource, /spaceApiName: space\.apiName/);
+  assert.match(composableSource, /action === "export" \|\| action === "conceptual-model"/);
+  assert.match(composableSource, /仅平台管理员或空间管理员可以使用该功能/);
+  assert.match(detailSource, /:disabled="!canBuildConceptualModel"/);
+  assert.match(detailSource, /resolveSpaceMembership\(spaceId\.value, loginPermissions\)\.isAdmin/);
+});
+
+test("space export and conceptual model require platform administrator", () => {
+  const actionsSource = readFileSync(new URL("../src/views/OntologySpaceManagement/composables/useSpaceManagementActions.ts", import.meta.url), "utf8");
+  const conceptualSource = readFileSync(new URL("../src/views/OntologyConceptualModelCreate/index.vue", import.meta.url), "utf8");
+  assert.match(actionsSource, /confirmExportOntologySpace[\s\S]*?resolveSpaceMembership\(activeSpace\.value\.id, getLoginPermissions\(\)\)\.isAdmin/);
+  assert.match(conceptualSource, /const canUseConceptualModel = computed\(\(\) => .*resolveSpaceMembership\(routeSpaceId\.value, loginPermissions\)\.isAdmin/);
+  assert.match(conceptualSource, /仅平台管理员或空间管理员可以使用概念构建/);
+  assert.match(conceptualSource, /await router\.replace\(\{ name: "OntologySpaceManagement" \}\)/);
 });
 
 test("conceptual model canvas displays route space context as readonly fields", () => {

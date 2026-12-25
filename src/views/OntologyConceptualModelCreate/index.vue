@@ -206,6 +206,8 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { QuestionFilled } from "@element-plus/icons-vue";
 import { useRoute, useRouter } from "vue-router";
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceMembership } from "@/utils/spacePermissions";
 import { createOntologySpaceWithCanvasContentInterface, getOntologySpaceCanvasContentInterface, getOntologyPropertyDetailByOntologyIdInterface } from "@/apis";
 import ApiNameSuggestHint from "@/components/ApiNameSuggestHint/ApiNameSuggestHint.vue";
 import { useApiNameSuggest } from "@/composables/shared/useApiNameSuggest";
@@ -257,6 +259,7 @@ interface Relation {
 }
 const router = useRouter();
 const route = useRoute();
+const loginPermissions = getLoginPermissions();
 const graphCanvasRef = ref<{ zoomBy: (delta: number) => void; fit: () => void } | null>(null);
 const spaceDisplayName = ref("新建空间");
 const spaceApiName = ref("");
@@ -283,6 +286,7 @@ function clearFieldError(kind: Selection["kind"], id: number, field: string): vo
 }
 const canvasLoading = ref(false);
 const canvasLoadError = ref("");
+const canUseConceptualModel = computed(() => (routeSpaceId.value === undefined ? false : resolveSpaceMembership(routeSpaceId.value, loginPermissions).isAdmin));
 const zoom = ref(100);
 const selected = ref<Selection | null>({ kind: "object", id: 1 });
 const objects = ref<ModelObject[]>([{ id: 1, displayName: "Object_1", apiName: "Object_1", description: "", x: 120, y: 100, attributes: [] }]);
@@ -486,6 +490,11 @@ let initialCanvasContent: CreateOntologySpaceWithCanvasContentParams["base"];
  * @description 查询已有空间的画布内容并回显到概念模型页面。
  */
 async function loadConceptualModelCanvas() {
+  if (!canUseConceptualModel.value) {
+    canvasLoadError.value = "仅平台管理员或空间管理员可以使用概念构建。";
+    await router.replace({ name: "OntologySpaceManagement" });
+    return;
+  }
   const spaceId = routeSpaceId.value;
   if (spaceId === undefined) return;
   const requestId = ++canvasLoadRequestId;
@@ -855,6 +864,10 @@ function buildCanvasSpaceParams(): CreateOntologySpaceWithCanvasContentParams {
 /** @description 调用画布保存接口，成功后进入目标空间概览，失败时保留当前画布。 */
 
 async function saveConceptualModel() {
+  if (!canUseConceptualModel.value) {
+    saveError.value = "仅平台管理员或空间管理员可以使用概念构建。";
+    return;
+  }
   if (saving.value || canvasLoading.value || canvasLoadError.value || (routeSpaceId.value !== undefined && !initialCanvasContent)) return;
   saveError.value = "";
   if (!spaceDisplayName.value.trim()) {

@@ -1,5 +1,5 @@
 import { getLoginPermissions } from "@/utils/authToken";
-import { canCreateOntologySpace, canEnterSpace } from "@/utils/spacePermissions";
+import { canCreateOntologySpace, canEnterSpace, resolveSpaceMembership } from "@/utils/spacePermissions";
 import { computed, ref, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -69,6 +69,11 @@ export function useSpaceManagementActions(options: SpaceManagementActionOptions)
    */
   function handleOntologySpaceAction(action: OntologySpaceAction, space: OntologySpaceItem) {
     if (action === "enter" && !canEnterSpace(space.id, getLoginPermissions())) return;
+    if ((action === "export" || action === "conceptual-model") && !resolveSpaceMembership(space.id, getLoginPermissions()).isAdmin) {
+      actionStatus.value = "error";
+      actionError.value = "仅平台管理员或空间管理员可以使用该功能。";
+      return;
+    }
     activeSpace.value = space;
     resetOntologySpaceCommandState();
     if (action === "enter") {
@@ -200,6 +205,11 @@ export function useSpaceManagementActions(options: SpaceManagementActionOptions)
    */
   async function confirmExportOntologySpace(exportType: OntologySpaceExportType, format: OntologySpaceExportFormat) {
     if (!activeSpace.value || actionBusy.value) return;
+    if (!resolveSpaceMembership(activeSpace.value.id, getLoginPermissions()).isAdmin) {
+      actionStatus.value = "error";
+      actionError.value = "仅平台管理员或空间管理员可以导出空间。";
+      return;
+    }
     const spaceId = Number(activeSpace.value.id);
     if (!Number.isInteger(spaceId)) {
       actionStatus.value = "error";

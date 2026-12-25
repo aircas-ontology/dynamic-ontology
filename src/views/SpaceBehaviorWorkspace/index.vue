@@ -79,6 +79,7 @@
       v-model="behaviorTreeTestVisible"
       :space-id="spaceId"
       :behavior="activeBehavior"
+      :action-write-allowed="!writeDisabled"
     />
     <BehaviorStatusDialog v-model="behaviorStatusVisible" :behavior="activeBehavior" :loading="actionLoading" @confirm="handleBehaviorStatusSubmit" />
     <BehaviorDeleteDialog

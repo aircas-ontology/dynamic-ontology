@@ -2,7 +2,9 @@
   <div class="behavior-tree-exec">
     <div v-if="showLoadPlanButton || showRunButton" class="behavior-tree-exec__toolbar">
       <el-button v-if="showLoadPlanButton" :loading="planStatus === 'loading'" @click="emit('load-plan')">读取执行要求</el-button>
-      <el-button v-if="showRunButton" type="primary" :loading="testStatus === 'submitting'" @click="emit('run-test')">执行</el-button>
+      <el-button v-if="showRunButton" type="primary" :loading="testStatus === 'submitting'" :disabled="!actionWriteAllowed" @click="emit('run-test')"
+        >执行</el-button
+      >
     </div>
 
     <p v-if="planStatus === 'loading'" class="behavior-tree-exec__state" role="status">正在读取执行要求…</p>
@@ -378,12 +380,15 @@ const props = withDefaults(
     showLoadPlanButton?: boolean;
     /** 是否展示「执行」；调度配置场景关闭。 */
     showRunButton?: boolean;
+    /** 当前空间是否拥有 ACTION_WRITE。 */
+    actionWriteAllowed?: boolean;
     /** 是否展示接口日志；调度配置场景关闭。 */
     showLogs?: boolean;
   }>(),
   {
     showLoadPlanButton: true,
     showRunButton: true,
+    actionWriteAllowed: true,
     showLogs: true,
     blackboardGroupRows: () => ({}),
     groupRowOptions: () => ({}),

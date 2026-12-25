@@ -20,6 +20,7 @@
         <WorkspaceTypeTabs
           :active-tab="activeTab"
           :available-tabs="availableTabs"
+          :disabled-tabs="disabledTabs"
           :counts="spaceOverviewCounts"
           :counts-loading="spaceOverviewCountsLoading"
           @update:active-tab="openEntityBrowseTab"
@@ -40,6 +41,8 @@
 import { computed } from "vue";
 import { ArrowLeft } from "@element-plus/icons-vue";
 import { useRoute, useRouter } from "vue-router";
+import { getLoginPermissions } from "@/utils/authToken";
+import { resolveSpaceAccess, workspaceResources } from "@/utils/spacePermissions";
 import AircasLoading from "@/components/AircasLoading.vue";
 import type { ManagementWorkspaceTab } from "@/types";
 import EntityBrowseOverview from "./components/EntityBrowseOverview.vue";
@@ -52,6 +55,8 @@ import { routeNameForEntityBrowseTab } from "./utils/workspaceTabs";
 const router = useRouter();
 const route = useRoute();
 const { status, error, spaceId, activeTab, availableTabs, loadEntityBrowseSpace } = useEntityBrowseWorkspace();
+const loginPermissions = getLoginPermissions();
+const disabledTabs = computed(() => availableTabs.value.filter((tab) => !resolveSpaceAccess(spaceId.value, workspaceResources[tab], loginPermissions).read));
 const { overview, counts, status: overviewStatus, error: overviewError, loadBrowseStatistics } = useEntityBrowseOverview(spaceId);
 const { behaviorTotal, status: behaviorCountStatus } = useEntityBrowseBehaviorCount(spaceId);
 /** 行为 Tab 角标使用行为列表接口 total。 */
@@ -73,7 +78,7 @@ const spaceOverviewCountsLoading = computed(() => overviewStatus.value === "load
  * @param tab 目标 Tab。
  */
 function openEntityBrowseTab(tab: ManagementWorkspaceTab) {
-  if (tab === activeTab.value) return;
+  if (tab === activeTab.value || disabledTabs.value.includes(tab)) return;
   void router.push({
     name: routeNameForEntityBrowseTab(tab),
     params: { spaceId: spaceId.value },
