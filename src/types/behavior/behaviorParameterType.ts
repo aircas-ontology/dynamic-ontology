@@ -184,7 +184,7 @@ export interface ApplicationCartesianAxisCandidate {
 
 /** 应用行为子表读取规则草稿（按完整参数路径）。 */
 export interface ApplicationListReadRuleDraft {
-  /** 读取行数文案；提交时解析为正整数。 */
+  /** 读取行数文案；提交时解析为正整数或 -1（全选）。 */
   rowCount: string;
   /** 排序属性 apiName。 */
   orderByProperty: string;

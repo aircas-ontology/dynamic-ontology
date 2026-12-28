@@ -212,17 +212,22 @@
         >
           <p class="behavior-test-dialog__list-read-rule-title">子表读取规则</p>
           <div class="behavior-test-dialog__list-read-rule-fields">
-            <el-input
+            <el-select
               class="behavior-test-dialog__entity-select"
               :model-value="controller.findApplicationListReadRuleDraft(controller.resolveApplicationRequestParamKey(leafRow)).rowCount"
               placeholder="读取行数"
+              filterable
+              allow-create
+              default-first-option
               clearable
               @update:model-value="
                 (value) =>
                   controller.updateApplicationListReadRuleDraft(controller.resolveApplicationRequestParamKey(leafRow), { rowCount: String(value ?? '') })
               "
               @focus="() => void controller.ensureApplicationListReadRulePropertyOptions(leafRow)"
-            />
+            >
+              <el-option label="全选" value="-1" />
+            </el-select>
             <el-select
               class="behavior-test-dialog__entity-select"
               :model-value="controller.findApplicationListReadRuleDraft(controller.resolveApplicationRequestParamKey(leafRow)).orderByProperty"

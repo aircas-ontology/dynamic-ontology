@@ -25,7 +25,11 @@ import type * as BehaviorApis from "@/apis";
 import type { BuildApplicationTestRequestParamsResult } from "@/utils/behaviorParameters/buildApplicationTestRequestParams";
 import { cloneBehaviorParameterSnapshot } from "@/utils/behaviorParameters/cloneBehaviorParameterSnapshot";
 import { formatActionInfoLinkSummary, joinActionInfoLinkIdentifiers, listActionInfoLinkMappings } from "@/utils/behaviorParameters/listActionInfoLinkMappings";
-import { buildApplicationTestRequestParams, type ApplicationTestParamBindingSelection } from "@/utils/behaviorParameters/buildApplicationTestRequestParams";
+import {
+  buildApplicationTestRequestParams,
+  normalizeListReadRule,
+  type ApplicationTestParamBindingSelection,
+} from "@/utils/behaviorParameters/buildApplicationTestRequestParams";
 import { coerceBehaviorTestParamValue } from "@/utils/behaviorParameters/coerceBehaviorTestParamValue";
 import {
   buildApplicationOntologyPickerKey,
@@ -1099,11 +1103,9 @@ export function useBehaviorParameters(
       if (!requestKey) continue;
       const draft = applicationListReadRules.value[requestKey];
       if (!draft) continue;
-      const rowCount = Number(draft.rowCount);
-      const orderByProperty = draft.orderByProperty.trim();
-      const sort = draft.sort === "DESC" ? "DESC" : "ASC";
-      if (!Number.isFinite(rowCount) || rowCount <= 0 || !orderByProperty) continue;
-      next[requestKey] = { rowCount: Math.floor(rowCount), orderByProperty, sort };
+      const normalized = normalizeListReadRule(draft);
+      if (!normalized) continue;
+      next[requestKey] = normalized;
     }
     return Object.keys(next).length > 0 ? next : undefined;
   }

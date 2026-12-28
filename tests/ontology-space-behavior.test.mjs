@@ -1973,6 +1973,63 @@ test("space behavior builds application test request params from form selections
     });
   }
 
+  const selectAllRows = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "OBJECT",
+    params: {},
+    inputParamSelections: [],
+    outputParamSelections: [],
+    linkEntitySelection: null,
+    listReadRules: {
+      "tracks.time": { rowCount: -1 },
+    },
+  });
+  assert.equal(selectAllRows.ok, true);
+  if (selectAllRows.ok) {
+    assert.deepEqual(selectAllRows.request.listReadRules, {
+      "tracks.time": { rowCount: -1 },
+    });
+  }
+
+  const selectAllStripsSort = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "GROUP",
+    params: {},
+    inputParamSelections: [],
+    groupInputs: [{ inputParamSelections: [], linkFromPrimaryKey: null, linkToPrimaryKey: null }],
+    outputParamSelections: [],
+    linkEntitySelection: null,
+    listReadRules: {
+      "tracks.time": { rowCount: -1, orderByProperty: "time", sort: "ASC" },
+    },
+  });
+  assert.equal(selectAllStripsSort.ok, true);
+  if (selectAllStripsSort.ok) {
+    assert.deepEqual(selectAllStripsSort.request.listReadRules, {
+      "tracks.time": { rowCount: -1 },
+    });
+  }
+
+  const invalidRowCounts = buildApplicationTestRequestParams({
+    ontologySpaceId: "156",
+    actionApi: "1126test1",
+    inputMode: "OBJECT",
+    params: {},
+    inputParamSelections: [],
+    outputParamSelections: [],
+    linkEntitySelection: null,
+    listReadRules: {
+      "tracks.time": { rowCount: 0, orderByProperty: "time", sort: "ASC" },
+      "tracks.other": { rowCount: -2, orderByProperty: "time", sort: "ASC" },
+    },
+  });
+  assert.equal(invalidRowCounts.ok, true);
+  if (invalidRowCounts.ok) {
+    assert.equal(invalidRowCounts.request.listReadRules, undefined);
+  }
+
   const objectRejectsBindings = buildApplicationTestRequestParams({
     ontologySpaceId: "156",
     actionApi: "1126test1",
@@ -2567,12 +2624,17 @@ test("application behavior parameter config exposes OBJECT mode and listReadRule
   assert.match(leafSource, /updateApplicationListReadRuleDraft/);
   assert.match(leafSource, /el-option label="DESC" value="DESC"/);
   assert.match(leafSource, /sort: value === 'DESC' \? 'DESC' : 'ASC'/);
+  assert.match(leafSource, /label="全选"/);
+  assert.match(leafSource, /value="-1"/);
+  assert.match(leafSource, /allow-create/);
+  assert.match(leafSource, /<el-select[\s\S]*placeholder="读取行数"/);
+  assert.match(composableSource, /normalizeListReadRule/);
   assert.doesNotMatch(leafSource, /model-value="ASC" disabled/);
   assert.match(composableSource, /inputMode: "OBJECT"/);
   assert.match(composableSource, /listReadRules/);
   assert.match(composableSource, /collectApplicationListReadRulesForRequest/);
   assert.match(composableSource, /shouldShowApplicationListReadRuleForm/);
-  assert.match(composableSource, /draft\.sort === "DESC" \? "DESC" : "ASC"/);
+  assert.match(composableSource, /current\.sort === "DESC" \? "DESC" : "ASC"/);
   assert.doesNotMatch(configSource, /对象模式将自动遍历关系两端全部实例，无需手动选择/);
   assert.match(configSource, /applicationInputMode === 'OBJECT'[\s\S]*updateApplicationCartesianFromSelection[\s\S]*updateApplicationCartesianToSelection/);
   assert.match(composableSource, /请至少选择关系 From 或 To 一端实例/);

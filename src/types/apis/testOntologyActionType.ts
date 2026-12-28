@@ -19,12 +19,12 @@ export type TestOntologyActionInputMode = "GROUP" | "OBJECT" | "CARTESIAN";
 
 /** 子表读取规则单项；键为完整参数路径（如 tracks.time）。 */
 export interface TestOntologyActionListReadRule {
-  /** 每个实例读取行数。 */
+  /** 每个实例读取行数；-1 表示读取全部行。 */
   rowCount: number;
-  /** 排序属性 apiName；须属于该存储分组。 */
-  orderByProperty: string;
-  /** 排序方向。 */
-  sort: "ASC" | "DESC";
+  /** 排序属性 apiName；须属于该存储分组。全选时省略。 */
+  orderByProperty?: string;
+  /** 排序方向。全选时省略。 */
+  sort?: "ASC" | "DESC";
 }
 
 /** 行为测试请求体。 */

@@ -312,6 +312,37 @@ function buildLinkEntityPrimaryKeys(
   return { ok: true, keys: { from: fromKeys, to: toKeys } };
 }
 
+/** 读取全部子表行时的 rowCount。 */
+export const APPLICATION_LIST_READ_ALL_ROW_COUNT = -1;
+
+/**
+ * @description 将草稿或请求规则规范化为可提交的 listReadRules 单项。
+ * @param rule 行数与可选排序。
+ * @returns 合法规则；全选仅含 rowCount -1；无效时返回 null。
+ */
+export function normalizeListReadRule(
+  rule:
+    | {
+        rowCount: number | string;
+        orderByProperty?: string;
+        sort?: string;
+      }
+    | null
+    | undefined,
+): TestOntologyActionListReadRule | null {
+  if (!rule) return null;
+  const rowCount = Number(rule.rowCount);
+  if (rowCount === APPLICATION_LIST_READ_ALL_ROW_COUNT) {
+    return { rowCount: APPLICATION_LIST_READ_ALL_ROW_COUNT };
+  }
+  if (!Number.isFinite(rowCount) || rowCount <= 0) return null;
+  const orderByProperty = (rule.orderByProperty ?? "").trim();
+  if (!orderByProperty) return null;
+  const sort = rule.sort === "DESC" ? "DESC" : rule.sort === "ASC" ? "ASC" : null;
+  if (!sort) return null;
+  return { rowCount: Math.floor(rowCount), orderByProperty, sort };
+}
+
 /**
  * @description 规范化并过滤可提交的 listReadRules。
  * @param rules 原始规则字典。
@@ -323,13 +354,9 @@ function buildListReadRules(rules: Record<string, TestOntologyActionListReadRule
   for (const [rawKey, rule] of Object.entries(rules)) {
     const key = rawKey.trim();
     if (!key || !rule) continue;
-    const rowCount = Number(rule.rowCount);
-    if (!Number.isFinite(rowCount) || rowCount <= 0) continue;
-    const orderByProperty = (rule.orderByProperty ?? "").trim();
-    if (!orderByProperty) continue;
-    const sort = rule.sort === "ASC" || rule.sort === "DESC" ? rule.sort : null;
-    if (!sort) continue;
-    next[key] = { rowCount: Math.floor(rowCount), orderByProperty, sort };
+    const normalized = normalizeListReadRule(rule);
+    if (!normalized) continue;
+    next[key] = normalized;
   }
   return Object.keys(next).length > 0 ? next : undefined;
 }
