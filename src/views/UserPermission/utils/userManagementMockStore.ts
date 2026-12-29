@@ -144,7 +144,7 @@ export function isUserPermissionUserKind(value: unknown): value is UserPermissio
 }
 
 /**
- * @description 校验新增用户草稿：界面用户需用户名和密码；空间角色可选，已填写时校验空间和角色匹配关系。
+ * @description 校验新增用户草稿：界面用户和 openApi 用户都需用户名，界面用户还需密码；空间角色可选，已填写时校验空间和角色匹配关系。
  * @param draft 新增用户草稿。
  * @param users 当前用户列表。
  * @param spaces 可选空间。
@@ -159,12 +159,10 @@ export function validateUserManagementCreateDraft(
 ): string {
   if (!isUserPermissionUserKind(draft.userKind)) return "请选择用户类型";
 
-  if (draft.userKind === "ui") {
-    const normalizedUsername = draft.username.trim();
-    if (!normalizedUsername) return "请输入用户名";
-    if (users.some((user) => user.username === normalizedUsername)) return "用户名已存在";
-    if (!draft.password) return "请输入密码";
-  }
+  const normalizedUsername = draft.username.trim();
+  if (!normalizedUsername) return "请输入用户名";
+  if (users.some((user) => user.username === normalizedUsername)) return "用户名已存在";
+  if (draft.userKind === "ui" && !draft.password) return "请输入密码";
 
   return validateUserManagementSpaceRoles(draft.userKind, draft.spaceRoles, spaces, roles);
 }
@@ -234,7 +232,7 @@ export function listUserManagementUsers(): UserPermissionUserItem[] {
 }
 
 /**
- * @description 向内存 mock 新增用户；界面用户保存密码但不返回，openApi 用户自动生成 apiKey 且用户名为空。
+ * @description 向内存 mock 新增用户；界面用户保存密码但不返回，openApi 用户保存用户名并自动生成 apiKey。
  * @param draft 新增用户草稿。
  * @param createdAt 创建时间，默认当前时间。
  * @returns 新增后的用户项。
@@ -246,7 +244,7 @@ export function createUserManagementUser(draft: UserPermissionCreateUserDraft, c
   if (validationError) throw new Error(validationError);
 
   const createdUser: UserPermissionUserItem = {
-    username: draft.userKind === "ui" ? draft.username.trim() : "",
+    username: draft.username.trim(),
     apiKey: draft.userKind === "openapi" ? createNextOpenApiKey(userManagementUsers) : "",
     userKind: draft.userKind,
     createdTime: formatUserManagementCreatedTime(createdAt),

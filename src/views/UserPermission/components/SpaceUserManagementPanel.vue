@@ -60,7 +60,9 @@
                 ><template #default="{ row: user }">{{ formatSpaceUserUpdateTime(user.updateTime) }}</template></el-table-column
               ><el-table-column label="操作" width="80"
                 ><template #default="{ row: user }"
-                  ><el-button link type="primary" @click="openSpaceUserRoleDialog(row.spaceId, user)">编辑</el-button></template
+                  ><el-button link type="primary" :disabled="isSpaceUserEditDisabled(user)" @click="openSpaceUserRoleDialog(row.spaceId, user)"
+                    >编辑</el-button
+                  ></template
                 ></el-table-column
               ></el-table
             >
@@ -104,6 +106,7 @@ import {
 } from "@/apis";
 import type { GetOntologyPermissionSpaceItem, GetOntologyPermissionSpacesParams, GetOntologyPermissionSpaceUserItem, OntologyAdminRoleVo } from "@/types";
 import { getLoginUsername } from "@/utils/authToken";
+import { isUserPermissionAdmin } from "@/utils/userPermissionAdmin";
 import AircasLoading from "@/components/AircasLoading.vue";
 type LoadStatus = "loading" | "success" | "empty" | "error";
 interface SpaceUserState {
@@ -176,7 +179,7 @@ async function loadSpaces(): Promise<void> {
   }
 }
 /**
- * @description 加载空间成员，排除当前登录用户和无权限的用户后确定列表状态。
+ * @description 加载空间成员，包含无权限和未绑定用户后确定列表状态。
  * @param spaceId 待查询的空间标识。
  * @returns 空间用户列表加载结束。
  */
@@ -192,10 +195,7 @@ async function loadSpaceUsers(spaceId: number): Promise<void> {
   try {
     const response = await getOntologyPermissionSpaceUsersInterface(spaceId);
     if (requestId !== state.requestId) return;
-    const currentUsername = getLoginUsername();
-    state.users = response.data.filter(
-      (user) => Array.isArray(user.permissions) && user.permissions.length > 0 && (!currentUsername || user.username !== currentUsername),
-    );
+    state.users = response.data;
     state.status = state.users.length ? "success" : "empty";
   } catch (cause) {
     if (requestId !== state.requestId) return;
@@ -211,7 +211,7 @@ async function loadSpaceUsers(spaceId: number): Promise<void> {
  */
 function formatSpaceType(type: GetOntologyPermissionSpaceItem["type"]): string {
   if (type === 0) return "空间";
-  if (type === 1) return "主题空间";
+  if (type === 1) return "主题";
   return "—";
 }
 
@@ -237,11 +237,22 @@ function formatSpaceUserUpdateTime(value?: string): string {
  * @param user 待编辑用户行。
  */
 function openSpaceUserRoleDialog(spaceId: number, user: unknown): void {
-  if (!isSpaceUserItem(user)) return;
+  if (!isSpaceUserItem(user) || isSpaceUserEditDisabled(user)) return;
   editingSpaceId.value = spaceId;
   editingSpaceUser.value = user;
   roleDialogVisible.value = true;
   void loadSpaceUserRoles();
+}
+
+/**
+ * @description 当前登录用户和平台管理员不可编辑空间角色。
+ * @param user 空间用户行。
+ * @returns 需要禁用编辑时返回 true。
+ */
+function isSpaceUserEditDisabled(user: unknown): boolean {
+  if (!isSpaceUserItem(user)) return true;
+  const currentUsername = getLoginUsername();
+  return Boolean(currentUsername && user.username === currentUsername) || user.roleCode === "PLATFORM_ADMIN" || isUserPermissionAdmin(user.username);
 }
 
 /**
@@ -304,6 +315,7 @@ function reloadSpaceUserRoles(): void {
  */
 async function submitSpaceUserRole(): Promise<void> {
   if (roleSubmitting.value || editingSpaceId.value === null || !editingSpaceUser.value || !canSubmitRole.value) return;
+  if (isSpaceUserEditDisabled(editingSpaceUser.value)) return;
   roleSubmitting.value = true;
   roleDialogError.value = "";
   try {

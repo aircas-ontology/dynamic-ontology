@@ -15,7 +15,7 @@ import {
 } from "../../../utils/functionOperatorBasicFilter.ts";
 import { isMainStorageGroup, normalizeStorageGroup } from "../../../utils/behaviorParameters/resolveAttributeValueSelection.ts";
 
-export type BuildBasicFunctionCreateActionParamsResult = CreateOntologyActionParams | { error: string };
+export type BuildBasicFunctionCreateActionParamsResult = Omit<CreateOntologyActionParams, "ontologySpaceId"> | { error: string };
 
 const AGG_FUNC_SET = new Set<string>(["SUM", "COUNT", "AVG", "MAX", "MIN", "DISTINCT"]);
 

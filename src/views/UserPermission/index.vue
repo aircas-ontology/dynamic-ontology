@@ -21,7 +21,8 @@ import SpaceUserManagementPanel from "./components/SpaceUserManagementPanel.vue"
 import { resolveUserPermissionDefaultTab, resolveUserPermissionTabs } from "./utils/resolveUserPermissionTabs";
 
 const loginUsername = getLoginUsername();
-const visibleTabs = resolveUserPermissionTabs(loginUsername, getLoginPermissions().role);
+const loginPermissions = getLoginPermissions();
+const visibleTabs = resolveUserPermissionTabs(loginUsername, loginPermissions.role, loginPermissions.spacePermissions);
 const activeTab = ref<TabPaneName>(resolveUserPermissionDefaultTab(loginUsername));
 </script>
 

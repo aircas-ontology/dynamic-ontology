@@ -118,6 +118,8 @@ export interface CreateOntologyActionLinkMapping {
 
 /** 创建行为请求体（属性值 / 关系实例 / 基础算子 / 基础函数 / 应用行为按字段选用）。 */
 export interface CreateOntologyActionParams {
+  /** 对象空间 id。 */
+  ontologySpaceId: number;
   actionApi: string;
   displayName: string;
   description?: string;

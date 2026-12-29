@@ -21,7 +21,7 @@ export const workspaceRoutes: RouteRecordRaw[] = [
         name: "ThemeSpaceBrowse",
         component: () => import("@/views/ThemeSpaceManagement/index.vue"),
         props: { browseOnly: true },
-        meta: { title: "主题空间浏览" },
+        meta: { title: "主题浏览" },
       },
       {
         path: "ontology-space-management",

@@ -4,6 +4,7 @@ import test from "node:test";
 import { compileScript, parse } from "@vue/compiler-sfc";
 import { ModuleKind, transpileModule } from "typescript";
 import * as Vue from "vue";
+import { isUserPermissionAdmin } from "../src/utils/userPermissionAdmin.ts";
 
 const source = readFileSync(new URL("../src/views/UserPermission/components/SpaceUserManagementPanel.vue", import.meta.url), "utf8");
 const script = compileScript(parse(source).descriptor, { id: "space-role" });
@@ -26,6 +27,7 @@ function createRolePanel(listRoles = async () => ({ data: [apiRole, uiRole] }), 
   const modules = {
     vue: { ...Vue, onMounted: () => {} },
     "@/utils/authToken": { getLoginUsername: () => username },
+    "@/utils/userPermissionAdmin": { isUserPermissionAdmin },
     "@/apis": {
       getOntologyAdminRolesInterface: (params) => {
         queries.push(params);
@@ -95,17 +97,25 @@ test("late results cannot replace newer empty options", async () => {
   assert.deepEqual(updates, []);
 });
 
-test("space lists hide only the exact current username and keep filtering empty permissions", async () => {
+test("space lists keep the current user and unbound users with empty permissions", async () => {
   const self = { ...user, userId: 1, userType: "SYSTEM_USER", username: "sj" };
   const other = { ...self, userId: 2, username: "sj1" };
   const another = { ...self, userId: 3, username: "sj2" };
-  const empty = { ...self, userId: 4, username: "empty", permissions: [] };
+  const empty = { ...self, userId: 4, username: "empty", roleCode: "NO_PERMISSION", roleName: "无", permissions: [] };
   const { panel } = createRolePanel(undefined, "sj", { 1: [self, other, empty, user], 2: [another, self], 3: [empty, self] });
   await Promise.all([1, 2, 3].map((id) => panel.loadSpaceUsers(id)));
-  assert.deepEqual(panel.userStates[1].users, [other, user]);
-  assert.deepEqual(panel.userStates[2].users, [another]);
-  assert.equal(panel.userStates[3].status, "empty");
-  assert.deepEqual(panel.userStates[3].users, []);
+  assert.deepEqual(panel.userStates[1].users, [self, other, empty, user]);
+  assert.deepEqual(panel.userStates[2].users, [another, self]);
+  assert.equal(panel.userStates[3].status, "success");
+  assert.deepEqual(panel.userStates[3].users, [empty, self]);
+  assert.equal(panel.isSpaceUserEditDisabled(empty), false);
+});
+
+test("empty space user response stays empty", async () => {
+  const { panel } = createRolePanel(undefined, "sj", { 1: [] });
+  await panel.loadSpaceUsers(1);
+  assert.equal(panel.userStates[1].status, "empty");
+  assert.deepEqual(panel.userStates[1].users, []);
 });
 
 test("missing login name keeps all permitted users", async () => {
@@ -115,10 +125,33 @@ test("missing login name keeps all permitted users", async () => {
   assert.deepEqual(panel.userStates[1].users, rows);
 });
 
-test("role update refresh still hides the current user", async () => {
-  const { panel } = createRolePanel(undefined, "sj", { 1: [user, { ...user, userId: 1, username: "sj", userType: "SYSTEM_USER" }] });
+test("role update refresh still keeps the current user", async () => {
+  const self = { ...user, userId: 1, username: "sj", userType: "SYSTEM_USER" };
+  const { panel } = createRolePanel(undefined, "sj", { 1: [user, self] });
   panel.openSpaceUserRoleDialog(1, user);
   await Vue.nextTick();
   await panel.submitSpaceUserRole();
-  assert.deepEqual(panel.userStates[1].users, [user]);
+  assert.deepEqual(panel.userStates[1].users, [user, self]);
+});
+
+test("space user edit is disabled for the current user and platform admin", async () => {
+  const self = { ...user, userId: 1, userType: "SYSTEM_USER", username: "sj", roleCode: "SPACE_ADMIN" };
+  const admin = { ...self, userId: 2, username: "admin", roleCode: "PLATFORM_ADMIN" };
+  const other = { ...self, userId: 3, username: "sj1", roleCode: "SPACE_VIEWER" };
+  const { panel, updates } = createRolePanel(undefined, "sj", { 1: [self, admin, other] });
+  assert.equal(typeof panel.isSpaceUserEditDisabled, "function");
+  assert.equal(panel.isSpaceUserEditDisabled(self), true);
+  assert.equal(panel.isSpaceUserEditDisabled(admin), true);
+  assert.equal(panel.isSpaceUserEditDisabled({ ...admin, roleCode: "" }), true);
+  assert.equal(panel.isSpaceUserEditDisabled(other), false);
+  panel.openSpaceUserRoleDialog(1, self);
+  panel.openSpaceUserRoleDialog(1, admin);
+  assert.equal(panel.roleDialogVisible.value, false);
+  panel.openSpaceUserRoleDialog(1, other);
+  assert.equal(panel.roleDialogVisible.value, true);
+  panel.editingSpaceUser.value = self;
+  panel.selectedRoleCode.value = uiRole.roleCode;
+  await panel.submitSpaceUserRole();
+  assert.deepEqual(updates, []);
+  assert.match(source, /:disabled="isSpaceUserEditDisabled\(user\)"/);
 });

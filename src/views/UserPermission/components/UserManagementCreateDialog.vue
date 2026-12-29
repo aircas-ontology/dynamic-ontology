@@ -16,7 +16,7 @@
           <el-radio-button v-if="allowOpenApiUser" value="openapi">openApi用户</el-radio-button>
         </el-radio-group>
       </el-form-item>
-      <el-form-item v-if="userKind === 'ui'" label="用户名" :error="usernameError">
+      <el-form-item label="用户名" :error="usernameError">
         <el-input v-model="username" ariaLabel="用户名" maxlength="64" placeholder="请输入用户名" :disabled="Boolean(editingUser)" />
       </el-form-item>
       <el-form-item v-if="userKind === 'ui'" :label="editingUser ? '新密码（可选）' : '密码'" :error="passwordError">
@@ -32,7 +32,21 @@
       </el-form-item>
       <el-form-item label="用户头像">
         <div class="user-management-create-dialog__picture-upload">
-          <img v-if="picture" :src="picture" alt="用户头像预览" class="user-management-create-dialog__picture-preview" />
+          <img
+            v-if="picture && !pictureLoadFailed"
+            :src="picture"
+            alt=""
+            class="user-management-create-dialog__picture-preview"
+            @error="markPictureLoadFailed"
+          />
+          <span
+            v-else-if="picture"
+            class="user-management-create-dialog__picture-preview user-management-create-dialog__picture-preview--failed"
+            role="img"
+            aria-label="头像无法访问"
+          >
+            <el-icon :size="20"><Picture /></el-icon>
+          </span>
           <el-upload
             action="#"
             :auto-upload="false"
@@ -53,6 +67,7 @@
               <el-select
                 :model-value="row.spaceId"
                 :ariaLabel="`空间 ${index + 1}`"
+                filterable
                 placeholder="请选择空间"
                 style="width: 100%"
                 @update:model-value="(value) => updateSpaceRoleRowSpace(row.rowKey, value)"
@@ -70,6 +85,7 @@
               <el-select
                 :model-value="row.originalLabel ? row.rowKey : row.roleId"
                 :ariaLabel="`角色 ${index + 1}`"
+                filterable
                 placeholder="请选择角色"
                 style="width: 100%"
                 @update:model-value="(value) => updateSpaceRoleRowRole(row.rowKey, value)"
@@ -94,6 +110,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { Picture } from "@element-plus/icons-vue";
 import type { UploadFile } from "element-plus";
 import type { UserPermissionCreateUserDraft, UserPermissionRoleItem, UserPermissionSpaceOption, UserPermissionUserItem, UserPermissionUserKind } from "@/types";
 import { postUploadOntologyThumbnailInterface } from "@/apis";
@@ -133,6 +150,7 @@ const userKind = ref<UserPermissionUserKind>("ui");
 const username = ref("");
 const password = ref("");
 const picture = ref("");
+const pictureLoadFailed = ref(false);
 const uploadingPicture = ref(false);
 const spaceRoleRows = ref<UserManagementSpaceRoleFormRow[]>([createEmptySpaceRoleRow()]);
 const usernameError = ref("");
@@ -171,6 +189,18 @@ watch(visible, (open) => {
   if (open) applyEditingUser();
 });
 
+watch(picture, () => {
+  pictureLoadFailed.value = false;
+});
+
+/**
+ * @description 头像预览加载失败后改为展示无法访问图标。
+ * @returns 无返回值。
+ */
+function markPictureLoadFailed(): void {
+  pictureLoadFailed.value = true;
+}
+
 watch(
   () => props.editingUser,
   () => {
@@ -187,6 +217,7 @@ function resetCreateUserForm(): void {
   username.value = "";
   password.value = "";
   picture.value = "";
+  pictureLoadFailed.value = false;
   uploadingPicture.value = false;
   nextSpaceRoleRowSequence = 1;
   spaceRoleRows.value = [createEmptySpaceRoleRow()];
@@ -251,6 +282,7 @@ async function handlePictureChange(upload: UploadFile): Promise<void> {
     const response = await postUploadOntologyThumbnailInterface({ image: file });
     if (response.code !== 200) throw new Error(response.message || "头像上传失败");
     picture.value = response.data;
+    pictureLoadFailed.value = false;
   } catch (cause) {
     spaceError.value = cause instanceof Error ? cause.message : "头像上传失败";
   } finally {
@@ -332,12 +364,12 @@ function submitCreateUserForm(): void {
     return;
   }
 
-  if (!props.editingUser && userKind.value === "ui") {
+  if (!props.editingUser) {
     if (!username.value.trim()) {
       usernameError.value = "请输入用户名";
       return;
     }
-    if (!password.value) {
+    if (userKind.value === "ui" && !password.value) {
       passwordError.value = "请输入密码";
       return;
     }
@@ -414,5 +446,13 @@ function submitCreateUserForm(): void {
   height: 40px;
   border-radius: 50%;
   object-fit: cover;
+}
+
+.user-management-create-dialog__picture-preview--failed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--aircas-color-section-background);
+  color: var(--aircas-color-text-secondary);
 }
 </style>

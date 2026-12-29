@@ -23,7 +23,7 @@
       </el-menu-item>
       <el-menu-item index="/workspace/theme-space-browse" :route="{ name: 'ThemeSpaceBrowse' }">
         <el-icon><Files /></el-icon>
-        <template #title>主题空间浏览</template>
+        <template #title>主题浏览</template>
       </el-menu-item>
       <el-menu-item index="/workspace/theme-space-management" :route="{ name: 'ThemeSpaceManagement' }">
         <el-icon><Collection /></el-icon>

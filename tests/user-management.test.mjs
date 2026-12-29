@@ -7,6 +7,7 @@ import test from "node:test";
 import { compileScript, parse } from "@vue/compiler-sfc";
 import { ModuleKind, transpileModule } from "typescript";
 import * as Vue from "vue";
+import * as icons from "@element-plus/icons-vue";
 import { renderToString } from "vue/server-renderer";
 import { effectScope } from "vue";
 import { userPermissionRoleListMock, userPermissionSpaceOptionMock, userPermissionUserListMock } from "../src/mocks/userPermissionMock/userPermissionMock.ts";
@@ -114,9 +115,10 @@ function createUserManagementScope(options = {}) {
  * @param {string} username 当前登录用户名。
  * @param {string} rowUsername 要渲染操作列的用户名。
  * @param {object} login 登录权限。
+ * @param {import("../src/types/pages/userPermissionType.ts").UserPermissionUserItem[]} [users] 要渲染的用户列表。
  * @returns {Promise<string>} 面板 HTML。
  */
-async function renderUserManagementPanel(username = "", rowUsername = "operator-a", login = {}) {
+async function renderUserManagementPanel(username = "", rowUsername = "operator-a", login = {}, users = userPermissionUserListMock) {
   const source = readSource("src/views/UserPermission/components/UserManagementPanel.vue");
   const { descriptor } = parse(source);
   const compiled = compileScript(descriptor, { id: "user-management-panel", inlineTemplate: true });
@@ -125,6 +127,7 @@ async function renderUserManagementPanel(username = "", rowUsername = "operator-
 
   new Function("require", "exports", outputText)((id) => {
     if (id === "vue") return Vue;
+    if (id === "@element-plus/icons-vue") return icons;
     if (id === "@/utils/userPermissionAdmin") return userPermissionAdmin;
     if (id === "@/utils/authToken") return { getLoginPermissions: () => login, getLoginUsername: () => username };
     if (id === "@/utils/spacePermissions") return spacePermissions;
@@ -195,7 +198,7 @@ async function renderUserManagementPanel(username = "", rowUsername = "operator-
       return {
         useUserManagement: (options) => ({
           ...useUserManagement(options),
-          users: Vue.ref(userPermissionUserListMock),
+          users: Vue.ref(users),
           listStatus: Vue.ref("success"),
           listError: Vue.ref(""),
           createStatus: Vue.ref("idle"),
@@ -229,6 +232,12 @@ async function renderUserManagementPanel(username = "", rowUsername = "operator-
       () =>
         Vue.h("button", { type: "button", disabled: props.disabled }, slots.default?.()),
   });
+  app.component("el-icon", {
+    setup:
+      (_, { slots }) =>
+      () =>
+        Vue.h("span", { class: "el-icon" }, slots.default?.()),
+  });
   app.component("el-table", {
     props: ["data"],
     setup:
@@ -244,9 +253,84 @@ async function renderUserManagementPanel(username = "", rowUsername = "operator-
     setup:
       (props, { slots }) =>
       () =>
-        Vue.h("th", [props.label ?? props.prop ?? "", slots.default?.({ row: userPermissionUserListMock.find((user) => user.username === rowUsername) })]),
+        Vue.h("th", [props.label ?? props.prop ?? "", slots.default?.({ row: users.find((user) => user.username === rowUsername) })]),
   });
   return renderToString(app);
+}
+
+/**
+ * @description 编译用户管理面板脚本，供头像失败状态断言。
+ * @param {object} [login] 登录权限。
+ * @param {import("../src/types/pages/userPermissionType.ts").UserPermissionUserItem[]} [users] 用户列表。
+ * @returns {{ scope: import("vue").EffectScope, panel: Record<string, unknown> }} 作用域与面板状态。
+ */
+function createUserManagementPanelScope(login = { role: "PLATFORM_ADMIN" }, users = userPermissionUserListMock) {
+  const source = readSource("src/views/UserPermission/components/UserManagementPanel.vue");
+  const compiled = compileScript(parse(source).descriptor, { id: "user-management-avatar" });
+  const { outputText } = transpileModule(compiled.content, { compilerOptions: { module: ModuleKind.CommonJS } });
+  const exports = {};
+  new Function("require", "exports", outputText)((id) => {
+    if (id === "vue") return { ...Vue, onMounted: () => {} };
+    if (id === "@element-plus/icons-vue") return icons;
+    if (id === "@/utils/userPermissionAdmin") return userPermissionAdmin;
+    if (id === "@/utils/authToken") return { getLoginPermissions: () => login, getLoginUsername: () => "operator" };
+    if (id === "@/utils/spacePermissions") return spacePermissions;
+    if (id === "@/apis") {
+      return {
+        getOntologyAdminRolesInterface: async () => ({ data: [] }),
+        getOntologySpaceListInterface: async () => ({ data: [] }),
+      };
+    }
+    if (id.includes("useUserManagement")) {
+      return {
+        useUserManagement: (options) => ({
+          ...useUserManagement(options),
+          users: Vue.ref(users),
+          listStatus: Vue.ref("success"),
+          listError: Vue.ref(""),
+          createStatus: Vue.ref("idle"),
+          createError: Vue.ref(""),
+          editStatus: Vue.ref("idle"),
+          editError: Vue.ref(""),
+          deleteStatus: Vue.ref("idle"),
+          deleteError: Vue.ref(""),
+          loadUserManagementUsers: async () => {},
+        }),
+      };
+    }
+    if (id.includes("userManagementMockStore")) {
+      return { formatUserManagementUserKindLabel: () => "界面用户", resolveUserManagementRowKey };
+    }
+    return {};
+  }, exports);
+  const scope = effectScope();
+  const panel = scope.run(() => exports.default.setup({}, { expose: () => {} }));
+  assert.ok(panel);
+  return { scope, panel };
+}
+
+/**
+ * @description 编译新增/编辑用户弹窗脚本，供头像预览失败状态断言。
+ * @param {import("../src/types/pages/userPermissionType.ts").UserPermissionUserItem | null} [editingUser] 编辑中的用户。
+ * @returns {{ scope: import("vue").EffectScope, form: Record<string, unknown> }} 作用域与表单状态。
+ */
+function createUserManagementCreateDialogScope(editingUser = null) {
+  const source = readSource("src/views/UserPermission/components/UserManagementCreateDialog.vue");
+  const script = compileScript(parse(source).descriptor, { id: "user-avatar-preview" }).content;
+  const exports = {};
+  new Function("require", "exports", transpileModule(script, { compilerOptions: { module: ModuleKind.CommonJS } }).outputText)(
+    (id) => (id === "vue" ? { ...Vue, useModel: () => Vue.ref(true) } : id === "@element-plus/icons-vue" ? icons : {}),
+    exports,
+  );
+  const scope = effectScope();
+  const form = scope.run(() =>
+    exports.default.setup(
+      { editingUser, spaceOptions: userPermissionSpaceOptionMock, roleOptions: userPermissionRoleListMock, busy: false },
+      { expose: () => {}, emit: () => {} },
+    ),
+  );
+  assert.ok(form);
+  return { scope, form };
 }
 
 test("user management mock provides ui and openapi users with space roles", () => {
@@ -301,7 +385,7 @@ test("user management mock store generates an openapi apiKey", () => {
   const created = createUserManagementUser(
     createUserDraft({
       userKind: "openapi",
-      username: "",
+      username: "  openapi-user  ",
       password: "",
       spaceRoles: [
         { spaceId: userPermissionSpaceOptionMock[0].spaceId, roleId: findMockRole("openApi空间读").id },
@@ -311,7 +395,7 @@ test("user management mock store generates an openapi apiKey", () => {
     new Date(2026, 11, 22, 10, 28),
   );
   assert.equal(created.userKind, "openapi");
-  assert.equal(created.username, "");
+  assert.equal(created.username, "openapi-user");
   assert.match(created.apiKey, /^oak_\d+$/);
   assert.equal(created.spaceRoles.length, 2);
   assert.equal("password" in created, false);
@@ -325,6 +409,20 @@ test("user management rejects invalid create drafts", () => {
   const roles = userPermissionRoleListMock;
   assert.equal(validateUserManagementCreateDraft(createUserDraft({ username: "   " }), users, spaces, roles), "请输入用户名");
   assert.equal(validateUserManagementCreateDraft(createUserDraft({ username: users[0].username }), users, spaces, roles), "用户名已存在");
+  assert.equal(
+    validateUserManagementCreateDraft(
+      createUserDraft({
+        userKind: "openapi",
+        username: users[0].username,
+        password: "",
+        spaceRoles: [{ spaceId: spaces[0].spaceId, roleId: findMockRole("openApi空间读").id }],
+      }),
+      users,
+      spaces,
+      roles,
+    ),
+    "用户名已存在",
+  );
   assert.equal(validateUserManagementCreateDraft(createUserDraft({ password: "" }), users, spaces, roles), "请输入密码");
   assert.equal(validateUserManagementCreateDraft(createUserDraft({ spaceRoles: [] }), users, spaces, roles), "");
   assert.equal(
@@ -345,8 +443,9 @@ test("user management rejects invalid create drafts", () => {
     ),
     "同一空间不能重复选择",
   );
+  assert.equal(validateUserManagementCreateDraft(createUserDraft({ userKind: "openapi", username: "", password: "" }), users, spaces, roles), "请输入用户名");
   assert.equal(
-    validateUserManagementCreateDraft(createUserDraft({ userKind: "openapi", username: "", password: "" }), users, spaces, roles),
+    validateUserManagementCreateDraft(createUserDraft({ userKind: "openapi", username: "openapi-user", password: "" }), users, spaces, roles),
     "openApi用户只能使用openApi角色",
   );
   assert.equal(
@@ -364,7 +463,7 @@ test("user management rejects invalid create drafts", () => {
     validateUserManagementCreateDraft(
       createUserDraft({
         userKind: "openapi",
-        username: "",
+        username: "openapi-user",
         password: "",
         spaceRoles: [{ spaceId: spaces[0].spaceId, roleId: findMockRole("openApi空间写").id }],
       }),
@@ -630,11 +729,15 @@ test("user permission page mounts the user management panel on the admin tab", (
   assert.match(dialogSource, /界面用户/);
   assert.match(dialogSource, /openApi用户/);
   assert.match(dialogSource, /用户名/);
+  assert.doesNotMatch(dialogSource, /v-if="userKind === 'ui'" label="用户名"/);
+  assert.match(dialogSource, /v-if="userKind === 'ui'"[\s\S]*密码/);
   assert.match(dialogSource, /密码/);
   assert.match(dialogSource, /空间与角色/);
   assert.match(dialogSource, /添加空间/);
   assert.match(dialogSource, /请选择空间/);
   assert.match(dialogSource, /请选择角色/);
+  assert.match(dialogSource, /placeholder="请选择空间"[\s\S]*?filterable|filterable[\s\S]*?placeholder="请选择空间"/);
+  assert.match(dialogSource, /placeholder="请选择角色"[\s\S]*?filterable|filterable[\s\S]*?placeholder="请选择角色"/);
   assert.doesNotMatch(dialogSource, /collapse-tags/);
   assert.doesNotMatch(dialogSource, /selectedSpaceIds/);
   assert.match(dialogSource, /visibleRoleOptions/);
@@ -800,7 +903,11 @@ test("new and edited users only get managed spaces and keep other bindings on re
       );
       for (const userKind of ["ui", "openapi"]) {
         const roleId = findMockRole(userKind === "ui" ? "空间读" : "openApi空间读").id;
-        const draft = createUserDraft({ userKind, spaceRoles: [{ spaceId: "2", roleId }] });
+        const draft = createUserDraft({
+          userKind,
+          username: userKind === "ui" ? "demo-user" : "openapi-user",
+          spaceRoles: [{ spaceId: "2", roleId }],
+        });
         assert.equal(await panel.submitCreateUserManagementUser(draft), ids.includes("2"));
       }
       assert.equal(submissions.length, ids.includes("2") ? 2 : 0);
@@ -1123,5 +1230,129 @@ test("user type filter refreshes after creating a user of another type", async (
   } finally {
     scope.stop();
     resetUserManagementMockStore();
+  }
+});
+
+test("user list avatar uses empty alt text and keeps an empty placeholder without a picture", async () => {
+  const picturedUsers = userPermissionUserListMock.map((user) =>
+    user.username === "operator-a" ? { ...user, picture: "https://example.com/operator-a.png" } : user,
+  );
+  const picturedHtml = await renderUserManagementPanel("", "operator-a", {}, picturedUsers);
+  assert.match(picturedHtml, /<img[^>]*src="https:\/\/example\.com\/operator-a\.png"/);
+  assert.match(picturedHtml, /<img[^>]*\salt(?:=""|(?=[\s>]))/);
+  assert.doesNotMatch(picturedHtml, /用户头像/);
+  const emptyHtml = await renderUserManagementPanel();
+  assert.match(emptyHtml, /user-management-panel__avatar--empty/);
+  assert.doesNotMatch(emptyHtml, /头像无法访问/);
+});
+
+test("user list avatar load failure records the broken url and leaves other urls intact", () => {
+  const { scope, panel } = createUserManagementPanelScope();
+  try {
+    assert.equal(typeof panel.markUserAvatarLoadFailed, "function");
+    assert.equal(typeof panel.isUserAvatarLoadFailed, "function");
+    panel.markUserAvatarLoadFailed("https://example.com/broken-a.png");
+    assert.equal(panel.isUserAvatarLoadFailed("https://example.com/broken-a.png"), true);
+    assert.equal(panel.isUserAvatarLoadFailed("https://example.com/ok-b.png"), false);
+  } finally {
+    scope.stop();
+  }
+});
+
+test("user list and dialog replace a broken avatar with an inaccessible icon instead of avatar copy", () => {
+  const panelSource = readSource("src/views/UserPermission/components/UserManagementPanel.vue");
+  const dialogSource = readSource("src/views/UserPermission/components/UserManagementCreateDialog.vue");
+  assert.doesNotMatch(panelSource, /alt="用户头像"/);
+  assert.doesNotMatch(dialogSource, /alt="用户头像预览"/);
+  assert.match(panelSource, /@error="markUserAvatarLoadFailed/);
+  assert.match(dialogSource, /@error="markPictureLoadFailed"/);
+  assert.match(panelSource, /aria-label="头像无法访问"/);
+  assert.match(dialogSource, /aria-label="头像无法访问"/);
+  assert.match(panelSource, /<Picture/);
+  assert.match(dialogSource, /<Picture/);
+});
+
+test("edit dialog avatar preview uses empty alt text and resets the failed state when the url changes", async () => {
+  const dialogSource = readSource("src/views/UserPermission/components/UserManagementCreateDialog.vue");
+  assert.match(dialogSource, /<img[^>]*alt=""/);
+  assert.doesNotMatch(dialogSource, /alt="用户头像预览"/);
+
+  const editingUser = {
+    ...userPermissionUserListMock[1],
+    picture: "https://example.com/preview.png",
+  };
+  const { scope, form } = createUserManagementCreateDialogScope(editingUser);
+  try {
+    form.applyEditingUser();
+    assert.equal(form.picture.value, "https://example.com/preview.png");
+    assert.equal(form.pictureLoadFailed.value, false);
+    form.markPictureLoadFailed();
+    assert.equal(form.pictureLoadFailed.value, true);
+    form.picture.value = "https://example.com/preview-next.png";
+    await Vue.nextTick();
+    assert.equal(form.pictureLoadFailed.value, false);
+    form.markPictureLoadFailed();
+    form.picture.value = "";
+    await Vue.nextTick();
+    assert.equal(form.pictureLoadFailed.value, false);
+  } finally {
+    scope.stop();
+  }
+});
+
+test("openapi create and edit dialogs show username and create requires it", () => {
+  const dialogSource = readSource("src/views/UserPermission/components/UserManagementCreateDialog.vue");
+  assert.match(dialogSource, /label="用户名"/);
+  assert.doesNotMatch(dialogSource, /v-if="userKind === 'ui'" label="用户名"/);
+
+  const source = readSource("src/views/UserPermission/components/UserManagementCreateDialog.vue");
+  const script = compileScript(parse(source).descriptor, { id: "openapi-username" }).content;
+  const exports = {};
+  new Function("require", "exports", transpileModule(script, { compilerOptions: { module: ModuleKind.CommonJS } }).outputText)(
+    (id) => (id === "vue" ? { ...Vue, useModel: () => Vue.ref(true) } : id === "@element-plus/icons-vue" ? icons : {}),
+    exports,
+  );
+  const scope = effectScope();
+  const submissions = [];
+  const form = scope.run(() =>
+    exports.default.setup(
+      {
+        editingUser: null,
+        spaceOptions: userPermissionSpaceOptionMock,
+        roleOptions: userPermissionRoleListMock,
+        busy: false,
+        allowOpenApiUser: true,
+      },
+      { expose: () => {}, emit: (_, draft) => submissions.push(draft) },
+    ),
+  );
+  try {
+    form.userKind.value = "openapi";
+    form.username.value = "";
+    form.password.value = "";
+    form.submitCreateUserForm();
+    assert.equal(form.usernameError.value, "请输入用户名");
+    assert.equal(submissions.length, 0);
+    form.username.value = "  openapi-user  ";
+    form.submitCreateUserForm();
+    assert.equal(form.usernameError.value, "");
+    assert.equal(submissions.length, 1);
+    assert.equal(submissions[0].userKind, "openapi");
+    assert.equal(submissions[0].username, "  openapi-user  ");
+  } finally {
+    scope.stop();
+  }
+
+  const editingUser = {
+    ...userPermissionUserListMock.find((user) => user.userKind === "openapi"),
+    username: "openapi-edit",
+  };
+  const editScope = createUserManagementCreateDialogScope(editingUser);
+  try {
+    editScope.form.applyEditingUser();
+    assert.equal(editScope.form.userKind.value, "openapi");
+    assert.equal(editScope.form.username.value, "openapi-edit");
+  } finally {
+    editScope.scope.stop();
   }
 });

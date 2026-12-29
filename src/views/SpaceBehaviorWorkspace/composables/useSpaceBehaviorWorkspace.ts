@@ -366,7 +366,11 @@ export function useSpaceBehaviorWorkspace() {
         if ("error" in params) {
           return { ok: false, message: params.error };
         }
-        const response = await postCreateOntologyActionInterface(params);
+        const numericSpaceId = Number(spaceId.value.trim());
+        if (!Number.isInteger(numericSpaceId)) {
+          return { ok: false, message: "当前对象空间无效" };
+        }
+        const response = await postCreateOntologyActionInterface({ ...params, ontologySpaceId: numericSpaceId });
         if (response.code !== 200) {
           return { ok: false, message: response.message || "行为创建失败" };
         }
@@ -409,7 +413,11 @@ export function useSpaceBehaviorWorkspace() {
         if ("error" in params) {
           return { ok: false, message: params.error };
         }
-        const response = await putEditOntologyActionInterface(params);
+        const numericSpaceId = Number(spaceId.value.trim());
+        if (!Number.isInteger(numericSpaceId)) {
+          return { ok: false, message: "当前对象空间无效" };
+        }
+        const response = await putEditOntologyActionInterface({ ...params, ontologySpaceId: numericSpaceId });
         if (response.code !== 200) {
           return { ok: false, message: response.message || "行为保存失败" };
         }

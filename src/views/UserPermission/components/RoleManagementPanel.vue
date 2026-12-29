@@ -10,7 +10,7 @@
         </el-select>
         <el-button type="primary" native-type="submit">查询</el-button>
       </form>
-      <el-button type="primary" @click="openCreateRoleDialog">新建角色</el-button>
+      <el-button v-if="canManageRoles" type="primary" @click="openCreateRoleDialog">新建角色</el-button>
     </div>
     <div v-if="listStatus === 'loading'" class="role-management-panel__state" role="status">
       <AircasLoading>正在加载角色列表…</AircasLoading>
@@ -34,7 +34,7 @@
       <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click.stop="openPermissionDialog(asRoleItem(row))">查看权限</el-button>
-          <template v-if="asRoleItem(row).kind === 'custom'">
+          <template v-if="canManageRoles && asRoleItem(row).kind === 'custom'">
             <el-button link type="primary" @click.stop="openEditRoleDialog(asRoleItem(row))">编辑</el-button>
             <el-button link type="danger" :disabled="deleteStatus === 'submitting'" @click.stop="confirmDeleteRole(asRoleItem(row))">删除</el-button>
           </template>
@@ -63,6 +63,7 @@ import { computed, onMounted, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import AircasLoading from "@/components/AircasLoading.vue";
 import type { OntologyAdminRoleType, UserPermissionResourceAccess, UserPermissionRoleItem } from "@/types";
+import { getLoginPermissions } from "@/utils/authToken";
 import RoleCreateDialog from "./RoleCreateDialog.vue";
 import { useRoleManagement } from "../composables/useRoleManagement";
 import { createOntologyAdminRole } from "../utils/createOntologyAdminRole";
@@ -91,6 +92,7 @@ const permissionDialogVisible = ref(false);
 const permissionDialogRole = ref<UserPermissionRoleItem | null>(null);
 const roleNameDraft = ref("");
 const selectedRoleType = ref<"" | OntologyAdminRoleType>("");
+const canManageRoles = getLoginPermissions().role === "PLATFORM_ADMIN";
 const roleDialogBusy = computed(() => (editingRole.value ? editStatus.value === "submitting" : createStatus.value === "submitting"));
 const roleDialogError = computed(() => (editingRole.value ? editError.value : createError.value));
 
@@ -116,6 +118,7 @@ function asRoleItem(row: unknown): UserPermissionRoleItem {
  * @returns 无返回值。
  */
 function openCreateRoleDialog(): void {
+  if (!canManageRoles) return;
   editingRole.value = null;
   createError.value = "";
   createStatus.value = "idle";
@@ -136,7 +139,7 @@ function handleRoleSearch(): void {
  * @returns 无返回值。
  */
 function openEditRoleDialog(role: UserPermissionRoleItem): void {
-  if (role.kind !== "custom") return;
+  if (!canManageRoles || role.kind !== "custom") return;
   editingRole.value = role;
   editError.value = "";
   editStatus.value = "idle";
@@ -159,7 +162,7 @@ function openPermissionDialog(role: UserPermissionRoleItem): void {
  * @returns 确认并删除完成后结束。
  */
 async function confirmDeleteRole(role: UserPermissionRoleItem): Promise<void> {
-  if (role.kind !== "custom" || deleteStatus.value === "submitting") return;
+  if (!canManageRoles || role.kind !== "custom" || deleteStatus.value === "submitting") return;
   try {
     await ElMessageBox.confirm(`确认删除角色「${role.displayName}」吗？`, "删除角色", {
       type: "warning",
@@ -181,6 +184,7 @@ async function confirmDeleteRole(role: UserPermissionRoleItem): Promise<void> {
  * @returns 提交完成后结束。
  */
 async function submitRoleForm(displayName: string, permissions: UserPermissionResourceAccess, roleCode: string): Promise<void> {
+  if (!canManageRoles) return;
   if (editingRole.value) {
     const updated = await submitUpdateRoleManagementRole(editingRole.value.id, displayName, permissions);
     if (updated) {

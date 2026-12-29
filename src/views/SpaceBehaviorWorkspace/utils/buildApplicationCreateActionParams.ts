@@ -8,7 +8,7 @@ import type {
 } from "@/types";
 import { joinApplicationRelationIds, splitApplicationRelationIds } from "./joinApplicationRelationIds.ts";
 
-export type BuildApplicationCreateActionParamsResult = CreateOntologyActionParams | { error: string };
+export type BuildApplicationCreateActionParamsResult = Omit<CreateOntologyActionParams, "ontologySpaceId"> | { error: string };
 
 /**
  * @description 判断草稿是否走应用行为创建接口。

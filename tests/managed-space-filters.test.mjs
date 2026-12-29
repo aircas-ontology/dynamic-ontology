@@ -160,7 +160,7 @@ test("space table renders type between API name and update time and points the a
   );
   for (const [type, label] of [
     [0, "空间"],
-    [1, "主题空间"],
+    [1, "主题"],
     [undefined, "—"],
     [99, "—"],
   ]) {

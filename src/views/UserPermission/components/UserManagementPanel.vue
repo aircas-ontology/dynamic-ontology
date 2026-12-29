@@ -31,7 +31,21 @@
       <el-table-column prop="username" label="用户名" min-width="180" show-overflow-tooltip>
         <template #default="{ row }">
           <div class="user-management-panel__username">
-            <img v-if="asUserItem(row).picture" :src="asUserItem(row).picture" alt="用户头像" class="user-management-panel__avatar" />
+            <img
+              v-if="asUserItem(row).picture && !isUserAvatarLoadFailed(asUserItem(row).picture ?? '')"
+              :src="asUserItem(row).picture"
+              alt=""
+              class="user-management-panel__avatar"
+              @error="markUserAvatarLoadFailed(asUserItem(row).picture ?? '')"
+            />
+            <span
+              v-else-if="asUserItem(row).picture"
+              class="user-management-panel__avatar user-management-panel__avatar--failed"
+              role="img"
+              aria-label="头像无法访问"
+            >
+              <el-icon :size="16"><Picture /></el-icon>
+            </span>
             <span v-else class="user-management-panel__avatar user-management-panel__avatar--empty" aria-hidden="true"></span>
             <span class="user-management-panel__username-text">{{ asUserItem(row).username }}</span>
           </div>
@@ -66,8 +80,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
+import { Picture } from "@element-plus/icons-vue";
 import AircasLoading from "@/components/AircasLoading.vue";
 import { getOntologyAdminRolesInterface, getOntologySpaceListInterface } from "@/apis";
 import type { OntologyAdminUserType, UserPermissionCreateUserDraft, UserPermissionRoleItem, UserPermissionSpaceOption, UserPermissionUserItem } from "@/types";
@@ -125,6 +140,27 @@ const permissionDialogVisible = ref(false);
 const permissionUser = ref<UserPermissionUserItem | null>(null);
 const keywordDraft = ref("");
 const selectedUserType = ref<OntologyAdminUserType | "">("");
+const failedUserAvatarUrls = reactive(new Set<string>());
+
+/**
+ * @description 判断用户头像链接是否已经加载失败。
+ * @param pictureUrl 头像链接。
+ * @returns 已失败时返回 true。
+ */
+function isUserAvatarLoadFailed(pictureUrl: string): boolean {
+  return failedUserAvatarUrls.has(pictureUrl);
+}
+
+/**
+ * @description 记录加载失败的用户头像链接，避免列表继续展示破图文案。
+ * @param pictureUrl 头像链接。
+ * @returns 无返回值。
+ */
+function markUserAvatarLoadFailed(pictureUrl: string): void {
+  if (!pictureUrl) return;
+  failedUserAvatarUrls.add(pictureUrl);
+}
+
 const userDialogBusy = computed(() => (editingUser.value ? editStatus.value === "submitting" : createStatus.value === "submitting"));
 const userDialogError = computed(() => (editingUser.value ? editError.value : createError.value));
 
@@ -334,5 +370,13 @@ async function submitUserForm(draft: UserPermissionCreateUserDraft): Promise<voi
 
 .user-management-panel__avatar--empty {
   background: var(--aircas-color-section-background);
+}
+
+.user-management-panel__avatar--failed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--aircas-color-section-background);
+  color: var(--aircas-color-text-secondary);
 }
 </style>

@@ -14,14 +14,16 @@ const USER_PERMISSION_TABS: UserPermissionTab[] = [
 ];
 
 /**
- * @description 按登录用户名解析用户权限页可见 Tab。所有已登录用户可见用户管理和空间用户，平台管理员额外可见角色管理。
+ * @description 按登录用户名解析用户权限页可见 Tab。所有已登录用户可见用户管理和空间用户，平台管理员和空间管理员额外可见角色管理。
  * @param username 当前登录用户名；未登录时为 null。
  * @param role 登录接口返回的全局角色。
+ * @param spacePermissions 登录接口返回的空间授权。
  * @returns 当前用户可见的 Tab 列表。
  */
-export function resolveUserPermissionTabs(username: string | null, role?: string): UserPermissionTab[] {
+export function resolveUserPermissionTabs(username: string | null, role?: string, spacePermissions?: { role?: string }[]): UserPermissionTab[] {
   if (typeof username !== "string" || !username.trim()) return [];
-  return role === "PLATFORM_ADMIN" ? USER_PERMISSION_TABS : USER_PERMISSION_TABS.slice(0, 2);
+  const canViewRoleManagement = role === "PLATFORM_ADMIN" || spacePermissions?.some((entry) => entry.role === "SPACE_ADMIN") === true;
+  return canViewRoleManagement ? USER_PERMISSION_TABS : USER_PERMISSION_TABS.slice(0, 2);
 }
 
 /**

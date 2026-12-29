@@ -17,7 +17,7 @@
     </section>
     <SectionToolbar
       :browse-only="browseOnly"
-      :title="browseOnly ? '主题空间浏览' : '主题管理'"
+      :title="browseOnly ? '主题浏览' : '主题管理'"
       space-label="主题"
       v-model:keyword="keyword"
       v-model:order="order"

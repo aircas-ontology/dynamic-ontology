@@ -83,6 +83,7 @@ test("role panel sends both inputs on submit, type change and clear", () => {
   const calls = [];
   const modules = {
     vue: { ...Vue, onMounted: () => {}, resolveComponent: (name) => ({ name }) },
+    "@/utils/authToken": { getLoginPermissions: () => ({ role: "PLATFORM_ADMIN" }) },
     "../composables/useRoleManagement": {
       useRoleManagement: () => ({
         createStatus: Vue.ref("idle"),

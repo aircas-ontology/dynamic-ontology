@@ -1202,6 +1202,15 @@ test("space behavior crud dialogs follow prototype create view edit and delete s
   assert.doesNotMatch(workspaceSource, /behaviorFormMode\.value = "view"/);
 });
 
+test("create and edit ontology action requests send ontologySpaceId", () => {
+  const createActionTypeSource = readSource("../src/types/apis/createOntologyActionType.ts");
+  const workspaceComposable = readSource("../src/views/SpaceBehaviorWorkspace/composables/useSpaceBehaviorWorkspace.ts");
+  assert.match(createActionTypeSource, /interface CreateOntologyActionParams[\s\S]*ontologySpaceId: number/);
+  assert.match(workspaceComposable, /postCreateOntologyActionInterface\(\{\s*\.\.\.params,\s*ontologySpaceId:\s*numericSpaceId\s*\}\)/);
+  assert.match(workspaceComposable, /putEditOntologyActionInterface\(\{\s*\.\.\.params,\s*ontologySpaceId:\s*numericSpaceId\s*\}\)/);
+  assert.match(workspaceComposable, /当前对象空间无效/);
+});
+
 test("space behavior maps entity row detail into selectable data rows for update test", () => {
   const detail = {
     primaryKey: "1",

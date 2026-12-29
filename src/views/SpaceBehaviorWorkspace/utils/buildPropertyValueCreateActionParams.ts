@@ -1,6 +1,6 @@
 import type { CreateOntologyActionMappingIn, CreateOntologyActionOperation, CreateOntologyActionParams, SpaceBehaviorDraft } from "@/types";
 
-export type BuildPropertyValueCreateActionParamsResult = CreateOntologyActionParams | { error: string };
+export type BuildPropertyValueCreateActionParamsResult = Omit<CreateOntologyActionParams, "ontologySpaceId"> | { error: string };
 
 /**
  * @description 将基础操作映射为创建行为接口的 operation。

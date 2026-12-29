@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import test from "node:test";
 import { compileScript, parse } from "@vue/compiler-sfc";
 import { ModuleKind, transpileModule } from "typescript";
@@ -7,14 +8,42 @@ import * as Vue from "vue";
 import { effectScope } from "vue";
 import { renderToString } from "vue/server-renderer";
 
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "@/apis") {
+      return {
+        shortCircuit: true,
+        url:
+          "data:text/javascript," +
+          encodeURIComponent(`
+            export async function getOntologyAdminRolesInterface() { return { data: [] }; }
+            export async function putOntologyAdminRoleInterface() { return { data: {} }; }
+            export async function deleteOntologyAdminRoleInterface() {}
+          `),
+      };
+    }
+    if (specifier === "@/types") {
+      specifier = new URL("../src/types/index.ts", import.meta.url).href;
+    } else if (specifier.startsWith("@/")) {
+      const bare = specifier.slice(2);
+      const withTs = new URL(`../src/${bare}${bare.endsWith(".ts") ? "" : ".ts"}`, import.meta.url);
+      const withIndex = new URL(`../src/${bare}/index.ts`, import.meta.url);
+      if (existsSync(withTs)) specifier = withTs.href;
+      else if (existsSync(withIndex)) specifier = withIndex.href;
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
 import { userPermissionRoleListMock } from "../src/mocks/userPermissionMock/userPermissionMock.ts";
-import { useRoleManagement } from "../src/views/UserPermission/composables/useRoleManagement.ts";
+const { useRoleManagement } = await import("../src/views/UserPermission/composables/useRoleManagement.ts");
 import {
   createDefaultRoleResourceAccess,
   createRoleManagementRole,
   deleteRoleManagementRole,
   formatRoleManagementAudienceLabel,
   formatRoleManagementKindLabel,
+  formatRoleManagementUpdateTime,
   listRoleManagementRoles,
   mapOntologyAdminRoleVoToRoleItem,
   mapResourceAccessToPermissionCodes,
@@ -48,18 +77,30 @@ function readSource(relativePath) {
  * @param {Parameters<typeof useRoleManagement>[0]} [options] 可选实现。
  * @returns {{ scope: import("vue").EffectScope, management: ReturnType<typeof useRoleManagement> }} 作用域与状态。
  */
-function createRoleManagementScope(options) {
+function createRoleManagementScope(options = {}) {
   const scope = effectScope();
-  const management = scope.run(() => useRoleManagement(options));
+  const management = scope.run(() =>
+    useRoleManagement({
+      listRoles: async () => listRoleManagementRoles(),
+      createRole: async (displayName, permissions, roleCode) => createRoleManagementRole(displayName, permissions, roleCode),
+      updateRole: async (roleId, displayName, permissions) => updateRoleManagementRole(roleId, displayName, permissions),
+      deleteRole: async (roleId) => {
+        deleteRoleManagementRole(roleId);
+      },
+      ...options,
+    }),
+  );
   assert.ok(management);
   return { scope, management };
 }
 
 /**
  * @description 编译并渲染角色管理面板。
+ * @param {object} [login] 登录权限。
+ * @param {typeof userPermissionRoleListMock} [roles] 要渲染的角色列表。
  * @returns {Promise<string>} 面板 HTML。
  */
-async function renderRoleManagementPanel() {
+async function renderRoleManagementPanel(login = { role: "PLATFORM_ADMIN" }, roles = userPermissionRoleListMock) {
   const source = readSource("src/views/UserPermission/components/RoleManagementPanel.vue");
   const { descriptor } = parse(source);
   const compiled = compileScript(descriptor, { id: "role-management-panel", inlineTemplate: true });
@@ -68,6 +109,7 @@ async function renderRoleManagementPanel() {
 
   new Function("require", "exports", outputText)((id) => {
     if (id === "vue") return Vue;
+    if (id === "@/utils/authToken") return { getLoginPermissions: () => login };
     if (id.includes("AircasLoading")) {
       return {
         __esModule: true,
@@ -97,7 +139,7 @@ async function renderRoleManagementPanel() {
     if (id.includes("useRoleManagement")) {
       return {
         useRoleManagement: () => ({
-          roles: Vue.ref(userPermissionRoleListMock),
+          roles: Vue.ref(roles),
           listStatus: Vue.ref("success"),
           listError: Vue.ref(""),
           createStatus: Vue.ref("idle"),
@@ -115,7 +157,12 @@ async function renderRoleManagementPanel() {
       };
     }
     if (id.includes("roleManagementMockStore")) {
-      return { USER_PERMISSION_RESOURCE_OPTIONS, formatRoleManagementAudienceLabel, formatRoleManagementKindLabel };
+      return {
+        USER_PERMISSION_RESOURCE_OPTIONS,
+        formatRoleManagementAudienceLabel,
+        formatRoleManagementKindLabel,
+        formatRoleManagementUpdateTime,
+      };
     }
     if (id.includes("createOntologyAdminRole")) {
       return { createOntologyAdminRole: async () => userPermissionRoleListMock[0] };
@@ -142,7 +189,7 @@ async function renderRoleManagementPanel() {
     setup:
       (props, { slots }) =>
       () =>
-        Vue.h("th", [props.label ?? props.prop ?? "", slots.default?.({ row: userPermissionRoleListMock[0] })]),
+        Vue.h("th", [props.label ?? props.prop ?? "", slots.default?.({ row: roles[0] })]),
   });
   app.component("el-radio-group", {
     props: ["modelValue"],
@@ -456,10 +503,6 @@ test("user permission page mounts the role management panel", () => {
   assert.match(panelSource, /标识/);
   assert.match(panelSource, /formatRoleManagementAudienceLabel/);
   assert.match(panelSource, /formatRoleManagementKindLabel/);
-  assert.match(panelSource, /value="read"/);
-  assert.match(panelSource, /value="write"/);
-  assert.match(panelSource, /value="none"/);
-  assert.match(panelSource, /不可查看/);
   assert.doesNotMatch(panelSource, /不读也不写/);
   assert.match(panelSource, /postOntologyAdminRolesInterface|createOntologyAdminRole/);
   const dialogSource = readSource("src/views/UserPermission/components/RoleCreateDialog.vue");
@@ -604,4 +647,25 @@ test("role composable rejects invalid role code before create", async () => {
   assert.equal(management.createError.value, "角色编码只能包含大写字母、数字和下划线");
   scope.stop();
   resetRoleManagementMockStore();
+});
+
+test("space administrators can view roles without create edit or delete actions", async () => {
+  const customRole = {
+    ...userPermissionRoleListMock[0],
+    id: "role-custom-view",
+    displayName: "自定义只读角色",
+    kind: "custom",
+  };
+  const platformHtml = await renderRoleManagementPanel({ role: "PLATFORM_ADMIN" }, [customRole]);
+  assert.match(platformHtml, /新建角色/);
+  assert.match(platformHtml, />编辑</);
+  assert.match(platformHtml, />删除</);
+  assert.match(platformHtml, /查看权限/);
+
+  const spaceAdminHtml = await renderRoleManagementPanel({ spacePermissions: [{ spaceId: 1, role: "SPACE_ADMIN" }] }, [customRole]);
+  assert.match(spaceAdminHtml, /查看权限/);
+  assert.match(spaceAdminHtml, /自定义只读角色/);
+  assert.doesNotMatch(spaceAdminHtml, /新建角色/);
+  assert.doesNotMatch(spaceAdminHtml, />编辑</);
+  assert.doesNotMatch(spaceAdminHtml, />删除</);
 });

@@ -48,9 +48,10 @@ function createSessionStorage() {
  * @description 在指定登录用户名环境下渲染用户权限页。
  * @param {string | null} username 要写入会话的用户名；null 表示不写入。
  * @param {string} [role] 登录角色。
+ * @param {{ spaceId: number, role?: string }[]} [spacePermissions] 空间授权。
  * @returns {Promise<string>} 页面 HTML。
  */
-async function renderUserPermissionPage(username, role) {
+async function renderUserPermissionPage(username, role, spacePermissions) {
   const originalWindow = globalThis.window;
   const storage = createSessionStorage();
   if (username) saveLoginUsername(username, storage);
@@ -67,7 +68,7 @@ async function renderUserPermissionPage(username, role) {
       if (id === "vue") return Vue;
       if (id === "@/utils/authToken") {
         return {
-          getLoginPermissions: () => ({ role }),
+          getLoginPermissions: () => ({ role, spacePermissions }),
           getLoginUsername: () => {
             const raw = globalThis.window?.sessionStorage?.getItem("ontology-login-username");
             if (typeof raw !== "string") return null;
@@ -191,6 +192,17 @@ test("platform role sees all tabs independently of username", () => {
   assert.equal(resolveUserPermissionRouteRedirect("admin"), undefined);
 });
 
+test("space administrators can see the role management tab", () => {
+  assert.deepEqual(
+    resolveUserPermissionTabs("space-admin", undefined, [{ spaceId: 1, role: "SPACE_ADMIN" }]).map((tab) => tab.name),
+    ["user-management", "space-user-management", "role-management"],
+  );
+  assert.deepEqual(
+    resolveUserPermissionTabs("editor", undefined, [{ spaceId: 1, role: "EDITOR", permissions: ["SPACE_WRITE"] }]).map((tab) => tab.name),
+    ["user-management", "space-user-management"],
+  );
+});
+
 test("sessions without the platform role see user and space user tabs", () => {
   for (const username of ["operator-a", "admin", "Admin", "ADMIN"]) {
     assert.equal(isUserPermissionAdmin(username), username === "admin");
@@ -221,6 +233,8 @@ test("user permission page renders admin tabs without permission or openapi mana
   assert.match(html, /角色管理/);
   assert.match(html, /新增用户/);
   assert.match(html, /新建角色/);
+  const spaceAdminHtml = await renderUserPermissionPage("space-admin", undefined, [{ spaceId: 1, role: "SPACE_ADMIN" }]);
+  assert.match(spaceAdminHtml, /角色管理/);
   assert.doesNotMatch(html, /openApi管理/);
   assert.doesNotMatch(html, /添加 apiKey/);
   assert.doesNotMatch(html, /权限管理/);
