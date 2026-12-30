@@ -12,7 +12,8 @@ test("login api posts credentials to the configured login domain and reads the t
 
   assert.match(source, /export function postLoginInterface\(/);
   assert.match(source, /requestFull<LoginData>/);
-  assert.match(source, /url:\s*DOMAIN_CONFIG\.LOGIN_URL\s*\+\s*["']\/ontology\/user\/login["']/);
+  assert.match(source, /url:\s*DOMAIN_CONFIG\.ONTOLOGYMANAGE_URL\s*\+\s*["']\/ontology\/user\/login["']/);
+  assert.doesNotMatch(source, /LOGIN_URL/);
   assert.match(source, /method:\s*["']post["']/);
   assert.match(source, /data:\s*params/);
   assert.doesNotMatch(source, /^\s*params,\s*$/m);
@@ -24,7 +25,8 @@ test("login api posts credentials to the configured login domain and reads the t
 test("login domain is declared in the global runtime config type", async () => {
   const source = await read("src/types/global/runtimeConfigType.ts");
 
-  assert.match(source, /readonly LOGIN_URL:\s*string/);
+  assert.match(source, /readonly LOGIN_URL\?:\s*string/);
+  assert.match(source, /readonly ONTOLOGYMANAGE_URL:\s*string/);
 });
 
 test("login params contract requires username and password strings", async () => {

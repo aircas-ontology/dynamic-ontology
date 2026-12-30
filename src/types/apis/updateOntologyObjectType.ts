@@ -2,7 +2,7 @@
 export interface UpdateOntologyObjectParams {
   ontologyIdentifier: string;
   displayName: string;
-  groupIds: Array<string | null>;
+  groupIds: string[];
   /** 未关联数据源时可修改的对象 API 名称。 */
   apiName?: string;
   icon?: string;

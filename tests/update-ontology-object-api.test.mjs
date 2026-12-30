@@ -18,7 +18,9 @@ test("object edit action opens a prefilled dialog and refreshes after success", 
   assert.match(actionsSource, /editingObject/);
   assert.match(panelSource, /action === "edit"/);
   assert.match(actionsSource, /const response = await updateOntologyObjectInterface\([\s\S]*?if \(response\.code !== 200\)/);
-  assert.match(actionsSource, /updateOntologyObjectInterface\([\s\S]*?groupIds:\s*\[null\]/);
+  assert.match(actionsSource, /updateOntologyObjectInterface\([\s\S]*?groupIds:\s*\[\]/);
+  assert.doesNotMatch(actionsSource, /groupIds:\s*\[null\]/);
+  assert.match(typeSource, /groupIds:\s*string\[\]/);
   assert.match(actionsSource, /await load\(\)/);
   assert.match(dialogSource, /editingItem/);
   assert.match(dialogSource, /编辑对象/);

@@ -293,7 +293,7 @@ export function useObjectWorkspaceObjectActions(options: {
       const response = await updateOntologyObjectInterface({
         ontologyIdentifier: editingObject.value.id,
         displayName: draft.displayName.trim(),
-        groupIds: [null],
+        groupIds: [],
         icon: draft.iconUrl,
         description: draft.description,
         categoryId,

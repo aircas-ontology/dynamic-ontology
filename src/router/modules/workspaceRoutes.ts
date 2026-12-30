@@ -1,5 +1,6 @@
 import type { RouteRecordRaw } from "vue-router";
-import { getLoginUsername } from "../../utils/authToken.ts";
+import { getLoginPermissions, getLoginUsername } from "../../utils/authToken.ts";
+import { resolveSystemLogRouteRedirect } from "../../utils/spacePermissions.ts";
 import { resolveUserPermissionRouteRedirect } from "../../utils/userPermissionAdmin.ts";
 
 export const workspaceRoutes: RouteRecordRaw[] = [
@@ -182,6 +183,13 @@ export const workspaceRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/UserPermission/index.vue"),
         meta: { title: "用户权限" },
         beforeEnter: () => resolveUserPermissionRouteRedirect(getLoginUsername()),
+      },
+      {
+        path: "system-log",
+        name: "SystemLog",
+        component: () => import("@/views/SystemLog/index.vue"),
+        meta: { title: "系统日志" },
+        beforeEnter: () => resolveSystemLogRouteRedirect(getLoginPermissions()),
       },
     ],
   },

@@ -47,6 +47,7 @@ import {
   putOntologyAdminUserInterface,
   putOntologyAdminUserPasswordInterface,
 } from "./ontologyAdminUserApi";
+import { getOntologyAdminOntologyLogsInterface } from "./ontologyLogApi";
 import {
   getOntologyPermissionSpaceUsersInterface,
   getOntologyPermissionSpacesInterface,
@@ -178,6 +179,7 @@ import { getOntologyTableFieldMappingInterface } from "./ontologyTableFieldMappi
 
 export {
   deleteOntologyAdminRoleInterface,
+  getOntologyAdminOntologyLogsInterface,
   getOntologyAdminRolesInterface,
   deleteDatasourceConnectionInterface,
   getDatasourceConnectionDetailInterface,

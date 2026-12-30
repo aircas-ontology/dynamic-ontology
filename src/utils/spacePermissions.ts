@@ -28,6 +28,25 @@ export function canCreateOntologySpace(login: LoginData): boolean {
 }
 
 /**
+ * @description 仅平台管理员可见系统日志菜单。
+ * @param login 当前会话权限。
+ * @returns 是否展示系统日志菜单。
+ */
+export function canShowSystemLogMenu(login: LoginData): boolean {
+  return login.role === "PLATFORM_ADMIN";
+}
+
+/**
+ * @description 非平台管理员访问系统日志页时重定向到空间管理。
+ * @param login 当前会话权限。
+ * @returns 重定向目标；平台管理员放行时返回 undefined。
+ */
+export function resolveSystemLogRouteRedirect(login: LoginData): { name: "OntologySpaceManagement" } | undefined {
+  if (canShowSystemLogMenu(login)) return undefined;
+  return { name: "OntologySpaceManagement" };
+}
+
+/**
  * @description 匹配当前空间的授权记录并判断平台或空间管理员身份。
  * @param spaceId 空间标识。
  * @param login 当前会话权限。

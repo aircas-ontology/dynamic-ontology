@@ -26,6 +26,13 @@ test("menu includes user permission entry after application management", () => {
   assert.match(source, /v-if="showUserPermissionMenu"/);
 });
 
+test("menu includes system log entry after user permission for platform admin", () => {
+  const source = readFileSync(new URL("../src/layout/components/NavigationMenu.vue", import.meta.url), "utf8");
+  assert.match(source, /用户权限[\s\S]*系统日志/);
+  assert.match(source, /name:\s*['"]SystemLog['"]/);
+  assert.match(source, /v-if="showSystemLogMenu"/);
+});
+
 test("browse menus use distinct icons and precede management entries", () => {
   const source = readFileSync(new URL("../src/layout/components/NavigationMenu.vue", import.meta.url), "utf8");
   assert.match(source, /ontology-space-browse[\s\S]*ontology-space-management[\s\S]*theme-space-browse[\s\S]*theme-space-management/);

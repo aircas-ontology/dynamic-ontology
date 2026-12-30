@@ -468,5 +468,10 @@
     "method": "POST",
     "path": "/ontology/datasource/connection/sqlite/upload",
     "file": "fixtures/ontology/datasource/connection/sqlite/upload.post.json"
+  },
+  {
+    "method": "GET",
+    "path": "/ontology/admin/ontology-logs",
+    "file": "fixtures/ontology/admin/ontology-logs.get.json"
   }
 ]

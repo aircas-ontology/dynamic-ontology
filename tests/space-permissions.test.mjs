@@ -102,7 +102,7 @@ test("login only replaces permissions on success and rejects malformed session d
   new Function("require", "exports", "DOMAIN_CONFIG", transpileModule(source, { compilerOptions: { module: ModuleKind.CommonJS } }).outputText)(
     (id) => modules[id],
     exports,
-    { LOGIN_URL: "" },
+    { ONTOLOGYMANAGE_URL: "" },
   );
   await exports.postLoginInterface({ username: "one" });
   assert.equal(getLoginPermissions(storage).role, "PLATFORM_ADMIN");

@@ -30,7 +30,7 @@ export function persistLoginToken(headers: AxiosResponse<LoginData>["headers"]):
 /**
  * @description 登录系统：提交用户名密码，从登录响应头提取并保存令牌，返回标准响应体。
  *
- * 请求方式：POST `DOMAIN_CONFIG.LOGIN_URL` + `/ontology/user/login`
+ * 请求方式：POST `DOMAIN_CONFIG.ONTOLOGYMANAGE_URL` + `/ontology/user/login`
  *
  * 超时由 request 统一控制；超时或传输失败由调用方提示，不回退模拟登录。
  *
@@ -41,7 +41,7 @@ export function persistLoginToken(headers: AxiosResponse<LoginData>["headers"]):
  */
 export function postLoginInterface(params: LoginParams): Promise<ApiResponse<LoginData>> {
   return requestFull<LoginData>({
-    url: DOMAIN_CONFIG.LOGIN_URL + "/ontology/user/login",
+    url: DOMAIN_CONFIG.ONTOLOGYMANAGE_URL + "/ontology/user/login",
     method: "post",
     data: params,
   }).then(({ data, headers }) => {

@@ -7,7 +7,8 @@ declare global {
     readonly MAP_SERVER_TMS_URL: string;
     readonly OCEAN_SERVER_URL: string;
     readonly OCEAN_ANALYSIS_SERVER_URL: string;
-    readonly LOGIN_URL: string;
+    /** 历史登录服务地址；登录请求已改为使用 ONTOLOGYMANAGE_URL，代码不再读取本字段。 */
+    readonly LOGIN_URL?: string;
     readonly ONTOLOGYMANAGE_URL: string;
     /** Agent 对话服务地址，由开发人员在 domainConfig.js 中维护。 */
     readonly AGENT_URL?: string;

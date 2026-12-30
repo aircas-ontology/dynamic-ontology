@@ -88,7 +88,6 @@ export function applyMockServiceUrl(config: InternalAxiosRequestConfig): Interna
   config.url = resolveServiceRequestUrl(config.url ?? "", {
     USE_MOCK: domainConfig?.USE_MOCK,
     MOCK_SERVER_URL: domainConfig?.MOCK_SERVER_URL,
-    LOGIN_URL: domainConfig?.LOGIN_URL,
     ONTOLOGYMANAGE_URL: domainConfig?.ONTOLOGYMANAGE_URL,
   });
   return config;

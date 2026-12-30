@@ -1,0 +1,49 @@
+{
+  "code": 200,
+  "data": {
+    "current": 1,
+    "pages": 1,
+    "records": [
+      {
+        "id": "1d0eab12d391490dbcc286b380f64d75",
+        "sourceType": "WEB",
+        "resourceType": "OBJECT",
+        "operationName": "OntologyMetaController#updateMeta",
+        "userId": 1,
+        "username": "admin",
+        "operatorRole": "PLATFORM_ADMIN",
+        "spaceId": 26,
+        "spaceName": "测试空间",
+        "requestId": "bd9405b1",
+        "requestUri": "/ontology/meta",
+        "requestParams": "{\"updateParam\":{\"ontologyIdentifier\":\"6c1ad5e4192a455bbf8090e2c4cdd84f\",\"icon\":\"\",\"apiName\":null,\"displayName\":\"abc\",\"description\":\"\",\"groupIds\":[null],\"categoryId\":107}}",
+        "status": "FAIL",
+        "message": "存在不属于对象空间的分组ID",
+        "durationMs": 49,
+        "clientIp": "172.24.0.1",
+        "createTime": "2026-12-30T02:54:39.304Z"
+      },
+      {
+        "id": "9278fca4dcef4adb802dd3a3485acea0",
+        "sourceType": "WEB",
+        "resourceType": "OBJECT",
+        "operationName": "OntologyCategoryController#createCategory",
+        "userId": 1,
+        "username": "admin",
+        "operatorRole": "PLATFORM_ADMIN",
+        "spaceId": 26,
+        "spaceName": "测试空间",
+        "requestId": "c7da3a99",
+        "requestUri": "/ontology/category",
+        "requestParams": "{\"param\":{\"spaceId\":26,\"parentId\":76,\"name\":\"a\",\"children\":null}}",
+        "status": "SUCCESS",
+        "durationMs": 129,
+        "clientIp": "172.24.0.1",
+        "createTime": "2026-12-30T02:54:30.080Z"
+      }
+    ],
+    "size": 20,
+    "total": 2
+  },
+  "message": "SUCCESS"
+}

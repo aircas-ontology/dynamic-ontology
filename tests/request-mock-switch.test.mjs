@@ -12,7 +12,6 @@ test("resolveServiceRequestUrl rewrites login and ontology hosts only when USE_M
   const config = {
     USE_MOCK: true,
     MOCK_SERVER_URL: mockServer,
-    LOGIN_URL: realLogin,
     ONTOLOGYMANAGE_URL: realManage,
   };
 
@@ -32,4 +31,5 @@ test("request interceptor applies mock host rewrite before sending", async () =>
   const source = await readFile("src/utils/request.ts", "utf8");
   assert.match(source, /resolveServiceRequestUrl/);
   assert.match(source, /applyMockServiceUrl|USE_MOCK/);
+  assert.doesNotMatch(source, /LOGIN_URL/);
 });

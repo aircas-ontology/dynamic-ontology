@@ -41,19 +41,25 @@
         <el-icon><User /></el-icon>
         <template #title>用户权限</template>
       </el-menu-item>
+      <el-menu-item v-if="showSystemLogMenu" index="/workspace/system-log" :route="{ name: 'SystemLog' }">
+        <el-icon><Notebook /></el-icon>
+        <template #title>系统日志</template>
+      </el-menu-item>
     </el-menu>
   </aside>
 </template>
 
 <script setup lang="ts">
 import { useRoute } from "vue-router";
-import { Box, Collection, Document, Expand, Files, Fold, Monitor, Search, User } from "@element-plus/icons-vue";
+import { Box, Collection, Document, Expand, Files, Fold, Monitor, Notebook, Search, User } from "@element-plus/icons-vue";
 import { getLoginPermissions } from "@/utils/authToken";
-import { canShowUserPermissionMenu } from "@/utils/spacePermissions";
+import { canShowSystemLogMenu, canShowUserPermissionMenu } from "@/utils/spacePermissions";
 
 const collapsed = defineModel<boolean>("collapsed", { default: true });
 const route = useRoute();
-const showUserPermissionMenu = canShowUserPermissionMenu(getLoginPermissions());
+const loginPermissions = getLoginPermissions();
+const showUserPermissionMenu = canShowUserPermissionMenu(loginPermissions);
+const showSystemLogMenu = canShowSystemLogMenu(loginPermissions);
 </script>
 
 <style scoped lang="scss">

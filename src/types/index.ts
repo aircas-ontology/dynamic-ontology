@@ -14,6 +14,7 @@ export type {
 export type { AgentDocumentUploadData } from "./apis/agentDocumentUploadType";
 export type { ApiNameSuggestKind, ApiNameSuggestParam, ApiNameSuggestSegment, ApiNameSuggestSegmentSource, ApiNameSuggestVO } from "./apis/apiNameSuggestType";
 export type { ApiResponse } from "./apis/apiResponseType";
+export type { GetOntologyAdminOntologyLogsData, GetOntologyAdminOntologyLogsParams, OntologyLog } from "./apis/getOntologyAdminOntologyLogsType";
 export type { GetOntologyAdminRolesData, GetOntologyAdminRolesParams } from "./apis/getOntologyAdminRolesType";
 export type { GetOntologyAdminUserItem, GetOntologyAdminUsersData, GetOntologyAdminUsersParams } from "./apis/getOntologyAdminUsersType";
 export type {
