@@ -36,5 +36,5 @@ const DOMAIN_CONFIG = {
   // AGENT_SCOPE_URL: "http://172.16.18.181:18080/", // Agent iframe 地址
   AGENT_SCOPE_URL: "http://localhost:3000/", // Agent iframe 地址
   AGENT_SCOPE_SERVE: "http://localhost:8000/", // Agent 服务 地址
-  CESIUM_GLOBE_URL: "http://192.168.147.119:9100/", // Cesium 上球 iframe 地址
+  CESIUM_GLOBE_URL: "http://127.0.0.1:9100/", // Cesium 上球 iframe 地址
 };
