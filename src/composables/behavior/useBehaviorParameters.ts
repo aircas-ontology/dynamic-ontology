@@ -2880,9 +2880,6 @@ export function useBehaviorParameters(
       const external = buildExternalParamsPayload({ skipParamValidation });
       if ("error" in external) return { ok: false, error: external.error };
       const hasLinkEndpoints = selectedFromEntityRows.value.length > 0 || selectedToEntityRows.value.length > 0;
-      if (applicationHasLinkMapping.value && !hasLinkEndpoints && !skipParamValidation) {
-        return { ok: false, error: "请至少选择关系 From 或 To 一端实例" };
-      }
       return buildApplicationTestRequestParams({
         ontologySpaceId: props.spaceId.trim(),
         actionApi: resolvedActionApi.value.trim(),
