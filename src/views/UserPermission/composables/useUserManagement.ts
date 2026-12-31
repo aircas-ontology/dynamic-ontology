@@ -1,4 +1,4 @@
-import { isUserPermissionAdmin } from "../../../utils/userPermissionAdmin.ts";
+import { isPlatformAdminUser } from "../utils/isPlatformAdminUser.ts";
 import { onScopeDispose, ref } from "vue";
 import type {
   OntologyAdminUserType,
@@ -178,12 +178,12 @@ export function useUserManagement(options: UseUserManagementOptions = {}) {
   }
 
   /**
-   * @description 保护 admin 账号，并限制空间管理员编辑本人。
+   * @description 保护平台管理员账号，并限制空间管理员编辑本人。
    * @param user 待编辑用户。
    * @returns 禁止编辑的原因，允许时返回空字符串。
    */
   function getEditRestriction(user: UserPermissionUserItem): string {
-    if (isUserPermissionAdmin(user.username)) return "管理员不可修改";
+    if (isPlatformAdminUser(user)) return "管理员不可修改";
     return options.preventSelfEdit && isCurrentUser(user) ? "空间管理员不能编辑自己" : "";
   }
 
@@ -320,7 +320,7 @@ export function useUserManagement(options: UseUserManagementOptions = {}) {
   }
 
   /**
-   * @description 删除用户，禁止删除 admin 和当前登录用户，拦截重复提交。
+   * @description 删除用户，禁止删除平台管理员和当前登录用户，拦截重复提交。
    * @param rowKey 用户行主键。
    * @returns 删除成功返回 true。
    */
@@ -334,7 +334,7 @@ export function useUserManagement(options: UseUserManagementOptions = {}) {
       return false;
     }
 
-    const protectedAdmin = isUserPermissionAdmin(target.username);
+    const protectedAdmin = isPlatformAdminUser(target);
     if (protectedAdmin || isCurrentUser(target)) {
       deleteStatus.value = "error";
       deleteError.value = protectedAdmin ? "管理员不可删除" : "不能删除当前登录用户";

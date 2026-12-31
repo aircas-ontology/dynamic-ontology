@@ -106,7 +106,6 @@ import {
 } from "@/apis";
 import type { GetOntologyPermissionSpaceItem, GetOntologyPermissionSpacesParams, GetOntologyPermissionSpaceUserItem, OntologyAdminRoleVo } from "@/types";
 import { getLoginUsername } from "@/utils/authToken";
-import { isUserPermissionAdmin } from "@/utils/userPermissionAdmin";
 import AircasLoading from "@/components/AircasLoading.vue";
 type LoadStatus = "loading" | "success" | "empty" | "error";
 interface SpaceUserState {
@@ -252,7 +251,7 @@ function openSpaceUserRoleDialog(spaceId: number, user: unknown): void {
 function isSpaceUserEditDisabled(user: unknown): boolean {
   if (!isSpaceUserItem(user)) return true;
   const currentUsername = getLoginUsername();
-  return Boolean(currentUsername && user.username === currentUsername) || user.roleCode === "PLATFORM_ADMIN" || isUserPermissionAdmin(user.username);
+  return Boolean(currentUsername && user.username === currentUsername) || user.roleCode === "PLATFORM_ADMIN";
 }
 
 /**

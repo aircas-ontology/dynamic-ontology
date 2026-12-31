@@ -1,4 +1,5 @@
 import * as userPermissionAdmin from "../src/utils/userPermissionAdmin.ts";
+import * as isPlatformAdminUserModule from "../src/views/UserPermission/utils/isPlatformAdminUser.ts";
 import * as spacePermissions from "../src/utils/spacePermissions.ts";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -129,6 +130,7 @@ async function renderUserManagementPanel(username = "", rowUsername = "operator-
     if (id === "vue") return Vue;
     if (id === "@element-plus/icons-vue") return icons;
     if (id === "@/utils/userPermissionAdmin") return userPermissionAdmin;
+    if (id.includes("isPlatformAdminUser")) return isPlatformAdminUserModule;
     if (id === "@/utils/authToken") return { getLoginPermissions: () => login, getLoginUsername: () => username };
     if (id === "@/utils/spacePermissions") return spacePermissions;
     if (id.includes("AircasLoading")) {
@@ -273,6 +275,7 @@ function createUserManagementPanelScope(login = { role: "PLATFORM_ADMIN" }, user
     if (id === "vue") return { ...Vue, onMounted: () => {} };
     if (id === "@element-plus/icons-vue") return icons;
     if (id === "@/utils/userPermissionAdmin") return userPermissionAdmin;
+    if (id.includes("isPlatformAdminUser")) return isPlatformAdminUserModule;
     if (id === "@/utils/authToken") return { getLoginPermissions: () => login, getLoginUsername: () => "operator" };
     if (id === "@/utils/spacePermissions") return spacePermissions;
     if (id === "@/apis") {
@@ -497,7 +500,7 @@ test("user kind and space role formatters use display labels", () => {
   );
 });
 
-test("user management mock store protects admin while allowing edits and deletion of other users", () => {
+test("user management mock store protects platform admin while allowing edits and deletion of other users", () => {
   resetUserManagementMockStore();
   const operator = listUserManagementUsers().find((user) => user.username === "operator-a");
   assert.ok(operator);
@@ -511,6 +514,10 @@ test("user management mock store protects admin while allowing edits and deletio
 
   const admin = listUserManagementUsers().find((user) => user.username === "admin");
   assert.ok(admin);
+  assert.equal(
+    admin.spaceRoles.some((assignment) => assignment.roleCode === "PLATFORM_ADMIN"),
+    true,
+  );
   assert.throws(() => updateUserManagementUser("admin", operator.spaceRoles), /管理员不可修改/);
   assert.throws(() => deleteUserManagementUser("admin"), /管理员不可删除/);
   assert.ok(listUserManagementUsers().some((user) => user.username === "admin"));
@@ -831,6 +838,7 @@ test("new and edited users only get managed spaces and keep other bindings on re
       },
       "@/utils/authToken": { getLoginPermissions: () => login, getLoginUsername: () => "operator" },
       "@/utils/userPermissionAdmin": userPermissionAdmin,
+      "../utils/isPlatformAdminUser": isPlatformAdminUserModule,
       "@/utils/spacePermissions": spacePermissions,
       "../composables/useUserManagement": { useUserManagement },
       "../utils/userManagementMockStore": { resolveUserManagementRowKey },
@@ -851,7 +859,7 @@ test("new and edited users only get managed spaces and keep other bindings on re
         ids,
       );
       panel.users.value = [target];
-      const adminRow = { ...target, username: "admin" };
+      const adminRow = { ...target, username: "admin", spaceRoles: [{ spaceId: "1", roleId: "9", roleCode: "PLATFORM_ADMIN" }] };
       panel.openEditUserDialog(adminRow);
       panel.openPermissionDialog(adminRow);
       assert.equal(panel.userDialogVisible.value, false);
@@ -1108,20 +1116,69 @@ test("original binding with a missing option can only be retained on its own spa
   }
 });
 
-test("admin row disables all three actions for self and other users", async () => {
-  for (const login of ["operator-a", "admin"]) {
-    const html = await renderUserManagementPanel(login, "admin");
+test("isPlatformAdminUser detects PLATFORM_ADMIN in any space role", () => {
+  const { isPlatformAdminUser } = isPlatformAdminUserModule;
+  assert.equal(isPlatformAdminUser(null), false);
+  assert.equal(isPlatformAdminUser(undefined), false);
+  assert.equal(
+    isPlatformAdminUser({
+      username: "admin",
+      apiKey: "",
+      userKind: "ui",
+      createdTime: "2026-12-01 09:00:00",
+      spaceRoles: [{ spaceId: "space-1", roleId: "role-space-admin" }],
+    }),
+    false,
+  );
+  assert.equal(
+    isPlatformAdminUser({
+      username: "operator-a",
+      apiKey: "",
+      userKind: "ui",
+      createdTime: "2026-12-08 10:30:00",
+      spaceRoles: [
+        { spaceId: "space-1", roleId: "role-space-write" },
+        { spaceId: "space-2", roleId: "role-space-admin", roleCode: "PLATFORM_ADMIN" },
+      ],
+    }),
+    true,
+  );
+});
+
+test("platform admin row disables all three actions for self and other users", async () => {
+  const platformAdmin = {
+    ...userPermissionUserListMock.find((user) => user.username === "operator-a"),
+    username: "platform-ops",
+    spaceRoles: [{ spaceId: "space-1", roleId: "role-space-admin", roleCode: "PLATFORM_ADMIN" }],
+  };
+  const namedAdminWithoutRole = {
+    ...userPermissionUserListMock.find((user) => user.username === "admin"),
+    spaceRoles: [{ spaceId: "space-1", roleId: "role-space-write" }],
+  };
+  for (const login of ["operator-a", "platform-ops"]) {
+    const html = await renderUserManagementPanel(login, "platform-ops", {}, [platformAdmin]);
     for (const label of ["查看权限", "编辑", "删除"]) {
       const button = html.match(new RegExp("<button([^>]*)>" + label + "</button>"));
       assert.ok(button);
       assert.equal(button[1].includes("disabled"), true);
     }
   }
+  const namedAdminHtml = await renderUserManagementPanel("operator-a", "admin", {}, [namedAdminWithoutRole]);
+  for (const label of ["查看权限", "编辑", "删除"]) {
+    const button = namedAdminHtml.match(new RegExp("<button([^>]*)>" + label + "</button>"));
+    assert.ok(button);
+    assert.equal(button[1].includes("disabled"), false);
+  }
 });
 
-test("admin updates and deletes never reach the service", async () => {
-  for (const currentUsername of ["admin", "operator-a"]) {
-    const admin = { ...userPermissionUserListMock.find((user) => user.username === "admin"), id: 42 };
+test("platform admin updates and deletes never reach the service", async () => {
+  for (const currentUsername of ["platform-ops", "operator-a"]) {
+    const admin = {
+      ...userPermissionUserListMock.find((user) => user.username === "operator-a"),
+      username: "platform-ops",
+      id: 42,
+      spaceRoles: [{ spaceId: "space-1", roleId: "role-space-admin", roleCode: "PLATFORM_ADMIN" }],
+    };
     const calls = [];
     const { scope, management } = createUserManagementScope({
       currentUsername,
@@ -1139,14 +1196,49 @@ test("admin updates and deletes never reach the service", async () => {
     });
     try {
       await management.loadUserManagementUsers();
-      assert.equal(await management.submitUpdateUserManagementUser("admin", [], "", "new-password"), false);
+      assert.equal(await management.submitUpdateUserManagementUser("platform-ops", [], "", "new-password"), false);
       assert.equal(management.editError.value, "管理员不可修改");
-      assert.equal(await management.submitDeleteUserManagementUser("admin"), false);
+      assert.equal(await management.submitDeleteUserManagementUser("platform-ops"), false);
       assert.equal(management.deleteError.value, "管理员不可删除");
       assert.deepEqual(calls, []);
     } finally {
       scope.stop();
     }
+  }
+});
+
+test("username admin without PLATFORM_ADMIN can be updated and deleted", async () => {
+  const namedAdmin = {
+    ...userPermissionUserListMock.find((user) => user.username === "operator-a"),
+    username: "admin",
+    id: 43,
+    spaceRoles: [{ spaceId: "1", roleId: "9", roleCode: "SPACE_WRITE" }],
+  };
+  const calls = [];
+  const { scope, management } = createUserManagementScope({
+    currentUsername: "operator-a",
+    listUsers: async () => [namedAdmin],
+    listSpaces: () => [{ spaceId: "1" }],
+    listRoles: () => [{ id: "9", audience: "ui", roleCode: "SPACE_WRITE" }],
+    updateUser: async (id) => {
+      calls.push(["edit", id]);
+      return namedAdmin;
+    },
+    deleteUser: async (id) => {
+      calls.push(["delete", id]);
+    },
+  });
+  try {
+    await management.loadUserManagementUsers();
+    assert.equal(management.getEditRestriction(namedAdmin), "");
+    assert.equal(await management.submitUpdateUserManagementUser("admin", namedAdmin.spaceRoles, "", ""), true);
+    assert.equal(await management.submitDeleteUserManagementUser("admin"), true);
+    assert.deepEqual(calls, [
+      ["edit", "43"],
+      ["delete", "43"],
+    ]);
+  } finally {
+    scope.stop();
   }
 });
 

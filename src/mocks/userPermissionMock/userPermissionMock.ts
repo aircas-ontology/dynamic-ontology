@@ -89,7 +89,7 @@ export const userPermissionUserListMock: UserPermissionUserItem[] = [
     apiKey: "",
     userKind: "ui",
     createdTime: "2026-12-01 09:00:00",
-    spaceRoles: [{ spaceId: "space-1", roleId: "role-space-admin" }],
+    spaceRoles: [{ spaceId: "space-1", roleId: "role-space-admin", roleCode: "PLATFORM_ADMIN" }],
   },
   {
     username: "operator-a",

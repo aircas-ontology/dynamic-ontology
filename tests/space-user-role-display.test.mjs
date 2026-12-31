@@ -4,7 +4,6 @@ import test from "node:test";
 import { compileScript, parse } from "@vue/compiler-sfc";
 import { ModuleKind, transpileModule } from "typescript";
 import * as Vue from "vue";
-import { isUserPermissionAdmin } from "../src/utils/userPermissionAdmin.ts";
 
 const source = readFileSync(new URL("../src/views/UserPermission/components/SpaceUserManagementPanel.vue", import.meta.url), "utf8");
 const script = compileScript(parse(source).descriptor, { id: "space-role" });
@@ -27,7 +26,6 @@ function createRolePanel(listRoles = async () => ({ data: [apiRole, uiRole] }), 
   const modules = {
     vue: { ...Vue, onMounted: () => {} },
     "@/utils/authToken": { getLoginUsername: () => username },
-    "@/utils/userPermissionAdmin": { isUserPermissionAdmin },
     "@/apis": {
       getOntologyAdminRolesInterface: (params) => {
         queries.push(params);
@@ -142,11 +140,15 @@ test("space user edit is disabled for the current user and platform admin", asyn
   assert.equal(typeof panel.isSpaceUserEditDisabled, "function");
   assert.equal(panel.isSpaceUserEditDisabled(self), true);
   assert.equal(panel.isSpaceUserEditDisabled(admin), true);
-  assert.equal(panel.isSpaceUserEditDisabled({ ...admin, roleCode: "" }), true);
+  assert.equal(panel.isSpaceUserEditDisabled({ ...admin, roleCode: "" }), false);
+  assert.equal(panel.isSpaceUserEditDisabled({ ...admin, roleCode: "SPACE_ADMIN" }), false);
   assert.equal(panel.isSpaceUserEditDisabled(other), false);
   panel.openSpaceUserRoleDialog(1, self);
   panel.openSpaceUserRoleDialog(1, admin);
   assert.equal(panel.roleDialogVisible.value, false);
+  panel.openSpaceUserRoleDialog(1, { ...admin, roleCode: "SPACE_ADMIN" });
+  assert.equal(panel.roleDialogVisible.value, true);
+  panel.roleDialogVisible.value = false;
   panel.openSpaceUserRoleDialog(1, other);
   assert.equal(panel.roleDialogVisible.value, true);
   panel.editingSpaceUser.value = self;

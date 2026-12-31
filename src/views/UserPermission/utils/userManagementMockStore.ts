@@ -1,4 +1,4 @@
-import { isUserPermissionAdmin } from "../../../utils/userPermissionAdmin.ts";
+import { isPlatformAdminUser } from "./isPlatformAdminUser.ts";
 import type {
   UserPermissionCreateUserDraft,
   UserPermissionRoleItem,
@@ -270,7 +270,7 @@ export function createUserManagementUser(draft: UserPermissionCreateUserDraft, c
 export function updateUserManagementUser(rowKey: string, spaceRoles: UserPermissionSpaceRoleAssignment[]): UserPermissionUserItem {
   const target = userManagementUsers.find((user) => resolveUserManagementRowKey(user) === rowKey);
   if (!target) throw new Error("用户不存在");
-  if (isUserPermissionAdmin(target.username)) throw new Error("管理员不可修改");
+  if (isPlatformAdminUser(target)) throw new Error("管理员不可修改");
   const validationError = validateUserManagementSpaceRoles(target.userKind, spaceRoles, listUserManagementSpaces(), listRoleManagementRoles());
   if (validationError) throw new Error(validationError);
   target.spaceRoles = cloneSpaceRoles(spaceRoles);
@@ -291,7 +291,7 @@ export function updateUserManagementUser(rowKey: string, spaceRoles: UserPermiss
 export function deleteUserManagementUser(rowKey: string): void {
   const target = userManagementUsers.find((user) => resolveUserManagementRowKey(user) === rowKey);
   if (!target) throw new Error("用户不存在");
-  if (isUserPermissionAdmin(target.username)) throw new Error("管理员不可删除");
+  if (isPlatformAdminUser(target)) throw new Error("管理员不可删除");
   if (target.userKind === "ui") userManagementPasswords.delete(target.username);
   userManagementUsers = userManagementUsers.filter((user) => resolveUserManagementRowKey(user) !== rowKey);
 }

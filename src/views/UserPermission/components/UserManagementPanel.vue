@@ -57,7 +57,7 @@
       <el-table-column prop="createdTime" label="创建时间" width="180" />
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" :disabled="isUserPermissionAdmin(asUserItem(row).username)" @click.stop="openPermissionDialog(asUserItem(row))"
+          <el-button link type="primary" :disabled="isPlatformAdminUser(asUserItem(row))" @click.stop="openPermissionDialog(asUserItem(row))"
             >查看权限</el-button
           >
           <el-button link type="primary" :disabled="!!getEditRestriction(asUserItem(row))" @click.stop="openEditUserDialog(asUserItem(row))">编辑</el-button>
@@ -92,7 +92,7 @@ import { useUserManagement } from "../composables/useUserManagement";
 import { formatUserManagementUserKindLabel, resolveUserManagementRowKey } from "../utils/userManagementMockStore";
 import { createOntologyAdminUser } from "../utils/createOntologyAdminUser";
 import { mapOntologyAdminRoleVoToRoleItem } from "../utils/roleManagementMockStore";
-import { isUserPermissionAdmin } from "@/utils/userPermissionAdmin";
+import { isPlatformAdminUser } from "../utils/isPlatformAdminUser";
 import { getLoginPermissions, getLoginUsername } from "@/utils/authToken";
 import { resolveSpaceMembership } from "@/utils/spacePermissions";
 
@@ -230,7 +230,7 @@ function openCreateUserDialog(): void {
  * @returns 无返回值。
  */
 function openPermissionDialog(user: UserPermissionUserItem): void {
-  if (isUserPermissionAdmin(user.username)) return;
+  if (isPlatformAdminUser(user)) return;
   permissionUser.value = user;
   permissionDialogVisible.value = true;
 }
@@ -250,12 +250,12 @@ function openEditUserDialog(user: UserPermissionUserItem): void {
 }
 
 /**
- * @description 正在删除时禁用删除入口，禁止删除 admin 和当前登录用户。
+ * @description 正在删除时禁用删除入口，禁止删除平台管理员和当前登录用户。
  * @param user 待操作的用户。
  * @returns 是否禁用删除。
  */
 function isDeleteDisabled(user: UserPermissionUserItem): boolean {
-  return deleteStatus.value === "submitting" || isUserPermissionAdmin(user.username) || isCurrentUser(user);
+  return deleteStatus.value === "submitting" || isPlatformAdminUser(user) || isCurrentUser(user);
 }
 
 /**
